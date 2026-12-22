@@ -9,7 +9,7 @@
 An unofficial fork of [Punktfunk](https://github.com/punktfunk/punktfunk) that changes the Mac client.
 Your PC still runs the normal Punktfunk host.
 
-[**Download**](https://github.com/suservu123/punktfunk/releases/latest) · Apple silicon · macOS 14+
+[**Download**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+
 
 <img src="fluxarc/hosts.webp" width="830" alt="FluxArc main window with one host card">
 
@@ -76,7 +76,7 @@ Mạng yếu quá thì app nào cũng chịu: bật MetalFX và hạ độ phân
 
 ## Install
 
-1. Download `FluxArc.zip` from [Releases](https://github.com/suservu123/punktfunk/releases/latest) and unzip it.
+1. Download `FluxArc.zip` from [Releases](https://github.com/suservu123/FluxArc/releases/latest) and unzip it.
 2. Open it once. macOS blocks it because it is not notarised by Apple.
 3. Go to **System Settings → Privacy & Security** and choose **Open Anyway**.
 
@@ -86,7 +86,7 @@ Later versions install from **Settings → About → Check for Updates**.
 <summary>Build it yourself (Xcode, Rust, Go)</summary>
 
 ```bash
-git clone https://github.com/suservu123/punktfunk && cd punktfunk
+git clone https://github.com/suservu123/FluxArc && cd FluxArc
 clients/apple/tailscale/build.sh
 MAC_TARGETS=aarch64-apple-darwin scripts/build-xcframework.sh
 open clients/apple/Punktfunk.xcodeproj

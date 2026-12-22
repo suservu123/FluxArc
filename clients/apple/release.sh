@@ -4,7 +4,7 @@
 # Keychain (account "fluxarc"). SIGN_ID names a codesign identity; "-" signs ad hoc.
 set -euo pipefail
 cd "$(dirname "$0")"
-repo=suservu123/punktfunk
+repo=suservu123/FluxArc
 public_key=uPuLwtKlsgkwHoZCaDv+1qLZ0rxf+XlBAWBZ/4Wps3w=
 sign_id="${SIGN_ID:--}"
 build="$(date +%Y%m%d%H%M)"
