@@ -86,7 +86,10 @@ struct StreamScene: View {
                 model?.runShortcut(action, phase, pad: nil, ring: ring)
             },
             onDial: dialSink,
-            onFrame: { [meter = model.meter, queue = model.clientQueue] au in
+            onFrame: { [meter = model.meter, queue = model.clientQueue, stages = conn.stages] au in
+                #if os(macOS)
+                stages.received(au.ptsNs, at: au.receivedNs)
+                #endif
                 meter.note(byteCount: au.byteCount)
                 // Receipt and the host split are the core's; the client-queue wait
                 // (receipt → pull, both client-local) is Apple's own overlay line.
@@ -182,6 +185,13 @@ struct StreamScene: View {
             .animation(.smooth(duration: 0.28), value: statsVerbosity)
             .overFlatPicture()
         }
+        #if os(macOS)
+        .overlay(alignment: .bottom) {
+            if captureEnabled && !model.mouseCaptured && !ring.visible && model.mapNav == nil && overlaysHere(conn) {
+                MacStreamTools(model: model, connection: conn)
+            }
+        }
+        #endif
         .overlay(alignment: .bottom) {
             StreamBadgeStack(
                 model: model, captureEnabled: captureEnabled && overlaysHere(conn),

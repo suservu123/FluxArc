@@ -388,6 +388,7 @@ impl JumpToLive {
 /// (~180 samples at 240 fps) even when Automatic is off.
 #[derive(Default)]
 pub(crate) struct DecodeLatAcc {
+    pub(crate) hold_growth: bool,
     pub(crate) sum_us: u64,
     pub(crate) count: u32,
 }

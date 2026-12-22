@@ -1,5 +1,5 @@
 {
-  "originHash" : "2d882abbe780b42c2a364449a92836294dcc029af47a7af484ad208f6a8d1eb9",
+  "originHash" : "f185ed349b9ac0fac5e6aa02893b1d6f335c3abb151bba318c371a354d8ac798",
   "pins" : [
     {
       "identity" : "objc-runtime-tools",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "c7335e294ab4ac21bab41e6c57fe2bdbb57a2e8c",
         "version" : "0.5.2"
+      }
+    },
+    {
+      "identity" : "sparkle",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sparkle-project/Sparkle",
+      "state" : {
+        "revision" : "bef2743ccad93e1c04e70c44cd80252d90d2637f",
+        "version" : "2.11.0"
       }
     },
     {

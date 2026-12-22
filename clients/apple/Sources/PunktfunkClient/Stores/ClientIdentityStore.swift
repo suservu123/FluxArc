@@ -12,6 +12,7 @@
 import Foundation
 import PunktfunkKit
 import Security
+import OSLog
 
 final class ClientIdentityStore: @unchecked Sendable {
     /// The P-256 identity: pairing, and the name a host knows this device by.
@@ -20,6 +21,14 @@ final class ClientIdentityStore: @unchecked Sendable {
     static let postQuantum = ClientIdentityStore(
         account: "client-identity-mldsa87", mint: generateIdentityMLDSA87)
 
+    private static let log = Logger(subsystem: "io.unom.punktfunk", category: "pairing-store")
+    private var localBuild: Bool {
+        #if os(macOS)
+        Bundle.main.bundleIdentifier == "io.unom.punktfunk.clone"
+        #else
+        false
+        #endif
+    }
     private let account: String
     private let mint: () throws -> ClientIdentity
 
@@ -34,6 +43,7 @@ final class ClientIdentityStore: @unchecked Sendable {
         /// The identity lives only in memory (Keychain write failed); good enough to
         /// present on a connect, not good enough to pair against.
         case notPersisted
+        case unreadable
     }
 
     private let lock = NSLock()
@@ -56,17 +66,17 @@ final class ClientIdentityStore: @unchecked Sendable {
         case .absent:
             break // genuine first run — mint below
         case .corrupt:
-            // Our own item, undecodable: the pairings it backed are unusable either
-            // way, so deliberately self-heal by replacing it (both keychains, best-effort).
-            SecItemDelete(query(dataProtection: true) as CFDictionary)
-            SecItemDelete(query(dataProtection: false) as CFDictionary)
+            // Never replace a durable pairing on a decode error.
+            throw IdentityError.unreadable
         case .denied(let status):
             throw IdentityError.keychain(status)
         }
 
         let fresh = try mint()
         let entry: (ClientIdentity, Bool)
-        switch add(fresh) {
+        let status = add(fresh)
+        Self.log.info("save \(self.account, privacy: .public) status=\(status, privacy: .public)")
+        switch status {
         case errSecSuccess:
             entry = (fresh, true)
         case errSecDuplicateItem:
@@ -75,12 +85,12 @@ final class ClientIdentityStore: @unchecked Sendable {
             if case .found(let identity) = copyStored() {
                 entry = (identity, true)
             } else {
-                entry = (fresh, false)
+                throw IdentityError.keychain(errSecDuplicateItem)
             }
         default:
-            entry = (fresh, false)
+            throw IdentityError.keychain(status)
         }
-        cached = entry
+        if entry.1 { cached = entry }
         return entry
     }
 
@@ -115,14 +125,17 @@ final class ClientIdentityStore: @unchecked Sendable {
     private func query(dataProtection: Bool) -> [String: Any] {
         var q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "io.unom.punktfunk",
+            // Per bundle id: a fork's identity must not collide with (or be denied by the ACL of)
+            // the item the stock app keeps under the same service name.
+            kSecAttrService as String: Bundle.main.bundleIdentifier ?? "io.unom.punktfunk",
             kSecAttrAccount as String: account,
         ]
-        if dataProtection { q[kSecUseDataProtectionKeychain as String] = true }
+        if dataProtection || localBuild { q[kSecUseDataProtectionKeychain as String] = dataProtection }
         return q
     }
 
     private func copyStored() -> ReadResult {
+        if localBuild { return read(dataProtection: false) }
         let result = read(dataProtection: true)
         // No entitlement (ad-hoc / unsigned build): the data-protection keychain is
         // unavailable — read the legacy file keychain instead.
@@ -146,7 +159,9 @@ final class ClientIdentityStore: @unchecked Sendable {
         var lookup = query(dataProtection: dataProtection)
         lookup[kSecReturnData as String] = true
         var out: CFTypeRef?
-        switch SecItemCopyMatching(lookup as CFDictionary, &out) {
+        let code = SecItemCopyMatching(lookup as CFDictionary, &out)
+        Self.log.info("read \(self.account, privacy: .public) status=\(code, privacy: .public)")
+        switch code {
         case errSecSuccess:
             guard let data = out as? Data,
                   let stored = try? JSONDecoder().decode(Stored.self, from: data)
@@ -163,6 +178,11 @@ final class ClientIdentityStore: @unchecked Sendable {
         guard let data = try? JSONEncoder().encode(
             Stored(certPEM: identity.certPEM, keyPEM: identity.keyPEM))
         else { return errSecParam }
+        if localBuild {
+            var item = query(dataProtection: false)
+            item[kSecValueData as String] = data
+            return SecItemAdd(item as CFDictionary, nil)
+        }
         var add = query(dataProtection: true)
         add[kSecValueData as String] = data
         // After-first-unlock so a background reconnect can still read it, THIS DEVICE ONLY so it
@@ -183,7 +203,7 @@ final class ClientIdentityStore: @unchecked Sendable {
 extension ClientIdentityStore {
     /// `host`'s ML-DSA-87 pin as the saved store holds it now: the copy in hand may predate a
     /// connect that moved the pin.
-    fileprivate static func savedPin(_ host: StoredHost) -> PQPin? {
+    static func savedPin(_ host: StoredHost) -> PQPin? {
         let saved = StoredHost.loadAll(recentFirst: false).first { $0.id == host.id }
         return (saved ?? host).pqPin
     }

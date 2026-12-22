@@ -163,6 +163,9 @@ struct SnapshotInner {
     known_hosts: Arc<KnownHosts>,
     /// Bumped on every `save`. The host compares against what it last persisted.
     saved_gen: u64,
+    /// Bumped on every `set`: the host pushed a new document, which the shell reloads. Apart
+    /// from `saved_gen` so a push never reads as a save the host must persist.
+    pushed_gen: u64,
 }
 
 impl SnapshotStore {
@@ -173,13 +176,17 @@ impl SnapshotStore {
                 presets,
                 known_hosts: Arc::default(),
                 saved_gen: 0,
+                pushed_gen: 0,
             }),
         }
     }
 
-    /// Replace what the shell will load next. Does not bump `saved_gen`.
+    /// Replace what the shell will load next. Does not bump `saved_gen`, but the shell sees
+    /// the change and reloads, so a row's note the host rewrote shows at once.
     pub fn set(&self, settings: Settings) {
-        self.inner.lock().unwrap().settings = settings;
+        let mut g = self.inner.lock().unwrap();
+        g.settings = settings;
+        g.pushed_gen += 1;
     }
 
     pub fn set_presets(&self, presets: Vec<PresetEntry>) {
@@ -209,7 +216,8 @@ impl SettingsStore for SnapshotStore {
 
     fn load_if_changed(&self, seen: &mut Seen) -> Option<Settings> {
         let g = self.inner.lock().unwrap();
-        let moved = seen.saved_gen.replace(g.saved_gen) != Some(g.saved_gen);
+        let seen_now = g.saved_gen + g.pushed_gen;
+        let moved = seen.saved_gen.replace(seen_now) != Some(seen_now);
         moved.then(|| g.settings.clone())
     }
 

@@ -157,7 +157,8 @@ struct HomeView: View {
             #if os(iOS) || os(visionOS)
             .modifier(TabTitle(L10n.hostsTab, compact: sizeClass == .compact))
             #elseif os(macOS)
-            .navigationTitle(L10n.hostsTab)
+            .navigationTitle("FluxArc")
+            .modifier(BrandTitle())
             #endif
             // The host page, from a card's ⓘ or its menu (design/apple-touch-ui-overhaul.md
             // §2.4), and the speed test pushed from it. The Mac opens both in the host's own
@@ -210,25 +211,25 @@ struct HomeView: View {
                 ToolbarItem(placement: .topBarTrailing) { NewWindowButton() }
                 #endif
                 #else
-                if showsArrangeMenu {
-                    ToolbarItem(placement: .primaryAction) {
-                        arrangeMenu
-                            .help(L10n.appleHostsArrangeHint)
-                    }
-                }
+                ToolbarItem(placement: .primaryAction) { StreamQuickBar() }
+                if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
                 ToolbarItem(placement: .primaryAction) {
-                    refreshButton
-                        .help(L10n.hostsRescanHint)
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    addHostButton
-                        .help(L10n.hostsAddTileHint)
-                }
-                ToolbarItem {
-                    SettingsLink {
-                        Label(L10n.hostsOpenSettings, systemImage: "gearshape")
+                    DropBar {
+                        TailnetToolbarButton().dropItem("tailnet")
+                        if showsArrangeMenu {
+                            arrangeMenu
+                                .menuStyle(.button).menuIndicator(.hidden)
+                                .help(L10n.appleHostsArrangeHint)
+                                .dropItem("arrange")
+                        }
+                        refreshButton.help(L10n.hostsRescanHint).dropItem("refresh")
+                        addHostButton.help(L10n.hostsAddTileHint).dropItem("add")
+                        SettingsLink {
+                            Label(L10n.hostsOpenSettings, systemImage: "gearshape")
+                        }
+                        .help(L10n.appleHostsSettingsHint)
+                        .dropItem("settings")
                     }
-                    .help(L10n.appleHostsSettingsHint)
                 }
                 #endif
             }
@@ -476,18 +477,31 @@ struct HomeView: View {
 
     private var emptyState: some View {
         ContentUnavailableView {
-            Label(L10n.hostsEmptyTitle, systemImage: "rectangle.connected.to.line.below")
+            VStack(spacing: 18) {
+                DS.HeroIcon(systemName: "rectangle.connected.to.line.below").dsReveal(0)
+                Text(L10n.hostsEmptyTitle)
+                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .dsReveal(0.08)
+            }
         } description: {
             Text(L10n.hostsEmptyBody)
+                .foregroundStyle(.white.opacity(0.65))
+                .dsReveal(0.16)
         } actions: {
             Button(L10n.hostsAdd) { showAddHost = true }
                 .glassProminentButtonStyle()
+                .tint(DS.accentStrong)
+                .dsReveal(0.24)
                 #if os(iOS) || os(visionOS)
                 .controlSize(.large)
                 #endif
             // The screen a host SHOULD have appeared on is where a rescan is worth offering
             // outright rather than hiding behind a pull gesture.
             Button(L10n.hostsRescan) { discovery.refresh() }
+                .dsReveal(0.30)
+                .dsSecondaryButton()
+                .foregroundStyle(.white)
                 .disabled(discovery.isScanning)
                 #if os(iOS) || os(visionOS)
                 .controlSize(.large)
@@ -550,7 +564,7 @@ struct HomeView: View {
     /// twice the minimum. Touch-first on iOS: one column on iPhone portrait, 3–4 on iPad.
     private var gridColumns: [GridItem] {
         #if os(macOS)
-        [GridItem(.adaptive(minimum: 250), spacing: 16)]
+        [GridItem(.adaptive(minimum: 316), spacing: 16)]
         #elseif os(tvOS)
         // Tracks CardMetrics' 10-foot sizes — at the 30pt name a 320pt column truncates
         // every hostname longer than ~10 characters.
@@ -590,7 +604,7 @@ struct HomePresence: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onAppear { discovery.start() }
+            .onAppear { discovery.start(passive: true) }
             .onDisappear { discovery.stop() }
             .task {
                 await store.keepPresence(

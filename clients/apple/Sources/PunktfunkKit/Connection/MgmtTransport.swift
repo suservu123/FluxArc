@@ -68,9 +68,33 @@ extension MgmtTransport {
     ) async throws -> HTTPResponse {
         // The call blocks for a dial; it must not hold a cooperative thread.
         try await onTunnelThread(host: "\(unbracketed(target.address)):\(target.streamPort)") {
-            try blocking(
-                punktfunk_mgmt_request, port: target.streamPort, wait: tunnelWaitMs,
-                method, path, body: body ?? Data(), contentType, to: target)
+            // A tailnet host is reached through the app's own node: the tunnel's UDP goes via a
+            // loopback bridge, so the library opens without the system's Tailscale.
+            let via = tunnelRoutes.endpoint(address: unbracketed(target.address), port: target.streamPort)
+            return try blocking(
+                punktfunk_mgmt_request, port: via?.port ?? target.streamPort, wait: tunnelWaitMs,
+                method, path, body: body ?? Data(), contentType, to: target, host: via?.host)
+        }
+    }
+
+    /// One bridge per host's stream port, kept for the process: the tunnel keeps one connection
+    /// per host, and the bridge answers whoever sent last, so a second socket must not share it.
+    /// shortcut: a bridge outlives a node restart, so a stale one fails and the call falls back
+    /// to HTTPS; the next launch makes a fresh one.
+    private static let tunnelRoutes = TunnelRoutes()
+
+    private final class TunnelRoutes: @unchecked Sendable {
+        private let lock = NSLock()
+        private var routes: [String: TailnetRoute] = [:]
+
+        func endpoint(address: String, port: UInt16) -> (host: String, port: UInt16)? {
+            guard port != 0 else { return nil }
+            let key = "\(address):\(port)"
+            lock.lock(); defer { lock.unlock() }
+            if let route = routes[key] { return (route.host, route.port) }
+            guard let route = TailnetRoute.begin(host: address, port: port) else { return nil }
+            routes[key] = route
+            return (route.host, route.port)
         }
     }
 
@@ -125,7 +149,7 @@ extension MgmtTransport {
     private static func blocking(
         _ call: Call, port: UInt16, wait: UInt32,
         _ method: String, _ path: String, body: Data, _ contentType: String?,
-        to target: MgmtTarget
+        to target: MgmtTarget, host: String? = nil
     ) throws -> HTTPResponse {
         guard target.pin.count == 32 else { throw MgmtTransportError.pinMismatch }
         var status: UInt16 = 0
@@ -135,7 +159,7 @@ extension MgmtTransport {
             target.pin.withUnsafeBytes { pin in
                 body.withUnsafeBytes { sent in
                     call(
-                        unbracketed(target.address), port, target.certPEM, target.keyPEM,
+                        host ?? unbracketed(target.address), port, target.certPEM, target.keyPEM,
                         pin.bindMemory(to: UInt8.self).baseAddress, method, path, contentType,
                         sent.bindMemory(to: UInt8.self).baseAddress, UInt(sent.count), wait,
                         &status, &reply, &len)

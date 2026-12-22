@@ -74,13 +74,14 @@ public struct LibraryLoad {
     /// each catalog ``watch(next:cursor:emit:)`` fetches, with the cursor a watch opened later
     /// resumes from. Ends when the host refuses the watch; cancelling the consumer ends it.
     public static func changes(
-        target: MgmtTarget, hostID: String, profile: String?, since: UInt64
+        target: MgmtTarget, hostID: String, profile: String?, since: UInt64,
+        paused: @escaping @Sendable () async -> Bool = { false }
     ) -> AsyncStream<(games: [GameEntry], cursor: UInt64)> {
         let load = LibraryLoad(target: target, hostID: hostID, profile: profile, wake: nil)
         return AsyncStream { continuation in
             let task = Task {
                 if let watch = LibraryWatch(target, since: since) {
-                    await load.watch(next: watch.next, cursor: { watch.cursor }) {
+                    await load.watch(next: watch.next, cursor: { watch.cursor }, paused: paused) {
                         continuation.yield(($0, $1))
                     }
                 }
@@ -134,17 +135,22 @@ public struct LibraryLoad {
     /// often than an empty library. Stops quietly once cancelled or `next` says unsupported.
     func watch(
         next: () async -> LibraryWatch.Next, cursor: () -> UInt64,
+        paused: () async -> Bool = { false },
         emit: (_ games: [GameEntry], _ cursor: UInt64) -> Void
     ) async {
         // When the fetch a change asked for is due: at once, or after a failed one.
         var owed: ContinuousClock.Instant?
         while !Task.isCancelled {
+            while !Task.isCancelled, await paused() {
+                try? await Task.sleep(for: .seconds(1))
+            }
+            guard !Task.isCancelled else { return }
             switch await next() {
             case .unsupported: return
             case .changed: owed = .now
             case .idle: break
             }
-            guard let due = owed, due <= .now else { continue }
+            guard let due = owed, due <= .now, !(await paused()) else { continue }
             let at = cursor()
             do {
                 let fetched = try await fetch()

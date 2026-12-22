@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Builds a FluxArc release into release/: FluxArc.zip and appcast.xml, ready for a GitHub release.
+# Needs Xcode, Rust, TailscaleCore.xcframework (tailscale/build.sh) and the Sparkle key in the
+# Keychain (account "fluxarc"). SIGN_ID names a codesign identity; "-" signs ad hoc.
+set -euo pipefail
+cd "$(dirname "$0")"
+repo=suservu123/punktfunk
+public_key=uPuLwtKlsgkwHoZCaDv+1qLZ0rxf+XlBAWBZ/4Wps3w=
+sign_id="${SIGN_ID:--}"
+build="$(date +%Y%m%d%H%M)"
+tag="fluxarc-$build"
+out="$PWD/release"
+cache="${RELEASE_CACHE:-$PWD/.release-cache}"
+
+# Keep the builder's home folder out of the shipped binary.
+(cd ../.. && RUSTFLAGS="--remap-path-prefix=$HOME=~" CARGO_TARGET_DIR="$cache/rust" \
+    MAC_TARGETS=aarch64-apple-darwin bash scripts/build-xcframework.sh)
+xcodebuild -project Punktfunk.xcodeproj -scheme Punktfunk -configuration Release \
+    -destination platform=macOS,arch=arm64 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+    -derivedDataPath "$cache/xcode" CODE_SIGNING_ALLOWED=NO \
+    OTHER_SWIFT_FLAGS="\$(inherited) -file-prefix-map $HOME=~" \
+    ASSETCATALOG_COMPILER_APPICON_NAME=FluxArc INFOPLIST_KEY_CFBundleDisplayName=FluxArc \
+    INFOPLIST_KEY_CFBundleName=FluxArc PRODUCT_BUNDLE_IDENTIFIER=io.unom.punktfunk.clone build
+
+rm -rf "$out" && mkdir -p "$out"
+app="$out/FluxArc.app"
+ditto "$cache/xcode/Build/Products/Release/Punktfunk.app" "$app"
+strip -S "$app/Contents/MacOS/Punktfunk"
+set_key() { plutil -replace "$1" "$2" "$3" "$app/Contents/Info.plist"; }
+set_key CFBundleName -string FluxArc
+set_key CFBundleDisplayName -string FluxArc
+set_key CFBundleVersion -string "$build"
+set_key SUFeedURL -string "https://github.com/$repo/releases/latest/download/appcast.xml"
+set_key SUPublicEDKey -string "$public_key"
+set_key SUEnableInstallerLauncherService -bool YES
+
+# Inside out; only the app itself gets the app's entitlements.
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+for part in "$sparkle"/Versions/B/XPCServices/*.xpc "$sparkle/Versions/B/Updater.app" \
+    "$sparkle/Versions/B/Autoupdate" "$sparkle"; do
+    codesign --force --sign "$sign_id" --preserve-metadata=entitlements "$part"
+done
+find "$app/Contents" \( -name '*.appex' -o -name '*.dylib' \) -prune -exec codesign --force --sign "$sign_id" {} \;
+codesign --force --sign "$sign_id" --entitlements release.entitlements "$app"
+codesign --verify --deep --strict "$app"
+
+ditto -c -k --keepParent "$app" "$out/FluxArc.zip"
+rm -rf "$app"
+"$cache/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast" --account fluxarc \
+    --download-url-prefix "https://github.com/$repo/releases/download/$tag/" "$out"
+echo "Built $out. Publish with:"
+echo "  gh release create $tag -R $repo --target fluxarc $out/FluxArc.zip $out/appcast.xml"

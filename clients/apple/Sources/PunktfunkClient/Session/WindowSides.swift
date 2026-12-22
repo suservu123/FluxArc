@@ -98,9 +98,29 @@ final class WindowSides: ObservableObject {
     @Published private(set) var room: CGSize?
 
     #if os(macOS)
+    private static let windows = NSMapTable<NSWindow, WindowSides>.weakToWeakObjects()
+    private weak var hostWindow: NSWindow?
+
+    /// Prefer the frontmost live session, even when Settings is on another display.
+    static var displayForSettings: NSScreen? {
+        var fallback: NSScreen?
+        for window in NSApp.orderedWindows where window.isVisible {
+            guard let sides = windows.object(forKey: window), let screen = window.screen else { continue }
+            if sides.all.contains(where: { $0.model.connection != nil }) { return screen }
+            if fallback == nil { fallback = screen }
+        }
+        return fallback ?? NSScreen.main
+    }
+
     /// Measures `room` on `window`'s screen: the screen's frame in fullscreen, else its visible
     /// frame less the title bar.
     func measure(_ window: NSWindow) {
+        if hostWindow !== window {
+            if let old = hostWindow { Self.windows.removeObject(forKey: old) }
+            hostWindow = window
+            Self.windows.setObject(self, forKey: window)
+            for side in all { side.model.streamWindow = window }
+        }
         guard let screen = window.screen else { return }
         let area = window.styleMask.contains(.fullScreen) ? screen.frame : screen.visibleFrame
         let next = window.contentRect(forFrameRect: area).size
@@ -144,6 +164,9 @@ final class WindowSides: ObservableObject {
     private func relay() {
         relays = all.map { $0.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() } }
         for side in all {
+            #if os(macOS)
+            side.model.streamWindow = hostWindow
+            #endif
             side.model.onMicOpened = { [weak self] in self?.micTick() }
             side.model.seatProfile = { [weak self, weak side] in
                 guard let self, let side, let bridge = self.bridge, let id = self.id(of: side),

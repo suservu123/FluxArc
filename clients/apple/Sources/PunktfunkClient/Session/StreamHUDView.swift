@@ -84,6 +84,9 @@ struct StreamHUDView: View {
                     .foregroundStyle(.secondary)
             }
             #endif
+            #if os(macOS)
+            if verbosity == .detailed && !model.trends.isEmpty { StreamTrends(samples: model.trends) }
+            #endif
             ForEach(Array(model.hudLines.dropFirst().enumerated()), id: \.offset) { _, line in
                 Text(line.text)
                     .font(hudFont(.caption2))
@@ -228,7 +231,7 @@ struct StreamHUDView: View {
         #elseif os(tvOS)
         return 16 // scales with the roomier padding
         #else
-        return 10
+        return 16
         #endif
     }
 

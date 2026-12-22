@@ -257,7 +257,16 @@ final class HostStore: ObservableObject {
     private static func identity(_ address: String, _ port: UInt16) async -> Data? {
         await withCheckedContinuation { done in
             DispatchQueue.global(qos: .utility).async {
-                done.resume(returning: PunktfunkConnection.probeIdentity(host: address, port: port))
+                let start = ProcessInfo.processInfo.systemUptime
+                let identity = PunktfunkConnection.probeIdentity(host: address, port: port)
+                #if os(macOS)
+                let elapsed = ProcessInfo.processInfo.systemUptime - start
+                Task { @MainActor in
+                    LinkBench.shared.noteProbe(HostEndpoint(address: address, port: port),
+                        milliseconds: identity == nil ? nil : Int((elapsed * 1000).rounded()))
+                }
+                #endif
+                done.resume(returning: identity)
             }
         }
     }
@@ -293,7 +302,15 @@ final class HostStore: ObservableObject {
     /// Seconds between presence laps.
     private static let presencePeriod: TimeInterval = 10
 
+    #if os(macOS)
+    // Only a completed negative probe establishes an offline baseline.
+    private var previouslyOffline: Set<StoredHost.ID> = []
+    #endif
+
     private func sweepOnce(discovery: HostDiscovery) async {
+        #if os(macOS)
+        let probed = Set(hosts.map(\.id))
+        #endif
         var online: Set<StoredHost.ID> = []
         await withTaskGroup(of: (StoredHost.ID, Bool).self) { group in
             for host in hosts {
@@ -304,6 +321,12 @@ final class HostStore: ObservableObject {
                 if !probedOnline.contains(id) { probedOnline.insert(id) }
             }
         }
+        #if os(macOS)
+        for host in hosts where online.contains(host.id) && previouslyOffline.contains(host.id) {
+            StreamNotifications.hostOnline(host.displayName, id: host.id)
+        }
+        previouslyOffline = probed.subtracting(online)
+        #endif
         // An unchanged set publishes nothing: every screen watching the store redraws on a publish.
         if online != probedOnline { probedOnline = online }
     }
@@ -320,6 +343,12 @@ final class HostStore: ObservableObject {
         discovery: HostDiscovery, power: HostPowerStore, nowPlaying: NowPlayingStore
     ) async {
         while !Task.isCancelled {
+            // A stream is running: no sweep and no per-host refreshes, so nothing but the stream
+            // uses the link (and the Wi-Fi radio) until it ends. Cards keep their last answer.
+            if SessionModel.anyStreaming {
+                try? await Task.sleep(for: .seconds(Self.presencePeriod))
+                continue
+            }
             if Date().timeIntervalSince(lastSweep) >= Self.presencePeriod {
                 await refreshReachability(discovery: discovery)
             }
@@ -329,6 +358,7 @@ final class HostStore: ObservableObject {
                     updateOffersVr(host.id, advertised: live.offersVr)
                 }
             }
+            if SessionModel.anyStreaming { continue }
             for host in hosts where host.pinnedSHA256 != nil && probedOnline.contains(host.id) {
                 power.refresh(host)
                 HostScreenStore.shared.refresh(host)

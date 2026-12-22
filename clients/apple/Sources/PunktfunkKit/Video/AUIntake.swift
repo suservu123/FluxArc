@@ -9,6 +9,18 @@ import os
 
 private let intakeLog = ClientLog(category: "video")
 
+/// Retry a lost recovery request only while withheld video is silent.
+/// Each timeout is 100 ms. The core still arbitrates the shared request window.
+struct AnchorRetry {
+    private var remaining = 0
+    mutating func note(waiting: Bool) { remaining = waiting ? 2 : 0 }
+    mutating func timeout() -> Bool {
+        guard remaining > 0 else { return false }
+        remaining -= 1
+        return true
+    }
+}
+
 /// Thread-confined to one pump thread; one per screen of a session.
 struct AUIntake {
     /// One AU the sink may take. The sink still honours `step.withhold`, after any check of its
@@ -36,6 +48,7 @@ struct AUIntake {
     private var unrecoverableSince: Date?
     /// When the current wait for parameter sets began, for the resume log.
     private var awaitingSince = Date.distantPast
+    private var retry = AnchorRetry()
 
     init(connection: PunktfunkConnection, screen: UInt8 = 0) {
         self.connection = connection
@@ -65,6 +78,7 @@ struct AUIntake {
         // Nothing decodes, so the core's freeze is dropped: left up it would ask for a keyframe
         // every half second. exitBackground asks for an IDR and the resumed index gap re-arms.
         if connection.isVideoDropped {
+            retry.note(waiting: false)
             connection.recoveryReset()
             _ = try connection.nextAU(timeoutMs: 100)
             return nil
@@ -75,7 +89,12 @@ struct AUIntake {
         if let onHdrMeta, let meta = try? connection.nextHdrMeta(timeoutMs: 0) {
             onHdrMeta(meta)
         }
-        guard var au = try connection.nextAU(timeoutMs: 100) else { return nil }
+        guard var au = try connection.nextAU(timeoutMs: 100) else {
+            #if os(macOS)
+            if !pump.awaitingIDR && retry.timeout() { connection.requestKeyframe() }
+            #endif
+            return nil
+        }
         // The core asks for a lost range and arms the freeze here. A straggler is dropped before
         // the concealer sees it: the concealer mirrors the decoder's DPB.
         let arrival = connection.recoveryOnFrame(au.frameIndex)
@@ -93,6 +112,9 @@ struct AUIntake {
             )
         }
         if !arrival.admit { return nil }
+        #if os(macOS)
+        connection.stages.admitted(gap: arrival.gap)
+        #endif
         let concealed: AUPumpState.Concealment
         if let av1Concealer {
             concealed = av1Concealer.verdict(au.data, flags: au.flags)
@@ -120,6 +142,9 @@ struct AUIntake {
                 )
             }
         }
+        #if os(macOS)
+        retry.note(waiting: step.withhold && step.askKeyframe && !pump.awaitingIDR)
+        #endif
         if step.askKeyframe { connection.requestKeyframe() }
         if let size = step.newSize { onDecodedSize?(size.width, size.height) }
         if step.resumed {

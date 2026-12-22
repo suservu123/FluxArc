@@ -54,9 +54,13 @@ struct SettingsView: View {
     @AppStorage(DefaultsKey.presentPriority) var presentPriority = SettingDefault.presentPriority
     @AppStorage(DefaultsKey.smoothBuffer) var smoothBuffer = SettingDefault.smoothBuffer
     #if os(macOS)
+    @AppStorage("fluxarc.headphoneSpatial") var headphoneSpatial = false
+    @AppStorage("fluxarc.pqWhite") var pqWhite = 203.0
     @AppStorage(DefaultsKey.vsync) var vsync = SettingDefault.vsync
     #endif
     #if !os(tvOS)
+    @AppStorage("clone.flexibleLink") var flexibleLink = false
+    @AppStorage("clone.competitive") var competitiveDisplay = false
     @AppStorage(DefaultsKey.allowVRR) var allowVRR = SettingDefault.allowVRR
     #endif
     @AppStorage(DefaultsKey.hdrEnabled) var hdrEnabled = SettingDefault.hdrEnabled
@@ -94,6 +98,7 @@ struct SettingsView: View {
     @ObservedObject var gamepads = GamepadManager.shared
     @AppStorage(DefaultsKey.gamepadUIEnabled) var gamepadUIEnabled = SettingDefault.gamepadUIEnabled
     /// When the switch above takes over — read (and shown) only while it is on.
+    @AppStorage(DefaultsKey.stickDeadZone) var stickDeadZone = "0"
     @AppStorage(DefaultsKey.gamepadUIMode) var gamepadUIMode =
         GamepadUIEnvironment.modeWhenConnected
     /// The gamepad UI's background palette. Edited here on tvOS only (`controllersSection`) —
@@ -229,62 +234,77 @@ struct SettingsView: View {
     /// The preferences tabs, tagged so the scope control can sit out the one page that isn't a
     /// settings layer at all.
     private enum MacTab: Hashable {
-        case general, display, input, audio, controllers, about
+        case general, display, input, audio, controllers, tailscale, about
+
+        /// Roughly where this tab sits across the window, for the page to grow out of.
+        var barPosition: CGFloat {
+            let all: [MacTab] = [.general, .display, .input, .audio, .controllers, .tailscale, .about]
+            return 0.09 + 0.82 * CGFloat(all.firstIndex(of: self) ?? 0) / CGFloat(all.count - 1)
+        }
     }
 
     private var macBody: some View {
-        // The scope control heads the window — above the tabs, because it is about which layer
-        // every tab is editing, not about any one of them. About edits nothing: it hides the
-        // switcher but keeps its space, so the tab bar and page do not jump.
-        VStack(alignment: .leading, spacing: 0) {
-            scopeSwitcher
-                .padding(.horizontal, 20)
-                .padding(.top, 14)
-                .padding(.bottom, 10)
-                .opacity(macTab == .about ? 0 : 1)
-                .disabled(macTab == .about)
-                .accessibilityHidden(macTab == .about)
-            macTabs
-        }
-        .frame(width: 500, height: 580)
+        macTabs
+            .frame(width: 550, height: 580)
+            .background(PopFromClick())
     }
 
     private var macTabs: some View {
         // Tab map mirrors SettingsCategory: General = session/app behavior, Display = the whole
-        // picture (resolution lives here), Input = keyboard & mouse.
-        TabView(selection: $macTab) {
+        // picture (resolution lives here), Input = keyboard & mouse. The bar is the app's own
+        // glass tabs, not TabView's toolbar, so the pages can fade and slide between tabs.
+        VStack(spacing: 0) {
+            DS.GlassTabs(
+                items: [
+                    .init(id: MacTab.general, title: L10n.prefsCategoryGeneral, symbol: "gearshape"),
+                    .init(id: MacTab.display, title: L10n.prefsCategoryDisplay, symbol: "display"),
+                    .init(id: MacTab.input, title: L10n.prefsCategoryInput, symbol: "keyboard"),
+                    .init(id: MacTab.audio, title: L10n.prefsCategoryAudio, symbol: "speaker.wave.2"),
+                    .init(id: MacTab.controllers, title: L10n.prefsCategoryControllers, symbol: "gamecontroller"),
+                    .init(id: MacTab.tailscale, title: "Tailscale", symbol: "network"),
+                    .init(id: MacTab.about, title: L10n.prefsCategoryAbout, symbol: "info.circle"),
+                ],
+                selection: $macTab, compact: true)
+            macPage
+                .id(macTab)
+                // The old page goes at once: two pages cross-fading is what read as a delay.
+                .transition(.asymmetric(
+                    insertion: .opacity.combined(with: .scale(
+                        scale: 0.94, anchor: UnitPoint(x: macTab.barPosition, y: 0))),
+                    removal: .identity))
+        }
+        .animation(.snappy(duration: 0.16), value: macTab)
+    }
+
+    @ViewBuilder private var macPage: some View {
+        switch macTab {
+        case .general:
             Form {
+                AppearanceSection()
+                StreamPolicySection()
+                StreamNotificationSection()
                 sessionSection
                 overlaySection
-                librarySection
-                showAdvancedSection
-                generalAdvancedSection
                 resetSection
             }
-            .formStyle(.grouped)
-            .tabItem { Label(L10n.prefsCategoryGeneral, systemImage: "gearshape") }
-            .tag(MacTab.general)
-
+            .formStyle(.grouped).dsFormBackdrop()
+        case .display:
             Form {
                 resolutionSection
                 pictureSection
-                displayAdvancedSection
+                cadenceSection
             }
-            .formStyle(.grouped)
-            .tabItem { Label(L10n.prefsCategoryDisplay, systemImage: "display") }
-            .tag(MacTab.display)
-
+            .formStyle(.grouped).dsFormBackdrop()
+        case .input:
             Form {
                 inputSection
             }
-            .formStyle(.grouped)
-            .tabItem { Label(L10n.prefsCategoryInput, systemImage: "keyboard") }
-            .tag(MacTab.input)
-
+            .formStyle(.grouped).dsFormBackdrop()
+        case .audio:
             Form {
                 audioSection
             }
-            .formStyle(.grouped)
+            .formStyle(.grouped).dsFormBackdrop()
             .onAppear {
                 outputDevices = AudioDevices.outputs()
                 inputDevices = AudioDevices.inputs()
@@ -295,26 +315,26 @@ struct SettingsView: View {
                 micChannelCount = AudioDevices.inputChannelCount(forUID: newUID)
                 if micChannel > micChannelCount { micChannel = 0 }
             }
-            .tabItem { Label(L10n.prefsCategoryAudio, systemImage: "speaker.wave.2") }
-            .tag(MacTab.audio)
-
+        case .controllers:
             Form {
                 controllersSection
+                PadProfilesView()
+                // The pad's live readout, rumble and adaptive-trigger tests live with the pad.
+                Section("Test") { ControllerTestView(embedded: true) }
             }
-            .formStyle(.grouped)
+            .formStyle(.grouped).dsFormBackdrop()
             .onAppear {
                 gamepads.refresh()
                 gamepads.startDiscovery()
             }
             .onDisappear { gamepads.stopDiscovery() }
-            .tabItem { Label(L10n.prefsCategoryControllers, systemImage: "gamecontroller") }
-            .tag(MacTab.controllers)
-
+        case .tailscale:
+            TailnetSettingsPage()
+        case .about:
             AboutView()
-                .tabItem { Label(L10n.prefsCategoryAbout, systemImage: "info.circle") }
-                .tag(MacTab.about)
         }
     }
+
     #endif
 
     // MARK: - iOS / iPadOS: adaptive split view
@@ -394,7 +414,7 @@ struct SettingsView: View {
                 generalAdvancedSection
                 resetSection
             }
-            .formStyle(.grouped)
+            .formStyle(.grouped).dsFormBackdrop()
             .navigationTitle(category.title)
             .navigationBarTitleDisplayMode(.inline)
         case .display:
@@ -403,7 +423,7 @@ struct SettingsView: View {
                 pictureSection
                 displayAdvancedSection
             }
-            .formStyle(.grouped)
+            .formStyle(.grouped).dsFormBackdrop()
             .navigationTitle(category.title)
             .navigationBarTitleDisplayMode(.inline)
         case .input:
@@ -411,17 +431,17 @@ struct SettingsView: View {
                 pointerSection
                 inputSection
             }
-            .formStyle(.grouped)
+            .formStyle(.grouped).dsFormBackdrop()
             .navigationTitle(category.title)
             .navigationBarTitleDisplayMode(.inline)
         case .audio:
             Form { audioSection }
-                .formStyle(.grouped)
+                .formStyle(.grouped).dsFormBackdrop()
                 .navigationTitle(category.title)
                 .navigationBarTitleDisplayMode(.inline)
         case .controllers:
             Form { controllersSection }
-                .formStyle(.grouped)
+                .formStyle(.grouped).dsFormBackdrop()
                 .navigationTitle(category.title)
                 .navigationBarTitleDisplayMode(.inline)
         case .about:

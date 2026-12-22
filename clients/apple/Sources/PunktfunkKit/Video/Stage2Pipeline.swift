@@ -317,6 +317,8 @@ struct PresentPolicy: Equatable {
     /// Over `adaptiveSlot`: one present in flight, issued at once, while the layer scans out
     /// Direct (`ScanoutPacer`).
     var directGate = false
+    // Coalesce to one frame per slot, but let the compositor take it as soon as the GPU finishes.
+    var earlySubmit = false
 
     static func resolve(
         env: String?, vsync: Bool, vsyncPaced: Bool, adaptiveSlotPaced: Bool
@@ -428,14 +430,14 @@ struct ArrivalSlots {
     mutating func plan(
         ptsNs: UInt64, dueMediaTime: CFTimeInterval?, now: CFTimeInterval,
         fixedTarget: CFTimeInterval?, direct: Bool, refresh: CFTimeInterval,
-        nextVsync: (CFTimeInterval) -> CFTimeInterval?
+        stabilize: Bool = false, nextVsync: (CFTimeInterval) -> CFTimeInterval?
     ) -> Plan {
         let slotted = policy.adaptiveSlot && regime.update(ptsNs: ptsNs)
         let adaptiveActive = slotted && !direct
         let holdUnit = max(refresh, regime.interval ?? 0)
         let slot = fixedTarget ?? (adaptiveActive ? nextVsync(now) : nil)
         if adaptiveActive, let slot, isBooked(slot) { return .putBack }
-        let onGrid = policy.fixedSlot || policy.fixedVsync || adaptiveActive
+        let onGrid = policy.fixedSlot || policy.fixedVsync || (adaptiveActive && (!policy.earlySubmit || stabilize))
         let at = onGrid ? slot ?? nextVsync(max(now, dueMediaTime ?? now)) : nil
         return .present(at: at, slot: slot, holdUnit: holdUnit)
     }
@@ -1654,6 +1656,8 @@ private final class RecoveryReport: @unchecked Sendable {
 public final class Stage2Pipeline {
     private let ring: FrameStore<ReadyFrame>
     private let presenter: MetalVideoPresenter
+    #if os(macOS)
+    #endif
     private let decoder: VideoDecoder
     private let decodedSink: DecodedVideoSink?
     /// Takes every decoded frame in place of the pipeline's own presenter (`init`'s `onReady`).
@@ -1782,6 +1786,8 @@ public final class Stage2Pipeline {
             linkPeriod: { vsyncClock.lastPeriod() }, panel: { rateHint.panel() },
             scanoutSwitches: { scanout.drainSwitches() })
         self.debugStats = debugStats
+        #if os(macOS)
+        #endif
         self.decoder = VideoDecoder(
             onDecoded: { frame in
                 // Decode stage = received→decoded, both client CLOCK_REALTIME (offset 0 — no
@@ -1798,7 +1804,9 @@ public final class Stage2Pipeline {
                 // VideoToolbox returns Ok with a gray picture for a delta whose reference is gone.
                 // While the core's freeze holds, such a frame is not submitted, so the CAMetalLayer
                 // keeps its last good drawable until a proven re-anchor lifts it.
-                if recovery.decoded(flags: frame.flags) { return }
+                if recovery.decoded(flags: frame.flags) {
+                    return
+                }
                 if case .video(_, let isHDR) = frame.image { frameHDR.note(isHDR) }
                 if let onReady {
                     onReady(frame)
@@ -1857,9 +1865,17 @@ public final class Stage2Pipeline {
         onFrameHDR: (@Sendable (Bool) -> Void)? = nil,
         screen: UInt8 = 0
     ) {
+        #if os(macOS)
+        let reportedHz = Double(connection.currentRefreshMilliHz()) / 1000
+        let negotiatedHz = reportedHz > 0 ? reportedHz : Double(connection.currentMode().refreshHz)
+        presenter.configureScale(connection.settings.upscaleQuality)
+        #endif
         clockOffset = { connection.clockOffsetNs } // live (re-synced) — see the field doc
         frameHDR.bind(onFrameHDR)
         if screen == 0 {
+            #if os(macOS)
+            #endif
+            presenter.metricsConnection = connection
             recovery.bind(connection) // the decode callbacks' reports to the core's loss recovery
             decodeReport.bind(connection) // arm the Automatic-bitrate decode signal for this session
             hud.bind(connection) // the overlay's decode, display and floor stamps
@@ -1909,11 +1925,17 @@ public final class Stage2Pipeline {
 
         // Present policy, resolved once per session before the stats so each line names it.
         // Adaptive-refresh latency chooses immediate sparse or slotted dense input.
-        let policy = PresentPolicy.resolve(
+        var policy = PresentPolicy.resolve(
             env: ProcessInfo.processInfo.environment["PUNKTFUNK_PRESENT_MODE"],
             vsync: connection.settings.vsync, vsyncPaced: vsyncPaced,
             adaptiveSlotPaced: adaptiveSlotPaced)
-        frameRateHint.stagePace(policy.label(pacing))
+        #if os(macOS)
+        let lowLatency = connection.settings.competitive
+            || UserDefaults.standard.object(forKey: "punktfunk.lowLatency") as? Bool ?? true
+        policy.earlySubmit = lowLatency && policy.directGate && !policy.fixedSlot
+            && ProcessInfo.processInfo.environment["PUNKTFUNK_PRESENT_MODE"] == nil
+        #endif
+        frameRateHint.stagePace(policy.label(pacing) + (policy.earlySubmit ? "-early" : ""))
         // The video plane has no present thread: `renderTick` stamps and flushes its line. A
         // pipeline with `onReady` hands its frames on and presents nothing itself.
         if decodedSink != nil || onReady != nil { return }
@@ -2083,10 +2105,11 @@ public final class Stage2Pipeline {
                     debugStats.flushIfDue(ring: ring, gate: gate)
                     return
                 }
+                let stabilized = policy.earlySubmit && !direct && scanout?.stabilizing == true
                 let plan = slots.plan(
                     ptsNs: frame.ptsNs, dueMediaTime: frame.dueMediaTime,
                     now: CACurrentMediaTime(), fixedTarget: fixed.target, direct: direct,
-                    refresh: refresh, nextVsync: nextVsync)
+                    refresh: refresh, stabilize: stabilized, nextVsync: nextVsync)
                 guard case .present(let presentAt, let slotTarget, let holdUnit) = plan else {
                     gate?.release()
                     ring.putBack(frame)
@@ -2111,6 +2134,11 @@ public final class Stage2Pipeline {
                     if let scanout {
                         let calledAt = CACurrentMediaTime()
                         scanout.landed(issuedAt: renderStarted)
+                        if policy.earlySubmit, !direct, slotTarget != nil,
+                           let fallback = scanout.noteSlot(dropped: presentedNs == nil,
+                                                           stabilized: stabilized, now: calledAt) {
+                            rateHint.stagePace(fallback ? "direct-stable" : "direct-early")
+                        }
                         renderSignal.signal()
                         if direct {
                             scanout.noteDirect(
@@ -2901,18 +2929,18 @@ public final class Stage2Pipeline {
         }
     }
 
-    /// A frame's present reached glass, or its drawable was dropped (`presentedNs` nil: "now" on
-    /// the Metal callback). End-to-end is capture→on-glass, skew-corrected by the live clock
+    /// A nil stamp indicates a dropped drawable. Only measured presentations contribute
+    /// to capture→on-glass latency, skew-corrected by the live clock
     /// offset `clockOffset` reads per call; the display stage is decoded→on-glass, both
     /// CLOCK_REALTIME, with no offset.
     nonisolated static func stampPresented(
         _ frame: ReadyFrame, presentedNs: Int64?, issuedNs: Int64,
         endToEnd: LatencyMeter?, clockOffset: () -> Int64, hud: HudSink, stats: PresentDebugStats
     ) {
-        let atNs = presentedNs
-            ?? realtimeNs(forDisplayLinkTimestamp: CACurrentMediaTime())
-        endToEnd?.record(ptsNs: frame.ptsNs, atNs: atNs, offsetNs: clockOffset())
-        hud.displayed(ptsNs: frame.ptsNs, decodedNs: frame.decodedNs, atNs: atNs)
+        if let atNs = presentedNs {
+            endToEnd?.record(ptsNs: frame.ptsNs, atNs: atNs, offsetNs: clockOffset())
+            hud.displayed(ptsNs: frame.ptsNs, decodedNs: frame.decodedNs, atNs: atNs)
+        }
         stats.presented(
             atNs: presentedNs, issuedNs: issuedNs, ptsNs: frame.ptsNs,
             decodedNs: frame.decodedNs,

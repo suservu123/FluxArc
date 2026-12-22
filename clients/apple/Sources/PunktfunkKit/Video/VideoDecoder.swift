@@ -7,6 +7,10 @@
 // output callback delivers a decoded CVPixelBuffer, we stamp decode-completion and hand the frame
 // to `onDecoded`. Stage2Pipeline's header describes where it goes from there.
 
+#if os(macOS)
+import QuartzCore
+import PunktfunkShared
+#endif
 import CoreMedia
 import CoreVideo
 import Foundation
@@ -362,10 +366,12 @@ public final class VideoDecoder: @unchecked Sendable {
         // HDR is the transfer function, never the depth: 10-bit SDR decodes to P010 too, and
         // calling that HDR paints the layer PQ and blows the picture out. A buffer carrying no
         // transfer attachment falls back to its depth.
-        let isHDR = Self.transferIsHDR(imageBuffer) ?? MetalVideoPresenter.tenBitBuffer(imageBuffer)
-        onDecoded(
-            ReadyFrame(
+        let emit: (CVPixelBuffer) -> Void = { [onDecoded] shown in
+            let isHDR = Self.transferIsHDR(shown) ?? MetalVideoPresenter.tenBitBuffer(shown)
+            onDecoded(ReadyFrame(
                 ptsNs: ptsNs, receivedNs: pulledNs, decodedNs: decodedNs,
-                image: .video(imageBuffer, isHDR: isHDR), flags: flags, frameIndex: frameIndex))
+                image: .video(shown, isHDR: isHDR), flags: flags, frameIndex: frameIndex))
+        }
+        emit(imageBuffer)
     }
 }

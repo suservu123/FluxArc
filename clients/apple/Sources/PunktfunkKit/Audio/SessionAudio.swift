@@ -1193,7 +1193,7 @@ public final class SessionAudio: @unchecked Sendable {
         }
     }
 
-    private func startPlayback(speakerUID: String) {
+    private func startPlayback(speakerUID: String, allowSpatial: Bool = true) {
         guard let (ring, source, format) = makePlaybackChain() else { return }
         let engine = AVAudioEngine()
         defer { Self.retire([engine], on: engineQueue) } // covers every failure return below
@@ -1210,12 +1210,26 @@ public final class SessionAudio: @unchecked Sendable {
         }
         #endif
         engine.attach(source)
-        engine.connect(source, to: engine.mainMixerNode, format: format)
+        #if os(macOS)
+        let spatial = allowSpatial && UserDefaults.standard.bool(forKey: "fluxarc.headphoneSpatial")
+            && MacSpatial.connect(source, format: format, engine: engine,
+                                  outputChannels: engine.outputNode.outputFormat(forBus: 0).channelCount)
+        if spatial { log.info("FluxArc headphone spatial rendering active") }
+        #else
+        let spatial = false
+        #endif
+        if !spatial { engine.connect(source, to: engine.mainMixerNode, format: format) }
         connectMixerAtOutputWidth(engine)
         engine.prepare()
         do {
             try engine.start()
         } catch {
+            if spatial && !flag.isStopped {
+                engine.stop()
+                log.warning("Spatial playback unavailable, retrying standard audio")
+                startPlayback(speakerUID: speakerUID, allowSpatial: false)
+                return
+            }
             log.error("playback engine failed to start: \(error.localizedDescription)")
             return
         }

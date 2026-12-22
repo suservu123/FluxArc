@@ -39,6 +39,28 @@ struct AddHostSheet: View {
     private static let margin: CGFloat = 16
     #endif
 
+    /// Port (Mac), Wake-on-LAN address and clipboard sharing.
+    @ViewBuilder private var extraRows: some View {
+        #if os(macOS)
+        // The port is almost always the default, so on the Mac it sits here with the rest.
+        TextField(
+            String(localized: L10n.hostsFieldPort), text: $port,
+            prompt: Text(verbatim: String(HostFormDraft.defaultPort)))
+            .accessibilityLabel(L10n.hostsFieldPort)
+        #endif
+        TextField(
+            String(localized: L10n.hostsFieldMac), text: $mac,
+            prompt: Text(L10n.hostsFieldMacPlaceholder))
+            .accessibilityLabel(L10n.hostsFieldMac)
+            .autocorrectionDisabled()
+            #if os(iOS) || os(visionOS)
+            .textInputAutocapitalization(.never)
+            #endif
+        #if !os(tvOS)
+        Toggle(L10n.hostsClipboard, isOn: $clipboardSync)
+        #endif
+    }
+
     /// One rule for every host form (see `HostFormDraft`): a blank port means the default, an
     /// out-of-range one is refused rather than silently clamped, and a pasted `address:port` is
     /// split rather than stored whole.
@@ -128,6 +150,9 @@ struct AddHostSheet: View {
             // A field's title is not its accessibility label in an iOS form, which shows the
             // prompt alone: unlabelled, the port field reads as a bare number.
             Form {
+                #if os(macOS)
+                TailnetSection(name: $name, address: $address)
+                #endif
                 TextField(
                     String(localized: L10n.hostsFieldName), text: $name,
                     prompt: Text(L10n.hostsFieldNamePlaceholder))
@@ -141,6 +166,7 @@ struct AddHostSheet: View {
                     .textInputAutocapitalization(.never)
                     .keyboardType(.URL)
                     #endif
+                #if !os(macOS)
                 TextField(
                     String(localized: L10n.hostsFieldPort), text: $port,
                     prompt: Text(verbatim: String(HostFormDraft.defaultPort)))
@@ -148,20 +174,16 @@ struct AddHostSheet: View {
                     #if os(iOS) || os(visionOS)
                     .keyboardType(.numberPad)
                     #endif
-                TextField(
-                    String(localized: L10n.hostsFieldMac), text: $mac,
-                    prompt: Text(L10n.hostsFieldMacPlaceholder))
-                    .accessibilityLabel(L10n.hostsFieldMac)
-                    .autocorrectionDisabled()
-                    #if os(iOS) || os(visionOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
-                #if !os(tvOS)
-                Toggle(L10n.hostsClipboard, isOn: $clipboardSync)
+                #endif
+                #if os(macOS)
+                // Rarely needed: tucked away so the form stays four short rows.
+                DisclosureGroup("More options") { extraRows }
+                #else
+                extraRows
                 #endif
             }
             #if !os(tvOS)
-            .formStyle(.grouped)
+            .formStyle(.grouped).dsFormBackdrop()
             #endif
             #if os(iOS) || os(visionOS)
             // The first detent fits the form, so it only scrolls when a larger text size or the

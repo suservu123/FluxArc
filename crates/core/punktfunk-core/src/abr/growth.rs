@@ -142,8 +142,29 @@ pub(super) fn climb_step(current_kbps: u32, cap_kbps: u32, slow_start: bool) -> 
     }
 }
 
+/// Limit upward exploration relative to the acknowledged rate, including
+/// high-rate PyroWave sessions. Leave congestion cuts and bring-up alone.
+pub(super) fn smooth_step(current: u32, cap: u32, probing: bool) -> u32 {
+    if !probing {
+        return climb_step(current, cap, false);
+    }
+    // Keep small starts responsive, then bound the jump to 50 Mbps.
+    // At >250 Mbps use 20% so high-rate codecs can still reach their pin.
+    let step = current.min(50_000.max(current / 5)).max(1);
+    current.saturating_add(step).min(cap)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn smooth_growth_respects_headroom_without_a_fixed_limit() {
+        assert_eq!(smooth_step(80_000, 500_000, true), 130_000);
+        assert_eq!(smooth_step(80_000, 500_000, false), 85_001);
+        assert_eq!(smooth_step(600_000, 900_000, true), 720_000);
+        assert_eq!(smooth_step(80_000, 81_000, true), 81_000);
+        assert_eq!(smooth_step(u32::MAX - 1, u32::MAX, true), u32::MAX);
+    }
+
     use super::super::controller::BitrateController;
     use super::super::harness::*;
     use super::super::sample::WindowSample;

@@ -141,7 +141,7 @@ struct UnlockPromptView: View {
                     }
                 }
             }
-            .formStyle(.grouped)
+            .formStyle(.grouped).dsFormBackdrop()
             #if os(macOS)
             // The grouped form's system text is oversized next to the app's Geist on the Mac;
             // iOS keeps the body size a touch target wants (as AddHostSheet does).

@@ -151,7 +151,7 @@ struct PresetEditorSheet: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.grouped).dsFormBackdrop()
         #if os(macOS)
         .frame(minHeight: 420)
         #endif

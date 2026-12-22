@@ -5,6 +5,21 @@
 #[cfg(feature = "quic")]
 use crate::*;
 
+/// Temporarily hold automatic upward bitrate exploration; cuts remain active.
+///
+/// # Safety
+/// `c` is a valid connection handle.
+#[cfg(feature = "quic")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn punktfunk_connection_hold_bitrate_growth(
+    c: *const PunktfunkConnection,
+) -> PunktfunkStatus {
+    with_conn!(c => {
+        c.inner.hold_bitrate_growth();
+        PunktfunkStatus::Ok
+    })
+}
+
 /// Compositor the host resolved (`PUNKTFUNK_COMPOSITOR_*`; Welcome echo of
 /// [`punktfunk_connect_ex`]). `AUTO` = a host that didn't say. Stock gamescope's
 /// PipeWire node carries no cursor, so the host composites one in.

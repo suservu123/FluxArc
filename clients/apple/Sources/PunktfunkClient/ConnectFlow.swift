@@ -407,6 +407,18 @@ struct ConnectFlow {
             if let pad = overrides?.gamepad.flatMap(PunktfunkConnection.GamepadType.init(name:)) {
                 effective.gamepadType = Int(pad.rawValue)
             }
+            #if os(macOS)
+            var overrides = overrides
+            let defaults = UserDefaults.standard
+            let network = defaults.string(forKey: "clone.networkPolicy").flatMap(NetworkPolicy.init(rawValue:)) ?? .inherited
+            network.apply(to: &effective, tailnet: HostRoute.of(host.address) == .tailnet)
+            let local = MacGameOverrides.apply(to: &effective, hostID: host.id, gameID: launchID)
+            if local.resolution != nil {
+                overrides?.lines = nil
+                effective.upscaleQuality = .off
+            }
+            if defaults.bool(forKey: "clone.competitive") { effective.prioritizeInput() }
+            #endif
             model.connect(
                 to: host,
                 effective: effective,

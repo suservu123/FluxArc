@@ -42,6 +42,9 @@ struct AboutView: View {
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             }
+            #if os(macOS)
+            if Bundle.main.bundleIdentifier == "io.unom.punktfunk.clone" { FluxUpdateSection() }
+            #endif
             Section {
                 shortcutsRow
             }
@@ -60,7 +63,7 @@ struct AboutView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.grouped).dsFormBackdrop()
         // Sheets, not pushes: on iPad the settings detail column is deliberately not a
         // NavigationStack (an inner one doubles the title bar), so a NavigationLink from here
         // would push into a context with no back button.
@@ -105,7 +108,7 @@ struct AboutView: View {
     private var identity: some View {
         VStack(spacing: 10) {
             AppIconView(side: Self.iconSide)
-            Text("Punktfunk")
+            Text(Bundle.main.bundleIdentifier == "io.unom.punktfunk.clone" ? "FluxArc" : "Punktfunk")
                 .font(.geist(Self.nameFont, .bold, relativeTo: .largeTitle))
             Text(Self.versionLine)
                 .font(.geist(Self.versionFont, relativeTo: .callout))

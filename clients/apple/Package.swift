@@ -19,6 +19,11 @@ let package = Package(
     ],
     targets: [
         .binaryTarget(name: "PunktfunkCore", path: "PunktfunkCore.xcframework"),
+        // Tailscale's own libtailscale (BSD-3-Clause, tsnet) as a macOS-only static library: the
+        // app's in-process tailnet node. Rebuild with tsnet-build/ (go build -buildmode=c-archive).
+        .binaryTarget(name: "TailscaleCore", path: "TailscaleCore.xcframework"),
+        // The libtailscale C header as a module (no code); see Sources/CTailscale.
+        .target(name: "CTailscale"),
         // No dependencies by design — an extension process links this alone. `Generated/` is
         // the String Catalog and `L10n` from l10n/messages: scripts/gen-l10n-apple.sh writes it.
         // The two other catalogs there belong to the apps, which compile them.
@@ -28,7 +33,9 @@ let package = Package(
             resources: [.process("Generated/Localizable.xcstrings")]),
         .target(
             name: "PunktfunkKit",
-            dependencies: ["PunktfunkCore", "PunktfunkShared"],
+            dependencies: ["PunktfunkCore", "PunktfunkShared",
+                           .target(name: "TailscaleCore", condition: .when(platforms: [.macOS])),
+                           .target(name: "CTailscale", condition: .when(platforms: [.macOS]))],
             // The licences of the PS VR2 lens model's sources, kept beside the port.
             exclude: ["VR/vendor/LICENSE-HALLIDAY", "VR/vendor/LICENSE-MONADO"],
             // OSS attribution shown by the app's Acknowledgements screen. Bundled here (not in the

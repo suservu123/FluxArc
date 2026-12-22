@@ -33,6 +33,7 @@ import GameController
 public final class GamepadCapture {
     private let connection: PunktfunkConnection
     private let manager: GamepadManager
+    private let gameID: String?
     private var forwardedSub: AnyCancellable?
     private var observers: [NSObjectProtocol] = []
     /// App inactive → GC stops delivering; everything is released and stays silent.
@@ -66,6 +67,7 @@ public final class GamepadCapture {
         /// emulated type, though — a virtual DualShock 4 has no adaptive-trigger reports in its
         /// protocol, so emulating one gives those up by construction (rumble + lightbar remain).
         let pref: PunktfunkConnection.GamepadType
+        var tuning: PadProfile?
         var buttons: UInt32 = 0
         var axes: [Int32] = [0, 0, 0, 0, 0, 0]
         var fingerActive: [Bool] = [false, false]
@@ -276,10 +278,11 @@ public final class GamepadCapture {
     public init(
         connection: PunktfunkConnection, manager: GamepadManager, side: UUID,
         padType: PunktfunkConnection.GamepadType = .auto, forwarding: Bool = true,
-        systemForward: Bool = true
+        systemForward: Bool = true, gameID: String? = nil
     ) {
         self.connection = connection
         self.manager = manager
+        self.gameID = gameID
         self.side = side
         self.padType = padType
         self.forwarding = forwarding
@@ -583,6 +586,10 @@ public final class GamepadCapture {
         let slot = Slot(controller: dc.controller, pad: pad,
                         pref: held.resume(pad, detected: declaredKind(for: dc)),
                         engine: Shortcuts.Engine(padBindings, device: .pad))
+        // Freeze the mapping through release/flush, even if settings change mid-press.
+        if let data = UserDefaults.standard.data(forKey: PadProfiles.defaultsKey) {
+            slot.tuning = PadProfiles(data: data).resolve(controllerID: dc.id, gameID: gameID)
+        }
         slots.append(slot)
         // Declare the pad's KIND before any input: the host builds its virtual device from this,
         // not the handshake default. Then wake the host pad, which exists from its first event.
@@ -703,7 +710,7 @@ public final class GamepadCapture {
         guard live else { return }
         // The guide (Home/PS) comes from its own handler (`homeChanged`); it stays held here.
         feed(slot, Self.buttonMask(g, named: slot.named) | (slot.physical & GamepadWire.guide))
-        let newAxes = Self.axesOf(g)
+        let newAxes = Self.axesOf(g, tuning: slot.tuning)
         // The rules hold only the number of a controller that played in this stream.
         if slot.physical != 0 || newAxes.prefix(4).contains(where: { abs($0) > 16_384 })
             || newAxes.dropFirst(4).contains(where: { $0 > 127 }) {
@@ -760,7 +767,8 @@ public final class GamepadCapture {
                 forward(slot, bit, down: down)
             case .lift(let bits):
                 for bit in bits where slot.buttons & bit != 0 {
-                    wire?.send(.gamepadButton(bit, down: false, pad: slot.pad))
+                    let output = slot.tuning?.output(for: bit) ?? bit
+                    wire?.send(.gamepadButton(output, down: false, pad: slot.pad))
                     slot.buttons &= ~bit
                 }
             case .fire(let action, let phase):
@@ -790,7 +798,8 @@ public final class GamepadCapture {
             if down, let nav = Self.ringNav[bit] { onRingNav?(nav, slot.pad) }
             return
         }
-        wire?.send(.gamepadButton(bit, down: down, pad: slot.pad))
+        let output = slot.tuning?.output(for: bit) ?? bit
+        wire?.send(.gamepadButton(output, down: down, pad: slot.pad))
     }
 
     /// A shortcut fired on this pad. End stream and the statistics act here, so they work with
@@ -873,13 +882,35 @@ public final class GamepadCapture {
         return Int((deg + 30) / 60) % 6
     }
 
+    /// The player's stick dead zone as a fraction (0 = off). A worn or drifting stick rests off
+    /// centre; this removes that rest value without shrinking the range.
+    nonisolated static var stickDeadZone: Float {
+        Float(UserDefaults.standard.string(forKey: DefaultsKey.stickDeadZone) ?? "0").map { $0 / 100 } ?? 0
+    }
+
+    /// A radial dead zone with rescaling: inside `dz` the stick reads 0, outside it the
+    /// remaining travel is stretched back to the full 0...1, so there is no jump at the edge.
+    nonisolated static func deadZoned(_ x: Float, _ y: Float, _ dz: Float) -> (Float, Float) {
+        guard dz > 0 else { return (x, y) }
+        let m = hypot(x, y)
+        guard m > dz else { return (0, 0) }
+        let scaled = min((m - dz) / (1 - dz), 1) / m
+        return (x * scaled, y * scaled)
+    }
+
     /// The six wire axes from a profile, in the wire's order and scale.
-    private static func axesOf(_ g: GCExtendedGamepad) -> [Int32] {
-        [
-            Int32(g.leftThumbstick.xAxis.value * 32767),
-            Int32(g.leftThumbstick.yAxis.value * 32767),
-            Int32(g.rightThumbstick.xAxis.value * 32767),
-            Int32(g.rightThumbstick.yAxis.value * 32767),
+    private static func axesOf(_ g: GCExtendedGamepad, tuning: PadProfile?) -> [Int32] {
+        let dz = tuning == nil ? stickDeadZone : 0
+        func stick(_ x: Float, _ y: Float) -> (Float, Float) {
+            tuning?.stick(x, y) ?? deadZoned(x, y, dz)
+        }
+        let (lx, ly) = stick(g.leftThumbstick.xAxis.value, g.leftThumbstick.yAxis.value)
+        let (rx, ry) = stick(g.rightThumbstick.xAxis.value, g.rightThumbstick.yAxis.value)
+        return [
+            Int32(lx * 32767),
+            Int32(ly * 32767),
+            Int32(rx * 32767),
+            Int32(ry * 32767),
             Int32(g.leftTrigger.value * 255),
             Int32(g.rightTrigger.value * 255),
         ]
@@ -1029,7 +1060,11 @@ public final class GamepadCapture {
     /// (that's `closeSlot`).
     private func flush(_ slot: Slot) {
         owed.drop(pad: slot.pad)
-        for bit in GamepadWire.allButtons where (slot.buttons | slot.synthetic) & bit != 0 {
+        var heldOutputs = slot.synthetic
+        for bit in GamepadWire.allButtons where slot.buttons & bit != 0 {
+            heldOutputs |= slot.tuning?.output(for: bit) ?? bit
+        }
+        for bit in GamepadWire.allButtons where heldOutputs & bit != 0 {
             wire?.send(.gamepadButton(bit, down: false, pad: slot.pad))
         }
         slot.buttons = 0

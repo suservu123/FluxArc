@@ -269,6 +269,11 @@ pub struct Driver {
 }
 
 impl Driver {
+    #[cfg(feature = "quic")]
+    pub(crate) fn hold_bitrate_growth(&mut self, now: Instant) {
+        self.abr.growth_hold_until = Some(now + std::time::Duration::from_secs(2));
+    }
+
     pub fn new(cfg: DriverConfig, now: Instant) -> Self {
         let mut abr = BitrateController::new(cfg.start_kbps, cfg.ceiling_cap_kbps);
         // Bound the probe by stream shape, not raw link capacity: a fat LAN

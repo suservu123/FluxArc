@@ -132,7 +132,7 @@ final class LibraryShelfModel {
         else { return }
         let changes = LibraryLoad.changes(
             target: target, hostID: host.id.uuidString, profile: host.pickedProfile?.id,
-            since: since)
+            since: since, paused: { await MainActor.run { SessionModel.anyStreaming } })
         for await change in changes {
             if Task.isCancelled { return }
             watchCursor = change.cursor

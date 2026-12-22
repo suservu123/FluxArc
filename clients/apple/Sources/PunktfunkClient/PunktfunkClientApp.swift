@@ -23,6 +23,10 @@ struct PunktfunkClientApp: App {
     init() {
         // Before anything touches the core, so its first lines (identity load, the first connect's
         // transport setup) land in the log ring "Send logs to host" uploads.
+        #if os(macOS)
+        // Smooth automatic increases without capping high-bandwidth codecs.
+        setenv("FLUXARC_SMOOTH_ABR", "1", 0)
+        #endif
         CoreLog.install()
         ConsoleBridge.setLanguages()
         #if os(iOS) || os(visionOS)
@@ -30,6 +34,14 @@ struct PunktfunkClientApp: App {
         BrandTheme.apply()
         #endif
         Self.warmAtLaunch()
+        #if os(macOS)
+        if SparkleUpdates.check == nil { FluxUpdates.shared.launch() }
+        #if DEBUG
+        if !ScreenshotMode.isActive { StreamNotifications.launch() }
+        #else
+        StreamNotifications.launch()
+        #endif
+        #endif
     }
 
     /// The identities' first load is blocking Keychain work, and most of their callers sit on the
@@ -95,6 +107,7 @@ struct PunktfunkClientApp: App {
             StreamCommands()
             MacNavigationCommands()
         }
+        .windowResizability(.contentMinSize)
         #elseif !os(tvOS)
         .commands { StreamCommands() }
         #endif
@@ -117,7 +130,9 @@ struct PunktfunkClientApp: App {
         WindowGroup("Host", id: MacHostWindow.sceneID, for: StoredHost.ID.self) { $hostID in
             if let hostID {
                 MacHostWindow(hostID: hostID, store: .shared)
-                    .tint(.brand)
+                    .dsWindowBackdrop()
+                    .modifier(MacTint())
+                    .preferredColorScheme(.dark)
             }
         }
         .defaultSize(width: 720, height: 540)
@@ -125,7 +140,9 @@ struct PunktfunkClientApp: App {
             // A separate scene: tint and font do not cross scene boundaries, so both are applied
             // again here. Without them the window falls back to the asset accent and system type.
             SettingsView()
-                .tint(.brand)
+                .dsWindowBackdrop()
+                .modifier(MacTint())
+                .preferredColorScheme(.dark)
                 .font(.geist(13, relativeTo: .body))
         }
         #endif

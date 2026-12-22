@@ -7,6 +7,39 @@ import QuartzCore
 @testable import PunktfunkKit
 
 final class MetalPresenterTests: XCTestCase {
+    #if os(macOS)
+    func testSpatialLateLatchAtDoubleSize() throws {
+        let defaults = UserDefaults.standard, key = "punktfunk.upscaleQuality"
+        let previous = defaults.object(forKey: key)
+        defer { defaults.set(previous, forKey: key) }
+        defaults.set("performance", forKey: key)
+        guard let presenter = MetalVideoPresenter.make(), MetalVideoPresenter.spatialEnabled else {
+            throw XCTSkip("Metal or spatial preset unavailable")
+        }
+        let layer = presenter.layer
+        XCTAssertFalse(layer.framebufferOnly)
+        layer.drawableSize = CGSize(width: 1280, height: 720)
+        presenter.setDrawableTarget(layer.drawableSize)
+        var buffer: CVPixelBuffer?
+        let attrs: [CFString: Any] = [kCVPixelBufferMetalCompatibilityKey: true,
+                                      kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any]]
+        XCTAssertEqual(CVPixelBufferCreate(nil, 640, 360, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                                           attrs as CFDictionary, &buffer), kCVReturnSuccess)
+        let frame = try XCTUnwrap(buffer)
+        guard let first = layer.nextDrawable() else { throw XCTSkip("No drawable") }
+        XCTAssertTrue(presenter.render(frame, into: first))
+        let next = try XCTUnwrap(layer.nextDrawable())
+        guard let pass = presenter.park(next) else { throw XCTSkip("No late latch support") }
+        let texture = Mirror(reflecting: pass).descendant("scaleInput") as? MTLTexture
+        XCTAssertEqual(texture?.width, 640)
+        XCTAssertEqual(texture?.height, 360)
+        let done = expectation(description: "parked GPU pass")
+        presenter.onGPUTime = { _, _ in done.fulfill() }
+        XCTAssertTrue(presenter.latch(pass, frame, isHDR: false, onPresented: nil))
+        wait(for: [done], timeout: 3)
+    }
+    #endif
+
     /// `MetalVideoPresenter.make()` compiles the runtime Metal shaders (the BT.709/BT.2020 YUV→RGB
     /// fragment shaders plus the Catmull-Rom luma sampler). A `nil` result on a GPU-equipped host
     /// means a shader failed to compile — this catches a malformed shader before it silently

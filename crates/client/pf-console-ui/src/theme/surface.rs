@@ -4,8 +4,8 @@
 //! `recede_matrix_is_identity_at_the_focus` and its neighbours pin the recede.
 
 use super::frame::Frame;
-use super::paint::{fill, shaded_stroke, stroke};
-use skia_safe::{Canvas, Color4f, MaskFilter, PathEffect, RRect, Rect};
+use super::paint::{fill, rim_light, shaded_stroke, stroke};
+use skia_safe::{gradient, Canvas, Color4f, MaskFilter, PathEffect, Point, RRect, Rect, TileMode};
 
 pub enum PanelStroke {
     /// Hairline at this alpha (rows, pills).
@@ -36,6 +36,8 @@ pub fn panel(
     shapes::drawn(canvas, rect, corner * k);
     if let Some(tint) = tint {
         canvas.draw_rrect(rr, &fill(tint));
+    } else if !matches!(stroke, PanelStroke::EdgeDashed) {
+        glass(canvas, ui, rr, rect, k);
     }
     // Opaque: Plain/Brand overwrite colour; the Edge is the one line every card shares.
     let mut sp = shaded_stroke(k.max(1.0));
@@ -56,6 +58,31 @@ pub fn panel(
     canvas.draw_rrect(rr, &sp);
 }
 
+/// The glass on a card that has no wash of its own: a faint wash lit from the top, a brighter
+/// hairline round the upper edge fading to nothing at the bottom, and a thin highlight just
+/// inside the top. The field still shows through; this only gives the pane an edge to catch.
+fn glass(canvas: &Canvas, ui: &Frame, rr: RRect, rect: Rect, k: f32) {
+    let mut wash = fill(ui.fg(0.0));
+    let top = ui.fg(0.085);
+    let bottom = ui.fg(0.02);
+    wash.set_shader(gradient::shaders::linear_gradient(
+        (Point::new(0.0, rect.top), Point::new(0.0, rect.bottom)),
+        &gradient::Gradient::new(
+            gradient::Colors::new_evenly_spaced(&[top, bottom], TileMode::Clamp, None),
+            gradient::Interpolation::default(),
+        ),
+        None,
+    ));
+    canvas.draw_rrect(rr, &wash);
+    let rim = rim_light(rect.top, rect.bottom, 0.5 * ui.opacity, (1.25 * k).max(1.0));
+    canvas.draw_rrect(rr, &rim);
+    // The sheen: a line just inside the top edge, short of the corners.
+    let inset = rr.simple_radii().x.max(1.0) * 0.7;
+    let y = rect.top + (1.6 * k).max(1.5);
+    let mut sheen = shaded_stroke((1.0 * k).max(1.0));
+    sheen.set_color4f(ui.fg(0.16), None);
+    canvas.draw_line((rect.left + inset, y), (rect.right - inset, y), &sheen);
+}
 /// How a card stands. A state is the card's ink, `ui` dimmed, and its edge; never a layer.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum CardState {

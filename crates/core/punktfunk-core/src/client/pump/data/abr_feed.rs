@@ -105,6 +105,9 @@ impl DataPump {
         // stay bounded and no count leaks into a later window.
         let dec = std::mem::take(&mut *self.shared.decode_lat.lock().unwrap());
         let enc = std::mem::take(&mut *self.encode_lat.lock().unwrap());
+        if dec.hold_growth {
+            lp.feed.driver.hold_bitrate_growth(Instant::now());
+        }
         let tick = lp.feed.tick(Inputs {
             clock_offset_ns,
             gap_ms: events.gap_ms,

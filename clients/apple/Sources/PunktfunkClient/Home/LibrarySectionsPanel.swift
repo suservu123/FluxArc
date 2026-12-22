@@ -35,9 +35,9 @@ struct LibrarySectionsPanel: View {
 
     private var layout: LibrarySectionLayout {
         #if DEBUG
-        if let shotLayout { return LibrarySectionLayout(stored: shotLayout) }
+        if let shotLayout { return LibrarySectionLayout(stored: shotLayout).forHostLibrary }
         #endif
-        return LibrarySectionLayout(stored: storedLayout)
+        return LibrarySectionLayout(stored: storedLayout).forHostLibrary
     }
 
     var body: some View {

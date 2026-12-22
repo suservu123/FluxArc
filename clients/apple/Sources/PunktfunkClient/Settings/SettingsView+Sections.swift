@@ -49,7 +49,8 @@ extension SettingsView {
             // are one override.
             described(effective.matchWindow
                 ? L10n.appleMatchWindowOnHint
-                : L10n.appleMatchWindowOffHint) {
+                : L10n.appleMatchWindowOffHint,
+                icon: SettingIcon(symbol: "macwindow", tint: .blue)) {
                 Toggle(L10n.appleMatchWindow, isOn: scoped(SettingsFields.matchWindow))
             }
             #endif
@@ -60,6 +61,9 @@ extension SettingsView {
             Button(L10n.appleUseDisplayMode) { fillFromMainScreen() }
             #elseif os(macOS)
             macResolutionRows
+            UpscaleRow()
+            LowLatencyRow()
+
             #elseif os(tvOS)
             tvStreamModeRow
             tvCustomSizeRow
@@ -188,7 +192,10 @@ extension SettingsView {
                 Text(family.label).tag(i)
             }
         }
-        described(L10n.playerResolutionHint, field: OverlayField.resolution) {
+        .padding(.vertical, 5)
+        .settingBadge("aspectratio", .blue)
+        described(L10n.playerResolutionHint, field: OverlayField.resolution,
+                  icon: SettingIcon(symbol: "display", tint: .blue)) {
             Picker(L10n.playerResolution, selection: resolutionSelection) {
                 ForEach(resolutionChoices, id: \.tag) { choice in
                     Text(choice.label).tag(choice.tag)
@@ -204,6 +211,8 @@ extension SettingsView {
                           format: .number.grouping(.never))
                     .labelsHidden()
             }
+            .padding(.vertical, 5)
+            .settingBadge("ruler", .teal)
         }
         described(L10n.playerRefreshHzHint, field: "refresh_hz") {
             Picker(L10n.playerRefreshHz, selection: scoped(SettingsFields.refreshHz)) {
@@ -212,9 +221,11 @@ extension SettingsView {
                 }
             }
         }
-        LabeledContent("") {
+        LabeledContent("Display mode") {
             displayModeControl
         }
+        .padding(.vertical, 5)
+        .settingBadge("display.and.arrow.down", .teal)
     }
     #endif
 
@@ -437,10 +448,38 @@ extension SettingsView {
             #else
             bitrateRows
             #endif
+            #if os(macOS)
+            described("Request HDR when connecting on a compatible display. Reconnect after moving between HDR and SDR screens.",
+                      field: "hdr_enabled") {
+                Toggle("Auto HDR", isOn: scoped(SettingsFields.hdrEnabled))
+            }
+            #else
             described(L10n.playerHdrEnabledHint, field: "hdr_enabled") {
                 Toggle(L10n.playerHdrEnabled, isOn: scoped(SettingsFields.hdrEnabled))
             }
+            #endif
+            #if os(macOS)
+            if !inPresetScope, effective.hdrEnabled {
+                MacHDRReadout()
+                described("Lower the reference to brighten HDR, or raise it to dim the image. Applies to PQ streams on the next connection.",
+                          icon: SettingIcon(symbol: "sun.max.fill", tint: .orange)) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("HDR reference white")
+                            Spacer()
+                            Text("\(Int(pqWhite.rounded())) nits").monospacedDigit()
+                            Button("Reset") { pqWhite = 203 }.disabled(pqWhite == 203)
+                        }
+                        Slider(value: $pqWhite, in: 100...400, step: 1) {
+                            Text("HDR reference white")
+                        }.labelsHidden().accessibilityValue("\(Int(pqWhite)) nits")
+                    }
+                }
+            }
+            #endif
+            #if !os(macOS)
             prioritizeRow
+            #endif
             described(L10n.playerCodecHint, field: "codec") {
                 settingPicker(
                     L10n.playerCodec,
@@ -734,7 +773,11 @@ extension SettingsView {
         if pyroWaveRate {
             let s = effective
             let picture = connectPicture(s)
+            #if os(macOS)
+            let displayHDR = NativeDisplay.supportsHDR(on: WindowSides.displayForSettings)
+            #else
             let displayHDR = NativeDisplay.presentsHDR
+            #endif
             let lines = PyroWaveQuality.lines(
                 s, mode: picture, link: PyroWaveQuality.localLink(), displayHDR: displayHDR)
             let field = scoped(SettingsFields.pyrowaveBpp)
@@ -781,6 +824,63 @@ extension SettingsView {
     // The presentation intent (design/apple-presentation-rebuild.md): latency (newest-wins,
     // zero queue) vs smoothness (a small deliberate jitter buffer). The stage ladder survives
     // only as the hidden PUNKTFUNK_PRESENTER debug env lever.
+    #if os(macOS)
+    var cadenceSection: some View {
+        let priority = scoped(SettingsFields.presentPriority)
+        let depth = scoped(SettingsFields.smoothBuffer)
+        let vrr = scoped(SettingsFields.allowVRR)
+        let pacing = Binding<Int>(get: {
+            priority.wrappedValue == "smooth" ? (depth.wrappedValue == 1 ? 1 : 2) : 0
+        }, set: { value in
+            priority.wrappedValue = value == 0 ? "latency" : "smooth"
+            depth.wrappedValue = value
+        })
+        let mode = Binding<Int>(get: {
+            vrr.wrappedValue ? (flexibleLink ? 2 : 1) : 0
+        }, set: { value in
+            flexibleLink = value == 2
+            vrr.wrappedValue = value != 0
+        })
+        return Section {
+            described("Competitive shows the newest frame. Balanced buffers one frame and Smooth buffers two.",
+                      fields: ["present_priority", "smooth_buffer"]) {
+                Picker("Frame pacing", selection: pacing) {
+                    Text("Competitive").tag(0)
+                    Text("Balanced").tag(1)
+                    Text("Smooth").tag(2)
+                }
+            }.disabled(competitiveDisplay)
+            if inPresetScope {
+                described("Uses the Mac’s VRR preference when allowed.", field: "allow_vrr") {
+                    Toggle("Allow VRR", isOn: vrr)
+                }.disabled(competitiveDisplay)
+            } else {
+                described("Auto prefers the stream rate. On lets macOS choose within the range. Off requests a fixed rate.",
+                          field: "allow_vrr") {
+                    Picker("Variable refresh (VRR)", selection: mode) {
+                        Text("Auto").tag(1)
+                        Text("On").tag(2)
+                        Text("Off").tag(0)
+                    }
+                }.disabled(competitiveDisplay)
+            }
+            described(L10n.playerVsyncHint, field: "vsync") {
+                Toggle("V-Sync", isOn: scoped(SettingsFields.vsync))
+            }.disabled(competitiveDisplay)
+        } header: {
+            Text("Frame timing")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                if let screen = NSScreen.main, screen.maximumRefreshInterval > 0, screen.minimumRefreshInterval > 0 {
+                    Text(screen.localizedName + String(format: " · %.0f–%.0f Hz", 1 / screen.maximumRefreshInterval, 1 / screen.minimumRefreshInterval))
+                }
+                if competitiveDisplay { Text("Competitive Mode sets pacing to newest frame, VRR on, V-Sync off.") }
+                Text("Applies next session. macOS controls the actual refresh rate.")
+            }.font(.caption).foregroundStyle(.secondary)
+        }
+    }
+    #endif
+
     private var prioritizeRow: some View {
         described(effective.presentPriority == "smooth"
             ? L10n.playerPresentPrioritySmoothHint
@@ -866,7 +966,8 @@ extension SettingsView {
                             isOn: scoped(SettingsFields.fullscreenWhileStreaming))
                     }
                 } else {
-                    described(fullscreenCaption) {
+                    described(fullscreenCaption,
+                              icon: SettingIcon(symbol: "arrow.up.left.and.arrow.down.right", tint: .blue)) {
                         settingPicker(
                             L10n.playerFullscreen, options: SettingsOptions.fullscreenModes,
                             selection: fullscreenMode)
@@ -874,13 +975,15 @@ extension SettingsView {
                 }
                 #endif
                 if !inPresetScope {
-                    described(L10n.playerAutoWakeHint) {
+                    described(L10n.playerAutoWakeHint,
+                              icon: SettingIcon(symbol: "power", tint: .green)) {
                         Toggle(L10n.playerAutoWake, isOn: $autoWakeEnabled)
                     }
                 }
                 #if os(iOS) || os(visionOS) || os(tvOS)
                 if !inPresetScope {
-                    described(L10n.playerBackgroundKeepAliveHint) {
+                    described(L10n.playerBackgroundKeepAliveHint,
+                              icon: SettingIcon(symbol: "moon.zzz.fill", tint: .indigo)) {
                         Toggle(L10n.playerBackgroundKeepAlive, isOn: $backgroundKeepAlive)
                     }
                     if backgroundKeepAlive {
@@ -1289,6 +1392,10 @@ extension SettingsView {
             #if os(macOS)
             // Which speaker THIS Mac plays through is this device's audio routing (tier G).
             if !inPresetScope {
+                described("Renders stereo, 5.1 or 7.1 for headphones on the next connection. Uses standard audio with echo cancellation, multichannel output or sample rates above 48 kHz.",
+                          icon: SettingIcon(symbol: "headphones", tint: .indigo)) {
+                    Toggle("Spatial audio for headphones", isOn: $headphoneSpatial)
+                }
                 described(L10n.playerSpeakerDeviceHint) {
                     Picker(L10n.playerSpeakerDevice, selection: $speakerUID) {
                         Text(L10n.playerSpeakerDeviceSystem).tag("")
@@ -1492,6 +1599,16 @@ extension SettingsView {
             }
             #endif
             if !inPresetScope {
+                described("Ignores the small movement of a worn stick that drifts. Higher hides more; 0 is off.",
+                          icon: SettingIcon(symbol: "scope", tint: .green)) {
+                    settingPicker(
+                        "Stick dead zone",
+                        options: ["0", "5", "10", "15", "20"].map { (label: $0 == "0" ? "Off" : "\($0)%", tag: $0) },
+                        selection: $stickDeadZone)
+                }
+            }
+            #if !os(macOS)
+            if !inPresetScope {
                 described(L10n.playerGamepadUiEnabledHint) {
                     Toggle(L10n.playerGamepadUiEnabled, isOn: $gamepadUIEnabled)
                 }
@@ -1516,6 +1633,7 @@ extension SettingsView {
                     #endif
                 }
             }
+            #endif
             #if DEBUG && !os(tvOS)
             if !inPresetScope {
                 Button(L10n.applePadtestOpen) { showControllerTest = true }
@@ -1660,6 +1778,55 @@ private struct WrapLayout: Layout {
             lineHeight = max(lineHeight, size.height)
         }
         return frames
+    }
+}
+#endif
+
+#if os(macOS)
+/// Only refresh the readout, never the entire settings form.
+private struct MacHDRReadout: View {
+    // Apple Support 108052 (model IDs) and 111901 (16-inch 2021 display specs).
+    private static let knownPanel: Bool = {
+        var size = 0
+        guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 0 else { return false }
+        var bytes = [UInt8](repeating: 0, count: size)
+        guard sysctlbyname("hw.model", &bytes, &size, nil, 0) == 0 else { return false }
+        let model = String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+        return ["MacBookPro18,1", "MacBookPro18,2"].contains(model)
+    }()
+
+    private func ratedPanel(_ screen: NSScreen) -> Bool {
+        guard Self.knownPanel,
+              let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+        else { return false }
+        return CGDisplayIsBuiltin(id.uint32Value) != 0
+    }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            if let screen = WindowSides.displayForSettings {
+                let capable = NativeDisplay.supportsHDR(on: screen)
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text(screen.localizedName).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Text(capable ? "HDR capable" : "SDR").foregroundStyle(capable ? Color.green : .secondary)
+                    }
+                    LabeledContent("EDR headroom", value: String(format: "%.2f× / %.2f×",
+                        screen.maximumExtendedDynamicRangeColorComponentValue,
+                        screen.maximumPotentialExtendedDynamicRangeColorComponentValue))
+                        .monospacedDigit()
+                    Text("Current / potential range above SDR white")
+                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    if ratedPanel(screen) {
+                        LabeledContent("Rated HDR peak", value: "1,600 nits")
+                        Text("Apple rating · 1,000 nits sustained full-screen")
+                            .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    }
+                }
+                .settingBadge("display", .blue)
+            }
+        }
     }
 }
 #endif

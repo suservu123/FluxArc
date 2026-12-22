@@ -121,7 +121,7 @@ struct HostDetailView: View {
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .formStyle(.grouped).dsFormBackdrop()
         #endif
         // A TV shows this only inside its page of sections, which names the host over its sidebar.
         #if !os(tvOS)

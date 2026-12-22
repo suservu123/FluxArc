@@ -158,6 +158,9 @@ pub enum RowId {
     Licenses,
     /// Action row: the Games tab's sections, in `CustomizeScreen`.
     LibrarySections,
+    /// Apple only: the Tailscale node inside this app. A switch; the app reads it back from
+    /// `tailnet.enabled` and writes its state to `tailnet.status` for the note.
+    Tailnet,
     /// This build's version. Nothing to change.
     Version,
     /// Action row: checks for a newer version of this app, or opens the one a check found.
@@ -642,6 +645,11 @@ impl RowId {
                 store: Store::Action(RowAction::Open(Page::Customize)),
                 ..setting("grip-vertical", "library_sections")
             },
+            RowId::Tailnet => RowFacts {
+                on: &[Apple],
+                store: Store::Extra(Extra::Bool(TAILNET_KEY, false)),
+                ..setting("link", "tailnet")
+            },
             RowId::Version => action_row("info", RowAction::Info),
             // `row_applies` also needs the host's updater.
             RowId::Update => RowFacts {
@@ -792,6 +800,10 @@ pub(super) fn extra_bool(s: &pf_client_core::trust::Settings, key: &str, default
         .and_then(|v| v.as_bool())
         .unwrap_or(default)
 }
+
+/// `Settings::extra` keys the Apple app maps to its Tailscale node (`ConsoleSettings.swift`).
+pub(crate) const TAILNET_KEY: &str = "tailnet.enabled";
+pub(crate) const TAILNET_STATUS_KEY: &str = "tailnet.status";
 
 pub(crate) fn set_extra_bool(s: &mut pf_client_core::trust::Settings, key: &str, value: bool) {
     s.extra
@@ -1020,6 +1032,7 @@ pub(super) const TABS: [(Section, &[RowId]); 7] = [
             RowId::GamepadUiMode,
             RowId::FollowOsTheme,
             RowId::Palette,
+            RowId::Tailnet,
             RowId::ReduceMotion,
             RowId::LibraryView,
             RowId::LibrarySections,
@@ -1743,6 +1756,13 @@ fn row_spec_base(id: RowId, ctx: &Ctx, presets: &[PresetEntry]) -> RowSpec {
                 ..RowSpec::action(label, enabled)
             };
         }
+        RowId::Tailnet => {
+            let spec = RowSpec::toggle("Tailscale", extra_bool(ctx.settings, TAILNET_KEY, false));
+            return match extra_str(ctx.settings, TAILNET_STATUS_KEY, "") {
+                "" => spec,
+                status => spec.with_note(status.to_string()),
+            };
+        }
         RowId::UpdateCheck => {
             let u = crate::screens::update::view(ctx.device);
             return RowSpec {
@@ -2224,6 +2244,7 @@ pub fn detail(id: RowId, ctx: &Ctx) -> Cow<'static, str> {
         RowId::Licenses => m::about_licenses_hint().into(),
         RowId::ResetSettings => m::prefs_reset_all_hint().into(),
         RowId::LibrarySections => m::player_library_sections_hint().into(),
+        RowId::Tailnet => "A private network that lives inside this app only. It does not touch your Mac's network or VPN. Turn it on and finish signing in on the page that opens.".into(),
         RowId::Version => console::console_about_version_hint().into(),
         RowId::Update => console::console_about_update_hint().into(),
         RowId::UpdateCheck if ctx.device.update.as_ref().is_some_and(|u| u.check_locked) => {

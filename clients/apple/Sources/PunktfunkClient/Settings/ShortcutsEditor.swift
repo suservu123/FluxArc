@@ -79,7 +79,7 @@ struct ShortcutsEditor: View {
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .formStyle(.grouped).dsFormBackdrop()
         #endif
         .navigationTitle(L10n.playerShortcuts)
         .sheet(item: $editing) { draft in
@@ -203,7 +203,7 @@ private struct ShortcutSheet: View {
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .formStyle(.grouped).dsFormBackdrop()
             #endif
             .navigationTitle(action?.label(overlay) ?? String(localized: L10n.shortcutsAdd))
             .toolbar {
@@ -516,7 +516,7 @@ private struct ChooseGrid: View {
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .formStyle(.grouped).dsFormBackdrop()
             #endif
             .navigationTitle(L10n.commonChoose)
             .toolbar {

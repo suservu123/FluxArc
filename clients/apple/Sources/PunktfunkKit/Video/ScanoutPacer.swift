@@ -5,6 +5,37 @@
 import Foundation
 import QuartzCore
 
+/// Tracks only composited presents with a valid display-link slot. A dropped
+/// drawable has no presentation timestamp. Network gaps never count as misses.
+struct AdaptiveSubmission {
+    private(set) var stabilizing = false
+    private var history: UInt64 = 0
+    private var samples = 0
+    private var stableSince: CFTimeInterval = 0
+    private var last: CFTimeInterval?
+
+    mutating func record(dropped: Bool, now: CFTimeInterval) {
+        if let last, now - last > 0.5 {
+            history = 0
+            samples = 0
+            stableSince = now
+        }
+        last = now
+        history = (history << 1) | (dropped ? 1 : 0)
+        samples = min(samples + 1, 60)
+        let burst = history & 7 == 7 || (history & 0xffffff).nonzeroBitCount >= 5
+        if burst {
+            stabilizing = true
+            stableSince = now
+            history = 0
+            samples = 0
+        } else if stabilizing, samples == 60, now - stableSince >= 2,
+                  (history & ((1 << 60) - 1)).nonzeroBitCount <= 2, !dropped {
+            self = Self()
+        }
+    }
+}
+
 /// The adaptive-panel present mode. `direct` issues a frame at once once the previous present
 /// has flipped; `composited` books each on the display-link slot (`AdaptiveSlotRegime`).
 ///
@@ -54,6 +85,20 @@ final class ScanoutPacer: @unchecked Sendable {
     /// The window is in front (`setVisible`): it shows on a screen, in the active app. Any
     /// other window holds each synced present.
     private var visible = true
+    private var submission = AdaptiveSubmission()
+
+    var stabilizing: Bool {
+        lock.withLock { submission.stabilizing }
+    }
+
+    /// Ignore late callbacks from the previous policy and hidden-window drops.
+    func noteSlot(dropped: Bool, stabilized: Bool, now: CFTimeInterval) -> Bool? {
+        lock.withLock {
+            guard visible, current == .composited, stabilized == submission.stabilizing else { return nil }
+            submission.record(dropped: dropped, now: now)
+            return submission.stabilizing == stabilized ? nil : submission.stabilizing
+        }
+    }
 
     /// The mode for a frame issued now; a due probe turns `composited` into `direct` here.
     func mode(now: CFTimeInterval) -> Mode {

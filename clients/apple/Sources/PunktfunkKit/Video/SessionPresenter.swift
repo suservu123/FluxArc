@@ -209,10 +209,10 @@ final class SessionPresenter {
     /// link exists only off deadline pacing (an env A/B, the visionOS curve): a 120 ceiling
     /// (mandatory, or ProMotion caps the link at 60) with a 24/30 Hz floor.
     /// Internal (not private) for unit tests.
-    nonisolated static func frameRateRange(hz: Float, allowVRR: Bool) -> CAFrameRateRange {
+    nonisolated static func frameRateRange(hz: Float, allowVRR: Bool, flexible: Bool = false) -> CAFrameRateRange {
         #if os(macOS)
         let minimum = allowVRR ? min(hz, 24) : hz
-        return CAFrameRateRange(minimum: minimum, maximum: hz, preferred: hz)
+        return CAFrameRateRange(minimum: minimum, maximum: hz, preferred: allowVRR && flexible ? nil : hz)
         #else
         let floor = allowVRR ? min(hz, 24) : min(hz, 30)
         return CAFrameRateRange(minimum: floor, maximum: max(hz, 120), preferred: hz)
@@ -347,7 +347,7 @@ final class SessionPresenter {
         #if os(macOS)
         let vsyncPaced = priority != .latency && pacing == .arrival
         let adaptiveSlotPaced = Self.adaptiveSlotPaced(
-            adaptiveSync: builtAdaptive, priority: priority, pacing: pacing)
+            adaptiveSync: builtAdaptive && connection.settings.allowVRR, priority: priority, pacing: pacing)
         #else
         let vsyncPaced = false
         let adaptiveSlotPaced = false
@@ -387,6 +387,11 @@ final class SessionPresenter {
             // trigger. Deadline pacing owns its drawable-vending CAMetalDisplayLink instead.
             if pacing != .deadline {
                 let proxy = DisplayLinkProxy { [weak self] link in
+                    #if os(macOS)
+                    if screen == 0, let self {
+                        self.connection?.stages.linkTick(panel: self.panel)
+                    }
+                    #endif
                     self?.stage2?.renderTick(
                         targetMediaTime: link.targetTimestamp,
                         displayedMediaTime: link.timestamp,
@@ -441,7 +446,8 @@ final class SessionPresenter {
         stage2?.setFrameRateHint(hz: exact > 0 ? Float(exact) / 1000 : Float(hz))
         guard let link = stage2Link else { return }
         let range = Self.frameRateRange(
-            hz: Float(hz), allowVRR: connection?.settings.allowVRR ?? true)
+            hz: Float(hz), allowVRR: connection?.settings.allowVRR ?? true,
+            flexible: connection?.settings.flexibleLink ?? false)
         if link.preferredFrameRateRange != range { link.preferredFrameRateRange = range }
         #if os(macOS)
         // The requested range and its readback on every sync (layout, fullscreen and screen

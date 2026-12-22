@@ -181,7 +181,7 @@ struct QuickActionsEditor: View {
         #if os(macOS)
         // The settings tabs' own style, so the editor reads as one more preferences page rather
         // than the plain two-column form a bare macOS Form draws.
-        .formStyle(.grouped)
+        .formStyle(.grouped).dsFormBackdrop()
         #endif
         .navigationTitle(L10n.ringEditorTitle)
         .sheet(item: $picking) { p in
@@ -404,7 +404,7 @@ private struct ShortcutEditor: View {
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .formStyle(.grouped).dsFormBackdrop()
             #endif
             .navigationTitle(draft.isNew ? L10n.ringShortcutNewTitle : L10n.ringShortcutTitle)
             .toolbar {

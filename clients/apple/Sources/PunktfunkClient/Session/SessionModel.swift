@@ -1,3 +1,4 @@
+import Security
 // Session state for the app shell: owns the connection, the parts a streaming session starts
 // (`resources`), the trust handshake phase, and the pump-thread → main-actor stats relay.
 
@@ -107,6 +108,9 @@ private let demoLaunchHold: TimeInterval = 3
 
 @MainActor
 final class SessionModel: ObservableObject {
+    #if os(macOS)
+    weak var streamWindow: NSWindow?
+    #endif
     typealias Phase = SessionPhase
 
     /// What the views show for this session, one field per property below. `disconnect`
@@ -185,6 +189,7 @@ final class SessionModel: ObservableObject {
         // Start in VR leaves out a host a window streams, so every home redraws its offer.
         didSet {
             #if os(macOS)
+            if oldValue.isEmpty && !activeHosts.isEmpty { LinkBench.shared.suspend() }
             if activeHosts != oldValue { VrStreamDriver.shared.objectWillChange.send() }
             #endif
         }
@@ -192,6 +197,9 @@ final class SessionModel: ObservableObject {
 
     /// A window dials or streams `hostID`.
     static func isStreaming(_ hostID: StoredHost.ID) -> Bool { activeHosts.values.contains(hostID) }
+
+    /// Some window dials or streams a host. Background probing stands down while this is true.
+    static var anyStreaming: Bool { !activeHosts.isEmpty }
 
     /// One connect's arguments, kept so a lost session or a waking host can dial them again,
     /// and the redial budget the dial carries.
@@ -210,9 +218,17 @@ final class SessionModel: ObservableObject {
         var autoWake = false
         /// When that host first refused; nil until it has.
         var wakeSince: ContinuousClock.Instant?
+        /// The mode the lost session ran at; a loss redial asks for exactly that.
+        var mode: (width: UInt32, height: UInt32, hz: UInt32)?
     }
     /// The last connect's arguments.
     private var lastDial: Redial?
+    #if os(macOS)
+    private var resumeWait: InstantResumeWait?
+    private var instantResumeEnabled: Bool {
+        UserDefaults.standard.object(forKey: "clone.instantResume") as? Bool ?? true
+    }
+    #endif
     /// A lost session waiting to dial again, or dialing: the connect overlay stays up for it.
     /// Cleared once a redial streams, fails for good, or the user cancels.
     @Published private(set) var redial: Redial?
@@ -282,6 +298,14 @@ final class SessionModel: ObservableObject {
     let clientQueue = LatencyMeter()
     /// Its p50 over the last window, for `hudFacts`.
     private var queueP50Ms: Double?
+    #if os(macOS)
+    @Published private(set) var trends: [StreamSample] = []
+    private var sampleAt: TimeInterval = 0
+    private var latencyWindow: StageMetrics.Window?
+    private var gpuWindow: String?
+    private var gpuWarning: String?
+    private var cadenceWindow: String?
+    #endif
     /// The side this session plays on (`Side`): it plays with the controllers the window puts
     /// there.
     let side = UUID()
@@ -471,6 +495,9 @@ final class SessionModel: ObservableObject {
                  wakeSince: ContinuousClock.Instant? = nil,
                  /// The redial budget a redial carries on; nil starts a new one.
                  budget: RedialBudget? = nil,
+                 /// A loss redial's lost mode. A gamescope host keeps its session, and the game
+                 /// in it, only for the same mode; any other restarts Game Mode.
+                 resume: (width: UInt32, height: UInt32, hz: UInt32)? = nil,
                  /// A wake redial's launch hold, still up from the dial it repeats. nil raises
                  /// the launch's own from `LaunchedEntry`.
                  hold: LaunchHoldTarget? = nil,
@@ -500,13 +527,18 @@ final class SessionModel: ObservableObject {
             errorMessage = L10n.appleDialAlreadyStreamingHere(host: host.displayName)
             return
         }
+        #if os(macOS)
+        resumeWait?.cancel()
+        resumeWait = nil
+        if budget == nil { redial = nil }
+        #endif
         connectSeq += 1
         let attempt = connectSeq
         lastDial = Redial(
             host: host, effective: effective, gamepad: gamepad, overrides: overrides,
             launchID: launchID, profileID: profileID, shelf: shelf,
             budget: budget ?? RedialBudget(), allowTofu: allowTofu,
-            autoWake: autoWake && !requestAccess, wakeSince: wakeSince)
+            autoWake: autoWake && !requestAccess, wakeSince: wakeSince, mode: resume)
         phase = .connecting
         activeHost = host
         launchedTitleID = launchID
@@ -538,7 +570,7 @@ final class SessionModel: ObservableObject {
         let nativeMilliHz = native.hz * 1000
         #endif
         let refreshMilliHz = effective.streamRefreshMilliHz(nativeMilliHz: nativeMilliHz)
-        let mode = overrides?.fit(
+        let mode = resume ?? overrides?.fit(
             own, native: native, codecMax: RenderScale.maxDimension(codec: effective.codec)) ?? own
         let view = effective.streamView(native: native, mode: mode)
         let pin = host.pinnedSHA256
@@ -569,14 +601,20 @@ final class SessionModel: ObservableObject {
         #endif
         #endif
         // Main actor: a screen read. HDR is advertised only to a display that presents it.
+        #if os(macOS)
+        let displayHDR = NativeDisplay.supportsHDR(on: streamWindow?.screen ?? NSScreen.main)
+        #else
         let displayHDR = NativeDisplay.presentsHDR
+        #endif
         let unlocking = unlock != nil
         Task.detached(priority: .userInitiated) {
             // PunktfunkConnection.init blocks on the QUIC handshake — keep it off the main
             // actor. The persistent identity is presented on every connect so a paired
             // host recognizes this Mac (nil = anonymous, fine for hosts without
             // --require-pairing; Keychain/generation failure must not block connecting).
-            let identity = (try? ClientIdentityStore.shared.load())?.identity
+            let identityResult = Result { try ClientIdentityStore.shared.load() }
+            let storedIdentity = try? identityResult.get()
+            let identity = storedIdentity?.identity
             // The ML-DSA-87 identity is offered on every connect, and the host's saved pin, if
             // any, is dialed first.
             let pq = ClientIdentityStore.pqTrust(for: host)
@@ -601,7 +639,17 @@ final class SessionModel: ObservableObject {
                 + "overrides=\(overrides.map { !$0.isEmpty } ?? false) "
                 + "unlock=\(unlock.map { "\($0.kind)" } ?? "-")"
             sessionLog.info("\(connectLine, privacy: .public)")
-            let result = Result { try PunktfunkConnection(
+            let result = Result { () throws -> PunktfunkConnection in
+                #if os(macOS)
+                if pin != nil || requestAccess {
+                    _ = try identityResult.get()
+                    guard storedIdentity?.persisted == true,
+                          ClientIdentityStore.savedPin(host) == nil || pq?.hostPin != nil else {
+                        throw ClientIdentityStore.IdentityError.notPersisted
+                    }
+                }
+                #endif
+                return try PunktfunkConnection(
                 host: host.address, port: host.port,
                 width: offer.width, height: offer.height, refreshHz: offer.hz,
                 refreshMilliHz: refreshMilliHz, view: view,
@@ -654,6 +702,19 @@ final class SessionModel: ObservableObject {
                         "connect \(host.displayName, privacy: .public) failed: \(String(describing: error), privacy: .public)")
                     self.phase = .idle
                     self.activeHost = nil
+                    if let issue = error as? ClientIdentityStore.IdentityError {
+                        self.revealStream()
+                        self.redial = nil
+                        switch issue {
+                        case .keychain(let code):
+                            self.errorMessage = "Keychain (\(code)): " + (SecCopyErrorMessageString(code, nil) as String? ?? "Cannot access saved pairing.")
+                        case .unreadable:
+                            self.errorMessage = "Saved pairing data is unreadable. It has been preserved."
+                        case .notPersisted:
+                            self.errorMessage = "The secondary pairing identity is unavailable. Retry after allowing Keychain access."
+                        }
+                        return
+                    }
                     let recovery = DialRecovery.decide(
                         error,
                         wakeDelay: self.lastDial.flatMap {
@@ -1053,7 +1114,13 @@ final class SessionModel: ObservableObject {
     /// keep-alive linger; `sessionEnded()` (a host-ended / dropped session) passes `false` to
     /// leave the linger intact.
     func disconnect(deliberate: Bool = true) {
-        if deliberate { redial = nil }
+        if deliberate {
+            #if os(macOS)
+            resumeWait?.cancel()
+            resumeWait = nil
+            #endif
+            redial = nil
+        }
         if connection != nil {
             let line = "disconnect \(activeHost?.displayName ?? "-") deliberate=\(deliberate) phase=\(phase)"
             sessionLog.info("\(line, privacy: .public)")
@@ -1110,6 +1177,7 @@ final class SessionModel: ObservableObject {
         // WHY it ended, asked while the connection is still up — `disconnect` tears it down.
         let reason = conn.sessionEndReason
         let rejection = conn.endRejection
+        let ran = conn.currentMode()
         let endLine = "session ended by \(name) reason=\(reason) "
             + "rejection=\(rejection.map { String(describing: $0) } ?? "-")"
         sessionLog.info("\(endLine, privacy: .public)")
@@ -1128,10 +1196,17 @@ final class SessionModel: ObservableObject {
             launchHold = hold
             if let plan = lastDial { redialWhileWaking(plan, after: wait) }
         case .lossRedial(let pin):
+            #if os(macOS)
+            StreamNotifications.connectionLost()
+            #endif
             guard var plan = lastDial else { return }
             plan.host.pinnedSHA256 = pin
+            if ran.width > 0 { plan.mode = (ran.width, ran.height, ran.refreshHz) }
             redialAfterLoss(plan)
         case .message(let message):
+            #if os(macOS)
+            if message == .lost { StreamNotifications.connectionLost() }
+            #endif
             errorMessage = message.text(host: name)
         case .library:
             returnToLibrary = shelf
@@ -1145,26 +1220,52 @@ final class SessionModel: ObservableObject {
     /// it still holds. A redial that can't reach the host asks the budget again, and a spent
     /// budget says the connection is lost.
     private func redialAfterLoss(_ plan: Redial) {
+        #if os(macOS)
+        guard instantResumeEnabled else {
+            endLossRecovery(plan)
+            return
+        }
+        #endif
         guard let wait = plan.budget.next() else {
-            redial = nil
-            errorMessage = L10n.appleEndedLost(host: plan.host.displayName)
+            endLossRecovery(plan)
             return
         }
         redial = plan
         let seq = connectSeq
         sessionLog.info("connection lost — dialing again after \(wait, privacy: .public)")
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: wait)
+        let retry: @MainActor (Bool) -> Void = { [weak self] timedOut in
             guard let self, self.connectSeq == seq, self.redial != nil, self.phase == .idle
             else { return }
+            #if os(macOS)
+            self.resumeWait = nil
+            guard !timedOut, self.instantResumeEnabled else {
+                self.endLossRecovery(plan)
+                return
+            }
+            #endif
             self.connect(
                 to: plan.host.redialed(
                     current: self.currentRecord?(plan.host.id), pin: plan.host.pinnedSHA256),
                 effective: plan.effective, gamepad: plan.gamepad,
                 overrides: plan.overrides, launchID: plan.launchID, profileID: plan.profileID,
-                shelf: plan.shelf, budget: plan.budget,
+                shelf: plan.shelf, budget: plan.budget, resume: plan.mode,
                 onUnreachable: { [weak self] in self?.redialAfterLoss(plan) })
         }
+        #if os(macOS)
+        resumeWait?.cancel()
+        resumeWait = InstantResumeWait(completion: retry)
+        resumeWait?.start(after: wait)
+        #else
+        Task { @MainActor in
+            try? await Task.sleep(for: wait)
+            retry(false)
+        }
+        #endif
+    }
+
+    private func endLossRecovery(_ plan: Redial) {
+        redial = nil
+        errorMessage = L10n.appleEndedLost(host: plan.host.displayName)
     }
 
     /// Time since the host this dial is for first refused as a host still waking.
@@ -1190,7 +1291,7 @@ final class SessionModel: ObservableObject {
                 overrides: next.overrides, launchID: next.launchID, profileID: next.profileID,
                 shelf: next.shelf,
                 allowTofu: next.allowTofu, autoWake: next.autoWake, wakeSince: next.wakeSince,
-                budget: next.budget, hold: self.launchHold)
+                budget: next.budget, resume: next.mode, hold: self.launchHold)
         }
     }
 
@@ -1328,6 +1429,12 @@ final class SessionModel: ObservableObject {
         // Input capture itself is owned by StreamView (engaged by the captureEnabled
         // flip this phase change causes, released/re-engaged by the user from there).
         phase = .streaming
+        #if os(macOS)
+        if UserDefaults.standard.object(forKey: "fluxarc.boost") as? Bool ?? true {
+            let boost = FluxBoost(bridge: conn.usesTailnetBridge)
+            resources.add(boost, stop: boost.stop)
+        }
+        #endif
         watchLaunch()
         refreshStreamedGame()
         displaySleepGuard.acquire()
@@ -1405,7 +1512,8 @@ final class SessionModel: ObservableObject {
         let capture = GamepadCapture(
             connection: conn, manager: .shared, side: side,
             padType: PunktfunkConnection.GamepadType(rawValue: UInt32(clamping: settings.gamepadType)) ?? .auto,
-            forwarding: settings.gamepadForwarding, systemForward: settings.systemButtonsForward)
+            forwarding: settings.gamepadForwarding, systemForward: settings.systemButtonsForward,
+            gameID: launchedTitleID.map { (activeHost?.id.uuidString ?? "") + "/" + $0 })
         // End stream (by default L1+R1+Start+Select held 1 s) — on tvOS the only controller way
         // out of a stream (B/Menu is swallowed during sessions; see SideView).
         capture.onDisconnectRequest = { [weak self] in self?.disconnect() }
@@ -1469,6 +1577,15 @@ final class SessionModel: ObservableObject {
         endToEnd.reset()
         clientQueue.reset()
         queueP50Ms = nil
+        #if os(macOS)
+        _ = meter.drain()
+        trends = []
+        latencyWindow = nil
+        gpuWindow = nil
+        gpuWarning = nil
+        cadenceWindow = nil
+        sampleAt = ProcessInfo.processInfo.systemUptime
+        #endif
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
             guard let self else { return }
             Task { @MainActor in
@@ -1493,19 +1610,66 @@ final class SessionModel: ObservableObject {
                 if let notice = conn.launchNotice, notice != self.notices.launchShown {
                     self.showLaunchNotice(notice)
                 }
-                let (frames, _) = self.meter.drain()
+                let (frames, bytes) = self.meter.drain()
                 // Host timings (0xCF) feed the core, which matches each to its frame. Bounded: a
                 // 240 fps window is ~240 reports; a throw (closed) just ends the drain.
                 var burst = 0
-                while burst < 1024, (try? conn.nextHostTiming(timeoutMs: 0)) != nil { burst += 1 }
+                while burst < 1024, let timing = try? conn.nextHostTiming(timeoutMs: 0) {
+                    #if os(macOS)
+                    conn.stages.host(timing.ptsNs, microseconds: timing.hostUs)
+                    #endif
+                    burst += 1
+                }
                 conn.hudDrain()
                 self.queueP50Ms = self.clientQueue.drain()?.p50Ms
+                #if os(macOS)
+                let now = ProcessInfo.processInfo.systemUptime
+                let elapsed = max(0.001, now - self.sampleAt)
+                self.sampleAt = now
+                self.latencyWindow = conn.stages.drain(offset: conn.clockOffsetNs)
+                let boost: FluxBoost? = self.resources.part()
+                boost?.sample(conn, window: self.latencyWindow, queue: self.queueP50Ms, now: now)
+                let gpu = conn.drainGPU()
+                self.gpuWindow = gpu?.summary()
+                self.gpuWarning = gpu?.warning()
+                self.cadenceWindow = self.latencyWindow.flatMap { window -> String? in
+                    guard window.ticks > 0 || window.shown > 0 else { return nil }
+                    var parts = [String(format: "Presented %.0f fps", Double(window.shown) / elapsed)]
+                    if window.ticks > 0 {
+                        parts.append(String(format: "DisplayLink %.0f/s", Double(window.ticks) / elapsed))
+                    }
+                    if let panel = window.panel, panel.maxHz > 0 {
+                        parts.append(panel.isAdaptive
+                            ? String(format: "Panel %.0f–%.0f Hz", panel.minHz, panel.maxHz)
+                            : String(format: "Panel %.0f Hz", panel.maxHz))
+                    }
+                    let hint = conn.settings.allowVRR ? (conn.settings.flexibleLink ? "On" : "Auto") : "Off"
+                    if window.ticks > 0 { parts.append("VRR request " + hint) }
+                    if self.statsVerbosity == .detailed, let screen = self.streamWindow?.screen {
+                        parts.append(String(format: "EDR %.2f× / %.2f×",
+                            screen.maximumExtendedDynamicRangeColorComponentValue,
+                            screen.maximumPotentialExtendedDynamicRangeColorComponentValue))
+                    }
+                    return parts.joined(separator: " · ")
+                }
+                if self.statsVerbosity == .detailed {
+                    let next = StreamSample(mbps: Double(bytes) * 8 / elapsed / 1_000_000,
+                                            interval: frames > 0 ? 1000 * elapsed / Double(frames) : nil,
+                                            queue: self.queueP50Ms)
+                    self.trends = Array(self.trends.suffix(29)) + [next]
+                } else if !self.trends.isEmpty { self.trends = [] }
+                #endif
                 self.renderHud()
                 // The window in the unified log, once a second while frames flow: the Advanced
                 // Detailed text whatever the overlay shows (and stdout, see `statsToStdout`).
                 if frames > 0 {
-                    let text = self.overlayLines(conn, tier: .detailed, advanced: true)
+                    var text = self.overlayLines(conn, tier: .detailed, advanced: true)
                         .map(\.text).joined(separator: " | ")
+                    #if os(macOS)
+                    if let boost { text += " | " + boost.summary + " · " + self.routeName(conn) }
+                    if let gpu = self.gpuWindow { text += " | " + gpu }
+                    if let warning = self.gpuWarning { text += " | " + warning }
+                    #endif
                     statsLog.info("\(text, privacy: .public)")
                     if statsToStdout { print("pf.stats \(text)") }
                 }
@@ -1516,6 +1680,20 @@ final class SessionModel: ObservableObject {
         resources.add(timer, stop: timer.invalidate)
     }
 
+    #if os(macOS)
+    private func routeName(_ conn: PunktfunkConnection) -> String {
+        guard conn.usesTailnetBridge else {
+            return activeHost.map { HostRoute.of($0.address) == .lan } == true ? "LAN address" : "System network"
+        }
+        guard FluxBoost.watchingRoute, let host = activeHost else { return "Tailscale" }
+        switch TailnetModel.shared.path(forAddress: host.address) {
+        case .direct: return "Tailscale Direct"
+        case .relay: return "Tailscale Relay"
+        case .idle: return "Tailscale · path unknown"
+        }
+    }
+    #endif
+
     /// Re-format the overlay from the last drained window: each second, and at once on a tier
     /// change so a cycle never waits for the next tick.
     func renderHud() {
@@ -1524,7 +1702,46 @@ final class SessionModel: ObservableObject {
             return
         }
         let advanced = UserDefaults.standard.bool(forKey: DefaultsKey.advancedStats)
-        let lines = overlayLines(conn, tier: statsVerbosity, advanced: advanced)
+        var lines = overlayLines(conn, tier: statsVerbosity, advanced: advanced)
+        #if os(macOS)
+        if let first = lines.first, first.text.contains("@") {
+            lines[0] = .init(role: first.role, text: "Stream " + first.text)
+        }
+        if let cadenceWindow, !lines.isEmpty {
+            let text = statsVerbosity == .compact
+                ? String(cadenceWindow.prefix { $0 != "·" }) : cadenceWindow
+            lines.insert(.init(role: .detail, text: text), at: 1)
+        }
+        let gpu = gpuWindow
+        if statsVerbosity == .normal || statsVerbosity == .detailed {
+            let route = routeName(conn)
+            if let boost: FluxBoost = resources.part(), statsVerbosity == .detailed || boost.alert {
+                lines.append(.init(role: boost.alert ? .warn : .muted, text: boost.summary))
+            }
+            let rate = conn.wantsDecodeLatency() ? "Adaptive" : nil
+            let competitive = settings.competitive ? "Competitive" : nil
+            lines.append(.init(role: .muted, text: [route, rate, competitive].compactMap { $0 }.joined(separator: " · ")))
+            if let gpu { lines.append(.init(role: .detail, text: gpu)) }
+            if let gpuWarning { lines.append(.init(role: .warn, text: gpuWarning)) }
+            if let w = latencyWindow, w.admittedFrames > 0 {
+                let lost = 100 * Double(w.lostFrames) / Double(w.admittedFrames + w.lostFrames)
+                let jitter = w.jitterMs.map { String(format: "%.1f ms", $0) } ?? "—"
+                let alert = lost >= 1 || (w.jitterMs ?? 0) >= 12 || (queueP50Ms ?? 0) >= 30
+                if statsVerbosity == .detailed || alert {
+                    let queue = queueP50Ms.map { String(format: "%.1f ms", $0) } ?? "—"
+                    let line = String(format: "Frame loss %.1f%%", lost)
+                        + " · Jitter (p95−p50) " + jitter + " · Queue " + queue
+                    lines.append(.init(role: alert ? .warn : .muted, text: line))
+                }
+            }
+            if statsVerbosity == .detailed, let w = latencyWindow {
+                func ms(_ value: Double?) -> String { value.map { String(format: "%.2f ms", $0) } ?? "—" }
+                let path = w.network == nil ? "Host + net" : "Network est."
+                lines.append(.init(role: .muted, text: "P50 · \(path) \(ms(w.network ?? w.combined)) · Decode \(ms(w.decode))"))
+                lines.append(.init(role: .muted, text: "Decode → display \(ms(w.display))"))
+            }
+        }
+        #endif
         if lines != hudLines { hudLines = lines } // an unchanged overlay must not re-render
     }
 

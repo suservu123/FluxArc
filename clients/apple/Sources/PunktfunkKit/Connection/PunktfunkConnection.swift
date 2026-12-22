@@ -24,6 +24,38 @@ import Network
 import PunktfunkCore
 import PunktfunkShared
 
+struct ScaleStatus: Sendable {
+    var iw = 0, ih = 0, ow = 0, oh = 0
+    var hdr = false
+    var algorithm = "Native"
+    var reason: String?
+}
+
+public struct GPUWindow: Sendable {
+    var sum = 0.0, count = 0, scaled = 0
+    var latest = ScaleStatus()
+    var fallback: String?
+    mutating func record(_ seconds: Double, status: ScaleStatus) {
+        sum += seconds
+        count += 1
+        latest = status
+        if status.algorithm == "MetalFX" { scaled += 1 }
+        if let reason = status.reason { fallback = reason }
+    }
+    public func summary() -> String {
+        let s = latest
+        let algorithm = scaled > 0 ? "MetalFX \(scaled)/\(count)" : s.algorithm
+        let size = "\(s.iw)×\(s.ih) → \(s.ow)×\(s.oh)"
+        let time = String(format: "GPU %.2f ms", 1000 * sum / Double(max(1, count)))
+        return algorithm + (s.hdr ? " HDR" : "") + " · " + size + " · " + time
+    }
+    public func warning() -> String? {
+        guard let fallback else { return nil }
+        return "MetalFX skipped · " + fallback + (scaled == 0 ? "" : " · some frames")
+    }
+}
+
+
 // cbindgen's C17-compatible header spells the typedefs as plain integers
 // (`typedef int32_t PunktfunkStatus`, `typedef uint8_t PunktfunkInputKind`) while the enum
 // constants import as a distinct same-named Swift type — bridge by raw value once here.
@@ -431,8 +463,10 @@ public extension PunktfunkConnection {
     /// the machine that needs waking. Blocking (builds its own runtime) — call OFF the main thread.
     static func probeIdentity(host: String, port: UInt16, timeoutMs: UInt32 = 1500) -> Data? {
         var fp = [UInt8](repeating: 0, count: 32)
-        let rc: Int32 = host.withCString { h in
-            fp.withUnsafeMutableBufferPointer { punktfunk_probe(h, port, timeoutMs, $0.baseAddress) }
+        let route = TailnetRoute.begin(host: host, port: port)
+        defer { route?.close() }
+        let rc: Int32 = (route?.host ?? host).withCString { h in
+            fp.withUnsafeMutableBufferPointer { punktfunk_probe(h, route?.port ?? port, timeoutMs, $0.baseAddress) }
         }
         return rc == statusOK ? Data(fp) : nil
     }
@@ -459,6 +493,23 @@ public final class PunktfunkConnection: @unchecked Sendable {
     }()
 
     private var handle: OpaquePointer?
+    /// The bridge into the tailnet this connection dials through, if any; closed with it.
+    public let stages = StageMetrics()
+    public var usesTailnetBridge: Bool { tailnetRoute != nil }
+    private let gpuLock = NSLock()
+    private var gpuSamples = GPUWindow()
+    func recordGPU(_ seconds: Double, status: ScaleStatus) {
+        gpuLock.withLock { gpuSamples.record(seconds, status: status) }
+    }
+    public func drainGPU() -> GPUWindow? {
+        gpuLock.withLock {
+            let sample = gpuSamples
+            gpuSamples = GPUWindow()
+            return sample.count == 0 ? nil : sample
+        }
+    }
+
+    private var tailnetRoute: TailnetRoute?
     /// Set by close() before it contends for the plane locks: the pullers see it at their
     /// next poll boundary and exit, so close() can't be starved by back-to-back polls
     /// (NSLock is not fair).
@@ -1416,6 +1467,13 @@ public final class PunktfunkConnection: @unchecked Sendable {
         let wantsHiRes = audioRateHz != 48_000 || audioBits != 16
         // Every option by field name; zero is auto/unspecified. The C strings are set below,
         // inside the scopes that keep them alive for the call.
+        // On the tailnet with the app's own node running, dial a loopback bridge into it instead:
+        // the core sees an ordinary host at 127.0.0.1 and QUIC and media both ride the tailnet.
+        let route = TailnetRoute.begin(host: host, port: port)
+        let host = route?.host ?? host
+        let port = route?.port ?? port
+        var routeKept = false
+        defer { if !routeKept { route?.close() } }
         var opts = PunktfunkConnectOpts()
         opts.struct_size = UInt32(MemoryLayout<PunktfunkConnectOpts>.size)
         opts.port = port
@@ -1544,6 +1602,8 @@ public final class PunktfunkConnection: @unchecked Sendable {
         }
         // Nothing else holds `self` yet, so the reads below take the local, without a lock.
         handle = opened
+        tailnetRoute = route
+        routeKept = true
         // Scroll inversion lives at the core's outbound seam — seeded once from the session
         // settings; a live change goes through `setInvertScroll`, not a per-event reseed.
         _ = punktfunk_connection_set_invert_scroll(opened, settings.invertScroll)
@@ -1969,6 +2029,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// One frame left the decoder (`receivedNs` = the AU's reassembly stamp; both client
     /// `CLOCK_REALTIME`). Cheap; dropped after close.
     public func hudDecoded(ptsNs: UInt64, receivedNs: Int64, decodedNs: Int64) {
+        stages.decoded(start: receivedNs, end: decodedNs)
         withLiveHandle(or: ()) { h in
             _ = punktfunk_connection_hud_decoded(
                 h, ptsNs, UInt64(max(0, receivedNs)), UInt64(max(0, decodedNs)))
@@ -1977,6 +2038,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
 
     /// One frame reached the screen at `displayedNs` (client `CLOCK_REALTIME`).
     public func hudDisplayed(ptsNs: UInt64, decodedNs: Int64, displayedNs: Int64) {
+        stages.displayed(start: decodedNs, end: displayedNs)
         withLiveHandle(or: ()) { h in
             _ = punktfunk_connection_hud_displayed(
                 h, ptsNs, UInt64(max(0, decodedNs)), UInt64(max(0, displayedNs)))
@@ -2045,6 +2107,12 @@ public final class PunktfunkConnection: @unchecked Sendable {
             }
         }
     }
+
+    #if os(macOS)
+    public func holdBitrateGrowth() {
+        withLiveHandle(or: ()) { _ = punktfunk_connection_hold_bitrate_growth($0) }
+    }
+    #endif
 
     /// Whether `reportDecodeUs` is worth calling this session: true only when the adaptive-bitrate
     /// controller is armed (Automatic bitrate, non-PyroWave). Query once — constant for the session
@@ -2612,6 +2680,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// Close the connection and free the handle. Safe from any thread, idempotent; waits
     /// for in-flight pulls (≤ their timeouts) before tearing down.
     public func close() {
+        tailnetRoute?.close()
         pathMonitor.cancel()
         abiLock.lock()
         closeRequested = true

@@ -1,9 +1,8 @@
-#if DEBUG
 import Combine
 import GameController
 
-/// Local feedback driver for the Settings → Controllers "Test Controller" panel (DEBUG builds
-/// only). It drives the SAME CoreHaptics rumble renderer and `DualSenseTriggerEffect` path a
+/// Local feedback driver for the Settings → Controllers "Test Controller" panel (shown in the Settings Test tab
+/// on the Mac). It drives the SAME CoreHaptics rumble renderer and `DualSenseTriggerEffect` path a
 /// live session uses — just aimed at the physically-connected controller instead of the
 /// host→client feedback planes — so rumble, the adaptive triggers, the lightbar and the player
 /// LEDs can be confirmed on-device without a host. Reusing the real renderers is the point:
@@ -79,4 +78,3 @@ public final class ControllerTester: ObservableObject {
         controller = nil
     }
 }
-#endif

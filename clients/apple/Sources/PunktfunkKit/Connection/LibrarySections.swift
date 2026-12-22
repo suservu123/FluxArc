@@ -73,6 +73,17 @@ public struct LibrarySectionLayout: Equatable, Sendable {
         self.entries = entries
     }
 
+    /// Keep customization, keyboard navigation and the visible rows in the same order.
+    public var forHostLibrary: Self {
+        #if os(macOS)
+        var result = self
+        result.entries.removeAll { $0.section == .desktops || $0.section == .recent }
+        return result
+        #else
+        return self
+        #endif
+    }
+
     /// The stored form: ids in order, `-` before a section switched off.
     public var stored: String {
         entries.map { ($0.isOn ? "" : "-") + $0.section.rawValue }.joined(separator: ",")

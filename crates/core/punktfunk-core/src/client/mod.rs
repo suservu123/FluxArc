@@ -1623,6 +1623,11 @@ impl NativeClient {
         acc.count += 1;
     }
 
+    /// Request a short pause in upward exploration on this connection only.
+    pub fn hold_bitrate_growth(&self) {
+        self.shared.decode_lat.lock().unwrap().hold_growth = true;
+    }
+
     /// Whether the decoder declares at least half again the pixel rate it is being fed: its
     /// own capability figures over the stream's size and rate. Automatic ABR then reads a
     /// decode latency near the frame period as the decoder's pipeline, not its load. Say it

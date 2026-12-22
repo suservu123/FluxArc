@@ -4854,6 +4854,14 @@ PunktfunkStatus punktfunk_connection_next_clipboard(PunktfunkConnection *c,
 #endif
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
+// Temporarily hold automatic upward bitrate exploration; cuts remain active.
+//
+// # Safety
+// `c` is a valid connection handle.
+PunktfunkStatus punktfunk_connection_hold_bitrate_growth(const PunktfunkConnection *c);
+#endif
+
+#if defined(PUNKTFUNK_FEATURE_QUIC)
 // Compositor the host resolved (`PUNKTFUNK_COMPOSITOR_*`; Welcome echo of
 // [`punktfunk_connect_ex`]). `AUTO` = a host that didn't say. Stock gamescope's
 // PipeWire node carries no cursor, so the host composites one in.

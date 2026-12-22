@@ -245,6 +245,8 @@ pub(crate) struct BitrateController {
     floor_kbps: u32,
     /// Slow start until the first congestion signal.
     pub(super) probing: bool,
+    smooth_climb: bool,
+    pub(super) growth_hold_until: Option<Instant>,
     /// The last bad window named something the rate is the lever for: the
     /// link, or a decoder past its budget. Slow start is not given back over
     /// one of those — doubling back into a real wall saws it.
@@ -352,6 +354,8 @@ impl BitrateController {
             stream_cap_kbps: None,
             floor_kbps: FLOOR_KBPS.min(start_kbps.max(1)),
             probing: true,
+            growth_hold_until: None,
+            smooth_climb: std::env::var("FLUXARC_SMOOTH_ABR").as_deref() == Ok("1"),
             rate_verdict: false,
             rearm_windows: 0,
             link_verdict: false,
@@ -1544,6 +1548,11 @@ impl BitrateController {
             self.ceiling_ask_kbps = ceiling_target;
             return self.request(ceiling_target, w.now);
         }
+        // A client jitter alert never blocks a cut or an enforced ceiling.
+        if self.growth_hold_until.is_some_and(|until| w.now < until) {
+            self.clean_windows = 0;
+            return None;
+        }
         // The host said its encoder is behind. Asking for more bits deepens the
         // miss; the step-down above still passes.
         if self.encode.cadence.disarmed() {
@@ -1559,7 +1568,11 @@ impl BitrateController {
             // half again a rate a frame has just died at is a wall's cascade.
             let slow_start = self.probing && self.clean_windows >= 1 && self.blip_hold == 0;
             if slow_start || self.clean_windows >= CLEAN_WINDOWS_TO_INCREASE {
-                let next = growth::climb_step(self.current_kbps, cap, slow_start);
+                let next = if self.smooth_climb {
+                    growth::smooth_step(self.current_kbps, cap, slow_start)
+                } else {
+                    growth::climb_step(self.current_kbps, cap, slow_start)
+                };
                 self.clean_windows = 0;
                 return self.request(next, w.now);
             }
@@ -1836,6 +1849,54 @@ mod tests {
     use super::super::harness::*;
     use super::super::verdict::{BASELINE_MIN_WINDOWS, RECOVERY_KF_BAD};
     use super::*;
+
+    #[test]
+    fn smooth_mode_still_cuts_on_loss_and_recovers_gradually() {
+        let start = Instant::now();
+        let mut c = BitrateController::new(20_000, None);
+        c.smooth_climb = true;
+        let cut = c.on_window(&WindowSample {
+            dropped: 1,
+            actual_kbps: 1_000_000,
+            ..WindowSample::at(start)
+        });
+        assert_eq!(cut, Some(14_000));
+        c.on_ack(14_000, None);
+        assert_eq!(run_clean(&mut c, start, 2, 7), Some(14_876));
+    }
+
+    #[test]
+    fn client_hold_expires_and_does_not_block_loss_response() {
+        let now = Instant::now();
+        let mut c = BitrateController::new(20_000, None);
+        c.set_ceiling(300_000);
+        c.growth_hold_until = Some(now + Duration::from_secs(2));
+        let mut w = WindowSample {
+            owd_mean_us: Some(10_000),
+            actual_kbps: 1_000_000,
+            ..WindowSample::at(now)
+        };
+        assert_eq!(c.on_window(&w), None);
+        w.now = now + Duration::from_secs(2);
+        assert!(c.on_window(&w).is_some_and(|rate| rate > 20_000));
+        let mut other = BitrateController::new(20_000, None);
+        other.growth_hold_until = Some(w.now + Duration::from_secs(2));
+        w.dropped = 1;
+        assert_eq!(other.on_window(&w), Some(14_000));
+    }
+
+    #[test]
+    fn smooth_probe_can_cross_eighty_mbps() {
+        let mut c = BitrateController::new(80_000, None);
+        c.smooth_climb = true;
+        c.set_ceiling(300_000);
+        let next = c.on_window(&WindowSample {
+            owd_mean_us: Some(10_000),
+            actual_kbps: 1_000_000,
+            ..WindowSample::at(Instant::now())
+        });
+        assert_eq!(next, Some(130_000));
+    }
 
     #[test]
     fn disabled_when_not_automatic_or_old_host() {

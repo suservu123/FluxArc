@@ -47,8 +47,15 @@ final class DisplaySleepGuard {
             // The high-level Foundation API over IOKit power assertions: `.idleDisplaySleepDisabled`
             // is the panel, `.userInitiated` also holds off idle SYSTEM sleep and sudden termination
             // for a session the user is watching in real time.
+            // `.latencyCritical` (Low latency mode, on by default) tells macOS not to coalesce
+            // this app's timers or throttle its threads, so a frame is never held by App Nap.
+            var options: ProcessInfo.ActivityOptions = [.userInitiated, .idleDisplaySleepDisabled]
+            if UserDefaults.standard.bool(forKey: "clone.competitive")
+                || (UserDefaults.standard.object(forKey: "punktfunk.lowLatency") as? Bool ?? true) {
+                options.insert(.latencyCritical)
+            }
             activity = ProcessInfo.processInfo.beginActivity(
-                options: [.userInitiated, .idleDisplaySleepDisabled],
+                options: options,
                 reason: "Punktfunk streaming session")
             declareUserActivity()
             let timer = Timer.scheduledTimer(withTimeInterval: Self.heartbeatInterval, repeats: true) {

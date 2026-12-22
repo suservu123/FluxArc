@@ -11,6 +11,7 @@
 // (`HostOffers.resolve`).
 
 import PunktfunkKit
+import CryptoKit
 import SwiftUI
 
 /// Which library shelf is open: a host, and — when it was opened from a PINNED host+preset card
@@ -130,6 +131,21 @@ struct LibraryView: View {
     #endif
     /// The title whose details sheet is up (the title menu's Details…).
     @State private var detailGame: GameEntry?
+    #if os(macOS)
+    @State private var settingsGame: GameEntry?
+    #if os(macOS)
+    @State private var coverGame: GameEntry?
+    @State private var pickingCover = false
+    @State private var coverError = false
+
+    /// A game's own cover is kept like a host's background, under an id made from both.
+    private func coverKey(_ game: GameEntry) -> UUID {
+        let d = Array(SHA256.hash(data: Data("cover/\(host.id.uuidString)/\(game.id)".utf8)))
+        return UUID(uuid: (d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7],
+                           d[8], d[9], d[10], d[11], d[12], d[13], d[14], d[15]))
+    }
+    #endif
+    #endif
     /// An act pressed on that sheet that runs once the sheet is down
     /// (`LibraryShelf.Act.waitsForDetailsToClose`).
     @State private var afterDetails: (act: LibraryShelf.Act, game: GameEntry)?
@@ -269,7 +285,7 @@ struct LibraryView: View {
                 let (model, host) = (self.model, self.host)
                 while model.shelf.polls || NowPlayingStore.shared.settling, !isSearch, !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(2))
-                    await model.refreshStatus(host: host)
+                    if !SessionModel.anyStreaming && !Task.isCancelled { await model.refreshStatus(host: host) }
                 }
             }
     }
@@ -302,6 +318,9 @@ struct LibraryView: View {
                     #endif
                 }
             }
+            #if os(macOS)
+            .coverDropHost(radius: GameCard.coverRadius)
+            #endif
             .preference(key: LibraryHidesFor.self, value: hidesFor)
             .onChange(of: reloadRequest) { reload() }
             #if os(tvOS)
@@ -309,6 +328,20 @@ struct LibraryView: View {
             .fullScreenCover(item: $detailGame, onDismiss: runAfterDetails) { detailSheet($0) }
             #else
             .sheet(item: $detailGame, onDismiss: runAfterDetails) { detailSheet($0) }
+            #if os(macOS)
+            .fileImporter(isPresented: $pickingCover, allowedContentTypes: [.image]) { result in
+                guard case .success(let url) = result, let game = coverGame else { return }
+                let key = coverKey(game)
+                Task {
+                    do { try await HostWallpapers.shared.choose(key, url: url) }
+                    catch { coverError = true }
+                }
+            }
+            .alert("Couldn’t update the cover", isPresented: $coverError) { Button("OK") {} }
+            .sheet(item: $settingsGame) { game in
+                MacGameSettingsView(host: host, game: game)
+            }
+            #endif
             #endif
             .onAppear(perform: open)
             .onChange(of: model.key) { switched() }
@@ -526,7 +559,11 @@ struct LibraryView: View {
                                     if !rows.running.isEmpty {
                                         row(String(localized: L10n.libBadgeRunning)) {
                                             ForEach(rows.running) { game in
+                                                #if os(macOS)
+                                                runningTitle(game)
+                                                #else
                                                 rowTile(tile(game, scope: "running"))
+                                                #endif
                                             }
                                         }
                                         .transition(rise)
@@ -741,9 +778,9 @@ struct LibraryView: View {
 
     private var sectionLayout: LibrarySectionLayout {
         #if DEBUG
-        if let shotLayout { return LibrarySectionLayout(stored: shotLayout) }
+        if let shotLayout { return LibrarySectionLayout(stored: shotLayout).forHostLibrary }
         #endif
-        return LibrarySectionLayout(stored: sectionsRaw)
+        return LibrarySectionLayout(stored: sectionsRaw).forHostLibrary
     }
 
     /// A row's tile at the grid's column width: with the grid's gap between them, a row's
@@ -768,7 +805,7 @@ struct LibraryView: View {
         #if os(tvOS)
         (220, 40)
         #else
-        compact ? (100, 12) : (130, 18)
+        compact ? (110, 12) : (168, 22)
         #endif
     }
 
@@ -901,17 +938,60 @@ struct LibraryView: View {
         .contextMenu { titleMenu(game) }
     }
 
+    #if os(macOS)
+    private func runningTitle(_ game: GameEntry) -> some View {
+        let key = Self.tileKey(game.id, scope: "running")
+        return Button { launch(game.id, frameID: key) } label: {
+            HStack(spacing: 12) {
+                PosterImage(candidates: game.art.posterCandidates, title: game.title,
+                            loader: artLoader, icon: game.iconToken, frameID: key, round: shelf.artRound)
+                    .frame(width: 36, height: 54).clipShape(RoundedRectangle(cornerRadius: 7))
+                Text(game.title).font(.headline).lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "play.circle.fill").foregroundStyle(.mint).font(.title2)
+            }
+            .padding(9).padding(.trailing, 6).frame(width: 260)
+            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(
+                isKeyCursor(key) ? Color.accentColor : .white.opacity(0.1)))
+        }
+        .id(key).buttonStyle(.plain).disabled(launchAndRemember == nil)
+        .contextMenu { titleMenu(game) }
+    }
+
+    #endif
+
     /// The tile's card. The keyboard ring marks only the tile `frameID` names.
     private func card(_ game: GameEntry, caption: String?, frameID: String) -> GameCard {
         GameCard(
             game: game, artLoader: artLoader, selected: isKeyCursor(frameID),
             isRunning: shelf.running[game.id] != nil,
             badge: TileBadge.forTitle(game.install, download: shelf.downloads[game.id]),
-            caption: caption, hostName: shelfTitle, frameID: frameID, artRound: shelf.artRound)
+            caption: caption, hostName: shelfTitle, frameID: frameID, artRound: shelf.artRound,
+            coverKey: customCoverKey(game))
+    }
+
+    private func customCoverKey(_ game: GameEntry) -> UUID? {
+        #if os(macOS)
+        coverKey(game)
+        #else
+        nil
+        #endif
     }
 
     /// A title's own acts, one level below a host card's (design §2.5).
-    private func titleMenu(_ game: GameEntry) -> some View {
+    @ViewBuilder private func titleMenu(_ game: GameEntry) -> some View {
+        #if os(macOS)
+        if game.id != LibraryCollation.desktopID && !game.id.isEmpty {
+            Button("Game Settings…", systemImage: "slider.horizontal.3") { settingsGame = game }
+        }
+        Button("Choose Cover…", systemImage: "photo") { coverGame = game; pickingCover = true }
+        if HostWallpapers.shared.image(coverKey(game)) != nil {
+            Button("Reset Cover", systemImage: "arrow.counterclockwise") {
+                do { try HostWallpapers.shared.remove(coverKey(game)) } catch { coverError = true }
+            }
+        }
+        #endif
         ForEach(titleActs(game), id: \.self) { act in
             Button(
                 act.label(game.install), systemImage: act.symbol,
@@ -1374,6 +1454,8 @@ struct GameCard: View {
     var artRound = 0
     /// The cover's opacity: a hidden title's is dimmed, its words are not.
     var posterOpacity = 1.0
+    /// Where a cover the player picked is kept (macOS); it is drawn over the host's art.
+    var coverKey: UUID? = nil
 
     #if os(tvOS)
     @Environment(\.isFocused) private var focused
@@ -1392,7 +1474,7 @@ struct GameCard: View {
     private static let captionSize: CGFloat = 11
     private static let lineGap: CGFloat = 2
     /// The poster's corners; the Vision Pro's hover highlight runs concentric with them.
-    static let coverRadius: CGFloat = 10
+    static let coverRadius: CGFloat = 14
     #endif
 
     /// One element to VoiceOver: the title, its line and its badges. The cover is not read; its
@@ -1456,8 +1538,17 @@ struct GameCard: View {
             icon: game.iconToken, frameID: frameID ?? game.id, round: artRound)
             .aspectRatio(2.0 / 3.0, contentMode: .fit)
             .frame(maxWidth: .infinity)
+            #if os(macOS)
+            .overlay {
+                if let coverKey, let own = HostWallpapers.shared.image(coverKey) {
+                    Color.clear.overlay(Image(nsImage: own).resizable().scaledToFill()).clipped()
+                }
+            }
+            .task(id: coverKey) { if let coverKey { await HostWallpapers.shared.load(coverKey) } }
+            #endif
             .clipShape(RoundedRectangle(cornerRadius: Self.coverRadius, style: .continuous))
             .opacity(posterOpacity)
+            .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
             .accessibilityHidden(true)
             .overlay {
                 if selected {
@@ -1471,6 +1562,9 @@ struct GameCard: View {
             .overlay(alignment: .bottomLeading) {
                 if let line = game.overrides?.hostLine { HostOverrideBadge(line: line) }
             }
+            #if os(macOS)
+            .coverDropItem()
+            #endif
     }
 }
 

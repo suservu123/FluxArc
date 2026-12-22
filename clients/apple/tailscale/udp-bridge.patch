@@ -1,0 +1,446 @@
+diff --git a/bridge.go b/bridge.go
+new file mode 100644
+index 0000000..2c61817
+--- /dev/null
++++ b/bridge.go
+@@ -0,0 +1,177 @@
++package main
++
++// bridge.go — a loopback UDP bridge into the tailnet. This is NOT part of upstream
++// libtailscale; it is the one addition we carry.
++//
++// libtailscale hands a dialed connection to C as a stream socketpair, which loses UDP datagram
++// boundaries. A client that already speaks plain UDP (QUIC plus its media on one socket) wants
++// a real UDP endpoint instead, so the bridge listens on 127.0.0.1:<port>, relays each datagram
++// to a tailnet address and relays the replies back to whoever last sent to <port>.
++
++/*
++#include <errno.h>
++*/
++import "C"
++
++import (
++	"context"
++	"errors"
++	"io"
++	"net"
++	"sync"
++	"sync/atomic"
++	"time"
++
++	"tailscale.com/tsnet"
++)
++
++// maxBridgePayload is a tailnet's 1280-byte MTU less the IPv4 and UDP headers. A larger
++// datagram (a QUIC MTU probe sized for loopback) is dropped, which QUIC reads as loss.
++const maxBridgePayload = 1252
++
++type udpBridge struct {
++	local  *net.UDPConn
++	remote net.Conn
++	peer   atomic.Pointer[net.UDPAddr]
++	once   sync.Once
++	closed atomic.Bool
++}
++
++func (b *udpBridge) close() {
++	b.once.Do(func() {
++		b.closed.Store(true)
++		b.local.Close()
++		b.remote.Close()
++	})
++}
++
++// startUDPBridge dials addr (host:port) over udp on the tailnet and returns the loopback port
++// the local side listens on.
++func startUDPBridge(ctx context.Context, s *tsnet.Server, addr string) (*udpBridge, int, error) {
++	remote, err := s.Dial(ctx, "udp", addr)
++	if err != nil {
++		return nil, 0, err
++	}
++	return relayUDP(remote)
++}
++
++// maxBridgeErrors is how many failures in a row mean the flow is dead (about a second of them).
++const maxBridgeErrors = 100
++
++// relayUDP listens on loopback and relays datagrams to and from remote. UDP may lose a datagram,
++// so one failed read or write drops that datagram and carries on: closing here would leave the
++// client talking to a dead port until its session times out.
++func relayUDP(remote net.Conn) (*udpBridge, int, error) {
++	local, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
++	if err != nil {
++		remote.Close()
++		return nil, 0, err
++	}
++	b := &udpBridge{local: local, remote: remote}
++	go func() { // loopback -> tailnet
++		defer b.close()
++		buf := make([]byte, 65535)
++		fails := 0
++		for {
++			n, from, err := local.ReadFromUDP(buf)
++			if err != nil {
++				if b.survives("loopback read", err, &fails) {
++					continue
++				}
++				return
++			}
++			b.peer.Store(from)
++			if n > maxBridgePayload {
++				continue
++			}
++			if _, err := remote.Write(buf[:n]); err != nil {
++				if b.survives("tailnet write", err, &fails) {
++					continue
++				}
++				return
++			}
++			fails = 0
++		}
++	}()
++	go func() { // tailnet -> loopback
++		defer b.close()
++		buf := make([]byte, 65535)
++		fails := 0
++		for {
++			n, err := remote.Read(buf)
++			if err != nil {
++				if b.survives("tailnet read", err, &fails) {
++					continue
++				}
++				return
++			}
++			fails = 0
++			if to := b.peer.Load(); to != nil {
++				local.WriteToUDP(buf[:n], to)
++			}
++		}
++	}()
++	return b, local.LocalAddr().(*net.UDPAddr).Port, nil
++}
++
++// survives reports whether the relay goes on after err, logging the first failure of a run
++// and the one that ends it.
++func (b *udpBridge) survives(what string, err error, fails *int) bool {
++	if b.closed.Load() {
++		return false
++	}
++	*fails++
++	gone := errors.Is(err, net.ErrClosed) || errors.Is(err, io.EOF) || *fails >= maxBridgeErrors
++	if gone {
++		bridgeLog("tailnet bridge closed: " + what + ": " + err.Error())
++		return false
++	}
++	if *fails == 1 {
++		bridgeLog("tailnet bridge dropped a datagram: " + what + ": " + err.Error())
++	}
++	time.Sleep(10 * time.Millisecond)
++	return true
++}
++
++var bridges struct {
++	mu   sync.Mutex
++	next C.int
++	m    map[C.int]*udpBridge
++}
++
++//export TsnetUDPBridge
++func TsnetUDPBridge(sd C.int, addr *C.char, portOut *C.int, handleOut *C.int) C.int {
++	s := getServer(sd)
++	if s == nil {
++		return C.EBADF
++	}
++	b, port, err := startUDPBridge(context.Background(), s.s, C.GoString(addr))
++	if err != nil {
++		return s.recErr(err)
++	}
++	s.started = true
++	bridges.mu.Lock()
++	if bridges.m == nil {
++		bridges.m = make(map[C.int]*udpBridge)
++	}
++	bridges.next++
++	h := bridges.next
++	bridges.m[h] = b
++	bridges.mu.Unlock()
++	*portOut = C.int(port)
++	*handleOut = h
++	return 0
++}
++
++//export TsnetUDPBridgeClose
++func TsnetUDPBridgeClose(handle C.int) C.int {
++	bridges.mu.Lock()
++	b := bridges.m[handle]
++	delete(bridges.m, handle)
++	bridges.mu.Unlock()
++	if b == nil {
++		return C.EBADF
++	}
++	b.close()
++	return 0
++}
+diff --git a/bridge_relay_test.go b/bridge_relay_test.go
+new file mode 100644
+index 0000000..4627970
+--- /dev/null
++++ b/bridge_relay_test.go
+@@ -0,0 +1,62 @@
++package main
++
++import (
++	"errors"
++	"io"
++	"net"
++	"sync/atomic"
++	"testing"
++	"time"
++)
++
++// flaky echoes what it is written, after failing the first write and the first read.
++type flaky struct {
++	net.Conn
++	echo          chan []byte
++	done          chan struct{}
++	writes, reads atomic.Int32
++}
++
++func (f *flaky) Write(p []byte) (int, error) {
++	if f.writes.Add(1) == 1 {
++		return 0, errors.New("no buffer space")
++	}
++	f.echo <- append([]byte(nil), p...)
++	return len(p), nil
++}
++
++func (f *flaky) Read(p []byte) (int, error) {
++	if f.reads.Add(1) == 1 {
++		return 0, errors.New("connection refused")
++	}
++	select {
++	case d := <-f.echo:
++		return copy(p, d), nil
++	case <-f.done:
++		return 0, io.EOF
++	}
++}
++
++func (f *flaky) Close() error { close(f.done); return nil }
++
++func TestRelaySurvivesTransientErrors(t *testing.T) {
++	br, port, err := relayUDP(&flaky{echo: make(chan []byte, 8), done: make(chan struct{})})
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer br.close()
++	client, err := net.DialUDP("udp4", nil, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port})
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer client.Close()
++	got := make([]byte, 100)
++	for i := 0; i < 5; i++ {
++		client.Write([]byte("ping"))
++		client.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
++		if n, err := client.Read(got); err == nil && string(got[:n]) == "ping" {
++			return
++		}
++	}
++	t.Fatal("the bridge died on a transient error")
++}
+diff --git a/bridge_test.go b/bridge_test.go
+new file mode 100644
+index 0000000..cec7ff8
+--- /dev/null
++++ b/bridge_test.go
+@@ -0,0 +1,118 @@
++package main
++
++import (
++	"bytes"
++	"context"
++	"math/rand"
++	"net"
++	"net/http/httptest"
++	"testing"
++	"time"
++
++	"tailscale.com/net/netns"
++	"tailscale.com/tsnet"
++	"tailscale.com/tstest/integration"
++	"tailscale.com/tstest/integration/testcontrol"
++	"tailscale.com/types/logger"
++)
++
++// TestUDPBridge runs two real tsnet nodes against a local test control server: B echoes UDP,
++// A bridges to B, and a plain loopback UDP client talks through the bridge.
++func TestUDPBridge(t *testing.T) {
++	netns.SetEnabled(false)
++	t.Cleanup(func() { netns.SetEnabled(true) })
++
++	derpMap := integration.RunDERPAndSTUN(t, logger.Discard, "127.0.0.1")
++	control := &testcontrol.Server{DERPMap: derpMap}
++	control.HTTPTestServer = httptest.NewUnstartedServer(control)
++	control.HTTPTestServer.Start()
++	t.Cleanup(control.HTTPTestServer.Close)
++
++	newNode := func(name string) *tsnet.Server {
++		s := &tsnet.Server{
++			Dir: t.TempDir(), Hostname: name, ControlURL: control.HTTPTestServer.URL,
++			Ephemeral: true, Logf: logger.Discard, UserLogf: logger.Discard,
++		}
++		t.Cleanup(func() { s.Close() })
++		return s
++	}
++	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
++	defer cancel()
++	a, b := newNode("a"), newNode("b")
++	if _, err := a.Up(ctx); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := b.Up(ctx); err != nil {
++		t.Fatal(err)
++	}
++	ip4, _ := b.TailscaleIPs()
++
++	echo, err := b.ListenPacket("udp", net.JoinHostPort(ip4.String(), "9000"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer echo.Close()
++	go func() {
++		buf := make([]byte, 65535)
++		for {
++			n, from, err := echo.ReadFrom(buf)
++			if err != nil {
++				return
++			}
++			echo.WriteTo(buf[:n], from)
++		}
++	}()
++
++	br, port, err := startUDPBridge(ctx, a, net.JoinHostPort(ip4.String(), "9000"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer br.close()
++	client, err := net.DialUDP("udp4", nil, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port})
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer client.Close()
++
++	roundTrip := func(size int) ([]byte, bool) {
++		out := make([]byte, size)
++		rand.Read(out)
++		if _, err := client.Write(out); err != nil {
++			t.Fatal(err)
++		}
++		client.SetReadDeadline(time.Now().Add(3 * time.Second))
++		got := make([]byte, 65535)
++		n, err := client.Read(got)
++		if err != nil {
++			return out, false
++		}
++		return append([]byte(nil), got[:n]...), true
++	}
++
++	// The first datagram may race the WireGuard handshake: allow a few tries.
++	var ok bool
++	for i := 0; i < 5 && !ok; i++ {
++		_, ok = roundTrip(10)
++	}
++	if !ok {
++		t.Fatal("no echo through the bridge")
++	}
++	for _, size := range []int{1, 100, 700, 1200, maxBridgePayload} {
++		sent := make([]byte, size)
++		rand.Read(sent)
++		client.Write(sent)
++		client.SetReadDeadline(time.Now().Add(3 * time.Second))
++		got := make([]byte, 65535)
++		n, err := client.Read(got)
++		if err != nil || !bytes.Equal(got[:n], sent) {
++			t.Fatalf("size %d: want the same datagram back, got %d bytes, err %v", size, n, err)
++		}
++	}
++	// Over the tailnet MTU the bridge drops the datagram: no echo.
++	if _, ok := roundTrip(maxBridgePayload + 1); ok {
++		t.Fatal("an oversize datagram was relayed")
++	}
++	if _, ok := roundTrip(50); !ok {
++		t.Fatal("the bridge stopped working after dropping an oversize datagram")
++	}
++}
+diff --git a/bridgelog.go b/bridgelog.go
+new file mode 100644
+index 0000000..2f305a5
+--- /dev/null
++++ b/bridgelog.go
+@@ -0,0 +1,18 @@
++package main
++
++// bridgelog.go — the bridge's messages go to syslog, which macOS files in the unified log
++// under the app's process. Kept apart from bridge.go: a file with //export may not define C.
++
++/*
++#include <stdlib.h>
++#include <syslog.h>
++static void pf_bridge_log(const char *m) { syslog(LOG_ERR, "%s", m); }
++*/
++import "C"
++import "unsafe"
++
++func bridgeLog(m string) {
++	c := C.CString(m)
++	defer C.free(unsafe.Pointer(c))
++	C.pf_bridge_log(c)
++}
+diff --git a/tailscale.c b/tailscale.c
+index 420d67e..9205cb2 100644
+--- a/tailscale.c
++++ b/tailscale.c
+@@ -13,6 +13,8 @@ extern int TsnetUp(int sd);
+ extern int TsnetClose(int sd);
+ extern int TsnetErrmsg(int sd, char* buf, size_t buflen);
+ extern int TsnetDial(int sd, char* net, char* addr, int* connOut);
++extern int TsnetUDPBridge(int sd, char* addr, int* portOut, int* handleOut);
++extern int TsnetUDPBridgeClose(int handle);
+ extern int TsnetSetDir(int sd, char* str);
+ extern int TsnetSetHostname(int sd, char* str);
+ extern int TsnetSetAuthKey(int sd, char* str);
+@@ -97,3 +99,11 @@ int tailscale_errmsg(tailscale sd, char* buf, size_t buflen) {
+ int tailscale_enable_funnel_to_localhost_plaintext_http1(tailscale sd, int localhostPort) {
+ 	return TsnetEnableFunnelToLocalhostPlaintextHttp1(sd, localhostPort);
+ }
++
++int tailscale_udp_bridge(tailscale sd, const char* addr, int* port_out, int* handle_out) {
++	return TsnetUDPBridge(sd, (char*)addr, port_out, handle_out);
++}
++
++int tailscale_udp_bridge_close(int handle) {
++	return TsnetUDPBridgeClose(handle);
++}
+diff --git a/tailscale.h b/tailscale.h
+index 19bc04d..4cf71ef 100644
+--- a/tailscale.h
++++ b/tailscale.h
+@@ -107,6 +107,17 @@ extern int tailscale_getips(tailscale sd, char* buf, size_t buflen);
+ // Returns zero on success or -1 on error, call tailscale_errmsg for details.
+ extern int tailscale_dial(tailscale sd, const char* network, const char* addr, tailscale_conn* conn_out);
+ 
++// tailscale_udp_bridge (carried by this fork, not upstream) relays UDP between a loopback
++// port and a tailnet address, one datagram at a time, so a client that speaks plain UDP
++// can reach a tailnet host. Dials network "udp" to addr, listens on 127.0.0.1 and writes that
++// port to *port_out and a handle to *handle_out. Replies go to whoever last sent to the port.
++// Datagrams over 1252 bytes are dropped. Returns zero on success or -1 on error, call
++// tailscale_errmsg for details.
++extern int tailscale_udp_bridge(tailscale sd, const char* addr, int* port_out, int* handle_out);
++
++// tailscale_udp_bridge_close stops a bridge. Returns zero, or EBADF for an unknown handle.
++extern int tailscale_udp_bridge_close(int handle);
++
+ // A tailscale_listener is a socket on the tailnet listening for connections.
+ //
+ // It is much like allocating a system socket(2) and calling listen(2).

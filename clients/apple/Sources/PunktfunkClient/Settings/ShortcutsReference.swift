@@ -81,7 +81,7 @@ struct ShortcutsView: View {
 
     var body: some View {
         #if os(tvOS)
-        // No `Form`/`.formStyle(.grouped)` worth using at 10 feet, and the rows are read, not
+        // No `Form`/`.formStyle(.grouped).dsFormBackdrop()` worth using at 10 feet, and the rows are read, not
         // operated — a plain scrolling column at TV sizes says the same thing with less chrome.
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
@@ -141,7 +141,7 @@ struct ShortcutsView: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.grouped).dsFormBackdrop()
         .navigationTitle(L10n.controlsTitle)
     }
     #endif

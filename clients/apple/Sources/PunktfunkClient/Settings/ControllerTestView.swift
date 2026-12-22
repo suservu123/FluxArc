@@ -12,7 +12,7 @@
 // tvOS is excluded: the panel is laid out for a pointer. macOS + iOS/iPadOS cover the
 // validation need.
 
-#if DEBUG && !os(tvOS)
+#if !os(tvOS)
 import GameController
 import PunktfunkKit
 import SwiftUI
@@ -57,6 +57,7 @@ struct ControllerTestView: View {
         }
         var leftStick: Stick
         var rightStick: Stick
+        var l2 = "L2", r2 = "R2"
         var leftTrigger: Float = 0
         var rightTrigger: Float = 0
         /// Grid order; label → pressed.
@@ -71,9 +72,12 @@ struct ControllerTestView: View {
 
     /// Screenshot-harness injection — nil (the app) renders the live active pad.
     private let shotPads: [ShotPad]?
+    /// Inside the Settings window's Test tab: no title bar, no Done, the window's own size.
+    private let embedded: Bool
 
-    init(shotPads: [ShotPad]? = nil) {
+    init(shotPads: [ShotPad]? = nil, embedded: Bool = false) {
         self.shotPads = shotPads
+        self.embedded = embedded
     }
 
     @State private var heavyOn = false
@@ -81,6 +85,20 @@ struct ControllerTestView: View {
     @State private var intensity = 0.75
     @State private var triggerTarget = TriggerTarget.both
     @State private var playerLED = -1
+    /// Which pad the cards drive when several are plugged in; nil follows the newest one.
+    @State private var pickedID: String?
+    private var testablePads: [GamepadManager.DiscoveredController] {
+        gamepads.controllers.filter(\.isExtended)
+    }
+    private var current: GamepadManager.DiscoveredController? {
+        testablePads.first { $0.id == pickedID } ?? gamepads.active ?? testablePads.first
+    }
+    /// The last readout drawn and its signature. The pad is polled on a timer, but the view is only
+    /// touched when something the readout SHOWS has changed; a resting pad costs no redraws.
+    @State private var liveSnap: InputSnapshot?
+    @State private var liveSig = ""
+    @State private var pollTick = 0
+    @State private var motionSig = ""
 
     private enum TriggerTarget: String, CaseIterable, Identifiable {
         case left = "L2", right = "R2", both = "Both"
@@ -110,6 +128,12 @@ struct ControllerTestView: View {
               effect: .vibration(start: 0.1, amplitude: 0.8, frequency: 0.5)),
         .init(id: "bow", label: L10n.applePadtestEffectBow,
               effect: .slope(start: 0.2, end: 0.9, startStrength: 0.2, endStrength: 0.9)),
+        // The ten-zone modes: resistance that grows along the pull, and a buzz that does.
+        .init(id: "zones", label: "Zones",
+              effect: .positionalFeedback(strengths: [0, 0, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 1, 1])),
+        .init(id: "ramp-buzz", label: "Ramp buzz",
+              effect: .positionalVibration(
+                  amplitudes: [0, 0, 0.1, 0.25, 0.4, 0.55, 0.7, 0.85, 1, 1], frequency: 0.6)),
     ]
 
     // (display name, hardware colour, swatch colour)
@@ -121,38 +145,30 @@ struct ControllerTestView: View {
     ]
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(L10n.applePadtestTitle).font(.geist(17, .semibold, relativeTo: .headline))
-                Spacer()
-                Button(L10n.commonDone) { dismiss() }.keyboardShortcut(.cancelAction)
-            }
-            .padding()
-            Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let shotPads {
-                        ForEach(shotPads) { pad in
-                            shotPanel(pad)
-                        }
-                    } else if let active = gamepads.active {
-                        livePanel(active)
-                    } else {
-                        ContentUnavailableView {
-                            Label(L10n.applePadtestNoneTitle, systemImage: "gamecontroller")
-                        } description: {
-                            Text(L10n.applePadtestNoneConnect)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 220)
+        Group {
+            if embedded {
+                // Inside the Controllers tab's form: just the cards, the form scrolls.
+                VStack(alignment: .leading, spacing: 16) { panelContent }
+            } else {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text(L10n.applePadtestTitle).font(.geist(17, .semibold, relativeTo: .headline))
+                        Spacer()
+                        Button(L10n.commonDone) { dismiss() }.keyboardShortcut(.cancelAction)
+                    }
+                    .padding()
+                    Divider()
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) { panelContent }
+                            .padding()
                     }
                 }
-                .padding()
+                .frame(minWidth: 420, minHeight: 540)
             }
         }
-        .frame(minWidth: 420, minHeight: 540)
-        .onAppear { if shotPads == nil { tester.target(gamepads.active?.controller) } }
+        .onAppear { if shotPads == nil { tester.target(current?.controller) } }
         .onDisappear { if shotPads == nil { tester.stop() } }
-        .onChange(of: gamepads.active?.id) { _, _ in
+        .onChange(of: current?.id) { _, _ in
             guard shotPads == nil else { return }
             heavyOn = false
             lightOn = false
@@ -161,7 +177,24 @@ struct ControllerTestView: View {
             // DualSense would keep its lightbar, its player LED and its trigger effect with no
             // control left on screen that reaches it.
             tester.stop()
-            tester.target(gamepads.active?.controller)
+            tester.target(current?.controller)
+        }
+    }
+
+    @ViewBuilder private var panelContent: some View {
+        if let shotPads {
+            ForEach(shotPads) { pad in
+                shotPanel(pad)
+            }
+        } else if let active = current {
+            livePanel(active)
+        } else {
+            ContentUnavailableView {
+                Label(L10n.applePadtestNoneTitle, systemImage: "gamecontroller")
+            } description: {
+                Text(L10n.applePadtestNoneConnect)
+            }
+            .frame(maxWidth: .infinity, minHeight: 220)
         }
     }
 
@@ -170,6 +203,7 @@ struct ControllerTestView: View {
     @ViewBuilder
     private func livePanel(_ active: GamepadManager.DiscoveredController) -> some View {
         let pad = Self.describe(active)
+        if testablePads.count > 1 { padPicker(active) }
         header(pad)
         liveInputCard
         rumbleCard(backend: tester.rumbleBackend, health: tester.rumbleHealth)
@@ -204,6 +238,18 @@ struct ControllerTestView: View {
 
     // MARK: Header
 
+    /// Several pads plugged in: say which one the rumble, trigger and light cards will drive.
+    private func padPicker(_ active: GamepadManager.DiscoveredController) -> some View {
+        Picker("Controller", selection: Binding(
+            get: { active.id }, set: { pickedID = $0 })
+        ) {
+            ForEach(Array(testablePads.enumerated()), id: \.element.id) { i, pad in
+                Text("\(i + 1). \(pad.name)").tag(pad.id)
+            }
+        }
+        .pickerStyle(.menu)
+    }
+
     private func header(_ pad: ShotPad) -> some View {
         HStack(spacing: 10) {
             Image(systemName: pad.isDualSense ? "playstation.logo" : "gamecontroller.fill")
@@ -221,35 +267,99 @@ struct ControllerTestView: View {
 
     private var liveInputCard: some View {
         card(L10n.applePadtestInput) {
-            // Poll the live controller at 30 Hz — no handlers installed, so nothing else's
-            // capture is disturbed.
-            TimelineView(.periodic(from: .now, by: 1.0 / 30.0)) { _ in
-                if let gp = gamepads.active?.controller.extendedGamepad {
-                    inputReadout(Self.snapshot(gp, controller: gamepads.active?.controller))
+            // Poll the live controller at 20 Hz — no handlers installed, so nothing else's
+            // capture is disturbed. Inside the Controllers form a 30 Hz TimelineView redrew the
+            // whole table row each tick (~40 % CPU); this redraws only on a visible change.
+            Group {
+                if let snap = liveSnap {
+                    inputReadout(snap)
                 } else {
                     Text(L10n.applePadtestNotExtended).foregroundStyle(.secondary)
                 }
             }
+            .onReceive(Timer.publish(every: 1.0 / 20.0, on: .main, in: .common).autoconnect()) { _ in
+                pollInput()
+            }
         }
     }
 
+    private func pollInput() {
+        guard let gp = current?.controller.extendedGamepad else {
+            if liveSnap != nil { liveSnap = nil; liveSig = "" }
+            return
+        }
+        let snap = Self.snapshot(gp, controller: current?.controller)
+        // A DualSense IMU never rests exactly still, so its readout would redraw the row on every
+        // tick. Everything else reacts at 20 Hz; the IMU numbers are re-read at 5 Hz.
+        pollTick += 1
+        if pollTick % 4 == 1 { motionSig = Self.motionSignature(snap) }
+        let sig = Self.signature(snap, motion: motionSig)
+        if sig != liveSig { liveSig = sig; liveSnap = snap }
+    }
+
+    /// Everything the readout displays, at the precision it displays it.
+    private static func signature(_ s: InputSnapshot, motion: String) -> String {
+        func q(_ v: Float) -> Int { Int((v * 100).rounded()) }
+        func qd(_ v: Double) -> Int { Int((v * 100).rounded()) }
+        var out = "\(q(s.leftStick.x)),\(q(s.leftStick.y)),\(s.leftStick.pressed)"
+        out += "|\(q(s.rightStick.x)),\(q(s.rightStick.y)),\(s.rightStick.pressed)"
+        out += "|\(q(s.leftTrigger)),\(q(s.rightTrigger))|"
+        out += s.buttons.map { $0.1 ? "1" : "0" }.joined()
+        if let t = s.touchpad {
+            out += "|\(t.clicked)\(t.primary.map { "\(q(Float($0.x))),\(q(Float($0.y)))" } ?? "-")"
+            out += "\(t.secondary.map { "\(q(Float($0.x))),\(q(Float($0.y)))" } ?? "-")"
+        }
+        out += motion
+        return out
+    }
+
+    private static func motionSignature(_ s: InputSnapshot) -> String {
+        func qd(_ v: Double) -> Int { Int((v * 100).rounded()) }
+        guard let m = s.motion else { return "" }
+        return "|\(qd(m.gyro.x)),\(qd(m.gyro.y)),\(qd(m.gyro.z)),\(qd(m.accel.x)),\(qd(m.accel.y)),\(qd(m.accel.z))"
+    }
+
     /// One readout frame off the live pad.
+    /// The names printed on a pad. The wire and the readout mean PLACE (bottom, right, left, top
+    /// face button); the cap carries a different name on each family's pad.
+    struct PadLabels {
+        var bottom = "A", right = "B", left = "X", top = "Y"
+        var l1 = "LB", r1 = "RB", l2 = "L2", r2 = "R2"
+        var menu = "Menu", options = "View"
+
+        static func of(_ g: GCExtendedGamepad, category: String) -> PadLabels {
+            if g is GCDualSenseGamepad || g is GCDualShockGamepad {
+                return PadLabels(
+                    bottom: "Cross ✕", right: "Circle ○", left: "Square □", top: "Triangle △",
+                    l1: "L1", r1: "R1", menu: "Options", options: "Create")
+            }
+            if category.lowercased().contains("switch") || category.lowercased().contains("joy-con") {
+                // Nintendo prints A on the right and B at the bottom, X on top and Y on the left.
+                return PadLabels(
+                    bottom: "B", right: "A", left: "Y", top: "X",
+                    l1: "L", r1: "R", l2: "ZL", r2: "ZR", menu: "+", options: "−")
+            }
+            return PadLabels()
+        }
+    }
+
     private static func snapshot(
         _ g: GCExtendedGamepad, controller: GCController?
     ) -> InputSnapshot {
+        let n = PadLabels.of(g, category: controller?.productCategory ?? "")
         var buttons: [(String, Bool)] = [
-            ("A", g.button(at: .a).isPressed), ("B", g.button(at: .b).isPressed),
-            ("X", g.button(at: .x).isPressed), ("Y", g.button(at: .y).isPressed),
-            ("LB", g.leftShoulder.isPressed), ("RB", g.rightShoulder.isPressed),
+            (n.bottom, g.button(at: .a).isPressed), (n.right, g.button(at: .b).isPressed),
+            (n.left, g.button(at: .x).isPressed), (n.top, g.button(at: .y).isPressed),
+            (n.l1, g.leftShoulder.isPressed), (n.r1, g.rightShoulder.isPressed),
             ("L3", g.leftThumbstickButton?.isPressed ?? false),
             ("R3", g.rightThumbstickButton?.isPressed ?? false),
-            ("Menu", g.buttonMenu.isPressed),
-            ("Opts", g.buttonOptions?.isPressed ?? false),
+            (n.menu, g.buttonMenu.isPressed),
+            (n.options, g.buttonOptions?.isPressed ?? false),
             ("↑", g.dpad.up.isPressed), ("↓", g.dpad.down.isPressed),
             ("←", g.dpad.left.isPressed), ("→", g.dpad.right.isPressed),
         ]
         let tp = touchpad(g)
-        if let tp { buttons.append(("Pad", tp.button.isPressed)) }
+        if let tp { buttons.append(("Touchpad", tp.button.isPressed)) }
         return InputSnapshot(
             leftStick: .init(
                 x: g.leftThumbstick.xAxis.value, y: g.leftThumbstick.yAxis.value,
@@ -257,6 +367,7 @@ struct ControllerTestView: View {
             rightStick: .init(
                 x: g.rightThumbstick.xAxis.value, y: g.rightThumbstick.yAxis.value,
                 pressed: g.rightThumbstickButton?.isPressed ?? false),
+            l2: n.l2, r2: n.r2,
             leftTrigger: g.leftTrigger.value, rightTrigger: g.rightTrigger.value,
             buttons: buttons,
             touchpad: tp.map {
@@ -284,8 +395,8 @@ struct ControllerTestView: View {
                 stick("L", s.leftStick)
                 stick("R", s.rightStick)
                 VStack(spacing: 8) {
-                    triggerBar("L2", value: s.leftTrigger)
-                    triggerBar("R2", value: s.rightTrigger)
+                    triggerBar(s.l2, value: s.leftTrigger)
+                    triggerBar(s.r2, value: s.rightTrigger)
                 }
             }
             buttonGrid(s.buttons)

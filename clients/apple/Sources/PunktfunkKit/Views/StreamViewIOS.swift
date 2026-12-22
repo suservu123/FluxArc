@@ -559,7 +559,7 @@ public final class StreamViewController: StreamViewControllerBase {
         let follower = MatchWindowFollower(
             connection: connection,
             enabled: connection.settings.matchWindow,
-            renderScale: connection.settings.renderScale,
+            renderScale: connection.settings.effectiveRenderScale,
             maxDimension: RenderScale.maxDimension(codec: connection.settings.codec))
         follower.onResizeTarget = onResizeTarget
         #if os(iOS)

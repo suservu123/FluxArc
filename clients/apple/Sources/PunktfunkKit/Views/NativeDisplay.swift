@@ -17,7 +17,7 @@ public enum NativeDisplay {
     /// TV's capability (its headroom follows the current output mode, SDR on the home screen).
     public static var presentsHDR: Bool {
         #if os(macOS)
-        return (NSScreen.main?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1.0) > 1.0
+        return supportsHDR(on: NSScreen.main)
         #elseif os(tvOS)
         return AVPlayer.eligibleForHDRPlayback
         #elseif os(visionOS)
@@ -48,6 +48,11 @@ public enum NativeDisplay {
     #endif
 
     #if os(macOS)
+    public static func supportsHDR(on screen: NSScreen?) -> Bool {
+        // Idle SDR desktops can report a current headroom of 1 even on an XDR panel.
+        (screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) > 1
+    }
+
     /// `screen`'s panel below its camera housing, at its top refresh.
     public static func mode(on screen: NSScreen) -> (width: Int, height: Int, hz: Int) {
         let safe = screen.notchSafePixelSize

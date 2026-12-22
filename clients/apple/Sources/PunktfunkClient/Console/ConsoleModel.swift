@@ -6,6 +6,9 @@
 // link calls `consoleDidDrawFrame` there, and that is where events and commands are drained.
 
 import Combine
+#if os(macOS)
+import AppKit
+#endif
 import Foundation
 import GameController
 import Metal
@@ -81,6 +84,34 @@ final class ConsoleModel: ObservableObject, ConsoleViewDelegate {
     /// Open prompts by id, each with what its answer does.
     private var prompts: [String: (Int?) -> Void] = [:]
     private var watching: [AnyCancellable] = []
+    private var tailnetWatch: Task<Void, Never>?
+
+    /// Keeps the console's Tailscale row honest: re-pushes the settings document when the
+    /// node's state changes, and opens the sign-in page once per link the node asks for.
+    private func followTailnet() {
+        #if os(macOS)
+        // The Mac shell starts the node itself; the console replaces that shell, so it does too.
+        TailnetModel.shared.launch()
+        tailnetWatch?.cancel()
+        tailnetWatch = Task { [weak self] in
+            var shown = TailnetModel.shared.consoleStatus
+            var opened: URL?
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self else { return }
+                let model = TailnetModel.shared
+                if model.consoleStatus != shown {
+                    shown = model.consoleStatus
+                    bridge.push(.settings, ConsoleJSON.string(Self.settings(store.hosts)))
+                }
+                if model.enabled, let link = model.status?.authURL, link != opened {
+                    opened = link
+                    NSWorkspace.shared.open(link)
+                }
+            }
+        }
+        #endif
+    }
     /// The shelf the console has open, so a fetch knows whose catalog it is filling.
     private var shelf: StoredHost?
     var fetching: Task<Void, Never>?
@@ -150,6 +181,7 @@ final class ConsoleModel: ObservableObject, ConsoleViewDelegate {
                 self?.pushPresets()
             })
         pushPads()
+        followTailnet()
         watching.append(
             GamepadManager.shared.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
                 self?.pushPads()
@@ -168,6 +200,8 @@ final class ConsoleModel: ObservableObject, ConsoleViewDelegate {
     func detach() {
         // A console off screen holds nothing.
         report(holding: false)
+        tailnetWatch?.cancel()
+        tailnetWatch = nil
         watching.removeAll()
         padTest(false)
         pads.stop()
@@ -257,6 +291,10 @@ final class ConsoleModel: ObservableObject, ConsoleViewDelegate {
     /// the console reads them; `LibraryFavorites` keeps them by host record.
     private static func settings(_ hosts: [StoredHost]) -> [String: Any] {
         var doc = ConsoleSettings.document()
+        #if os(macOS)
+        doc["tailnet.enabled"] = TailnetModel.shared.enabled
+        doc["tailnet.status"] = TailnetModel.shared.consoleStatus
+        #endif
         for host in hosts {
             guard let fp = host.pinnedSHA256?.map({ String(format: "%02x", $0) }).joined()
             else { continue }
@@ -566,6 +604,11 @@ final class ConsoleModel: ObservableObject, ConsoleViewDelegate {
         if let settings = event["settings"] as? [String: Any] {
             ConsoleSettings.apply(settings)
             applyFavorites(settings)
+            #if os(macOS)
+            if let on = settings["tailnet.enabled"] as? Bool, on != TailnetModel.shared.enabled {
+                if on { TailnetModel.shared.connect() } else { TailnetModel.shared.disconnect() }
+            }
+            #endif
             // The rows carry Auto-wake, which the save may have changed.
             pushHosts()
         } else if let text = event["announce"] as? String {

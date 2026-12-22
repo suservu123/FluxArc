@@ -59,15 +59,17 @@ extension SettingsView {
     /// it belongs to, which is the only place the state is legible. On a TV the caption goes to
     /// the pane's band instead (`SettingsCaptionBand`).
     func described<Content: View>(
-        _ caption: String, field: String? = nil, @ViewBuilder content: () -> Content
+        _ caption: String, field: String? = nil, icon: SettingIcon? = nil,
+        @ViewBuilder content: () -> Content
     ) -> some View {
-        described(caption, fields: field.map { [$0] } ?? [], content: content)
+        described(caption, fields: field.map { [$0] } ?? [], icon: icon, content: content)
     }
 
     /// `described` for a row that writes several overrides: its marker shows while any of
     /// `fields` is overridden, and its Reset clears them all. An empty caption draws no line.
     func described<Content: View>(
-        _ caption: String, fields: [String], @ViewBuilder content: () -> Content
+        _ caption: String, fields: [String], icon: SettingIcon? = nil,
+        @ViewBuilder content: () -> Content
     ) -> some View {
         // A name the overlay does not model silently loses both the marker and its Reset, with no
         // compile error to say so. Caught here in debug rather than by a missing badge.
@@ -83,12 +85,28 @@ extension SettingsView {
             })
             .focused($tvCaption, equals: SettingsCaption(text: caption, overridden: overridden))
         #else
-        return VStack(alignment: .leading, spacing: 5) {
+        #if os(macOS)
+        // The title is 13 pt; a caption of the same size made every page a wall of text. Smaller
+        // and dimmer, the row reads as "control, then a footnote".
+        let captionSize: CGFloat = 11.5
+        let captionStyle = HierarchicalShapeStyle.secondary
+        let rowGap: CGFloat = 4
+        let rowPad: CGFloat = 5
+        #else
+        let captionSize: CGFloat = 13
+        let captionStyle = HierarchicalShapeStyle.secondary
+        let rowGap: CGFloat = 5
+        let rowPad: CGFloat = 2
+        #endif
+        #if os(macOS)
+        let badge = icon ?? SettingIcon.forFields(fields)
+        #endif
+        let row = VStack(alignment: .leading, spacing: rowGap) {
             content()
             if !caption.isEmpty {
                 Text(caption)
-                    .font(.geist(13, relativeTo: .footnote))
-                    .foregroundStyle(.secondary)
+                    .font(.geist(captionSize, relativeTo: .footnote))
+                    .foregroundStyle(captionStyle)
                     // Wrap, never truncate, in Form cells.
                     .fixedSize(horizontal: false, vertical: true)
                     .modifier(CaptionWidth())
@@ -97,16 +115,24 @@ extension SettingsView {
             // the same trailing edge as the row's own control above it.
             overrideMarker(fields)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, rowPad)
+        #if os(macOS)
+        return HStack(alignment: .top, spacing: 13) {
+            SettingIconBadge(icon: badge).padding(.top, 1)
+            row
+        }
+        #else
+        return row
+        #endif
         #endif
     }
 
     /// `described` with a caption from `L10n`.
     func described<Content: View>(
-        _ caption: LocalizedStringResource, field: String? = nil,
+        _ caption: LocalizedStringResource, field: String? = nil, icon: SettingIcon? = nil,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        described(String(localized: caption), field: field, content: content)
+        described(String(localized: caption), field: field, icon: icon, content: content)
     }
 
     /// One picker row for every platform: the system `Picker`, or on tvOS the pushed selection

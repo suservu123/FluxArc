@@ -1417,7 +1417,7 @@ public final class StreamLayerView: NSView {
         let follower = MatchWindowFollower(
             connection: connection,
             enabled: connection.settings.matchWindow,
-            renderScale: connection.settings.renderScale,
+            renderScale: connection.settings.effectiveRenderScale,
             maxDimension: RenderScale.maxDimension(codec: connection.settings.codec))
         // The resize overlay's START signal, instant on the follower. A split's ask also keeps
         // the picture whole until its size arrives.

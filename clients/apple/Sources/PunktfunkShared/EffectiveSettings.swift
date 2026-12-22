@@ -24,6 +24,12 @@ public struct EffectiveSettings: Equatable, Sendable {
     /// PyroWave quality, bits per pixel (`DefaultsKey.pyrowaveBpp`).
     public var pyrowaveBpp = SettingDefault.pyrowaveBpp
     public var renderScale = SettingDefault.renderScale
+    /// The upscale preset's divisor (macOS; 1 elsewhere and when off).
+    public var upscaleFactor = 1.0
+    public var upscaleQuality = UpscaleQuality.off
+    public var competitive = false
+    /// What the host is asked to render: the user's scale shrunk by the upscale preset.
+    public var effectiveRenderScale: Double { RenderScale.sanitize(renderScale / upscaleFactor) }
     /// A `VideoFit` raw value; unknown reads as fit.
     public var videoFit = SettingDefault.videoFit
     /// `"all"`: a host screen on each display; anything else is this one.
@@ -71,6 +77,7 @@ public struct EffectiveSettings: Equatable, Sendable {
     public var presentPriority = SettingDefault.presentPriority
     public var smoothBuffer = SettingDefault.smoothBuffer
     public var vsync = SettingDefault.vsync
+    public var flexibleLink = false
     public var allowVRR = SettingDefault.allowVRR
     public var modifierLayout = SettingDefault.modifierLayout
     // Tier G — this device's endpoints and hardware. Session-consumed, so they ride along, but
@@ -112,6 +119,10 @@ public struct EffectiveSettings: Equatable, Sendable {
         bitrateKbps = int(DefaultsKey.bitrateKbps, bitrateKbps)
         pyrowaveBpp = dbl(DefaultsKey.pyrowaveBpp, pyrowaveBpp)
         renderScale = dbl(DefaultsKey.renderScale, renderScale)
+        #if os(macOS)
+        upscaleQuality = UpscaleQuality.stored(defaults)
+        upscaleFactor = upscaleQuality.factor
+        #endif
         videoFit = str(DefaultsKey.videoFit, videoFit)
         screens = str(DefaultsKey.screens, screens)
         codec = str(DefaultsKey.codec, codec)
@@ -141,6 +152,7 @@ public struct EffectiveSettings: Equatable, Sendable {
         presentPriority = str(DefaultsKey.presentPriority, presentPriority)
         smoothBuffer = int(DefaultsKey.smoothBuffer, smoothBuffer)
         vsync = bool(DefaultsKey.vsync, vsync)
+        flexibleLink = defaults.bool(forKey: "clone.flexibleLink")
         allowVRR = bool(DefaultsKey.allowVRR, allowVRR)
         modifierLayout = str(DefaultsKey.modifierLayout, modifierLayout)
         speakerUID = str(DefaultsKey.speakerUID, speakerUID)
@@ -420,7 +432,7 @@ extension EffectiveSettings {
     ) -> (width: UInt32, height: UInt32, hz: UInt32) {
         let mode = RenderScale.apply(
             baseWidth: width == 0 ? native.width : width,
-            baseHeight: height == 0 ? native.height : height, scale: renderScale,
+            baseHeight: height == 0 ? native.height : height, scale: effectiveRenderScale,
             maxDimension: RenderScale.maxDimension(codec: codec))
         let hz = refreshHz == 0 ? max(native.hz, 30) : refreshHz
         return (mode.width, mode.height, UInt32(clamping: hz))
@@ -453,7 +465,7 @@ extension EffectiveSettings {
     ) -> (width: UInt32, height: UInt32)? {
         guard let view = RenderScale.view(
             baseWidth: width == 0 ? native.width : width,
-            baseHeight: height == 0 ? native.height : height, scale: renderScale,
+            baseHeight: height == 0 ? native.height : height, scale: effectiveRenderScale,
             maxDimension: RenderScale.maxDimension(codec: codec)),
             mode.width >= view.width, mode.height >= view.height,
             (mode.width, mode.height) != (view.width, view.height)

@@ -343,7 +343,7 @@ extension SettingsView {
 
     /// The menu itself — which layer to edit, plus the edited preset's own management actions.
     /// ONE definition, two chromes: the macOS preferences window heads itself with a button menu
-    /// (`scopeSwitcher`), while iOS puts a value row at the top of the settings list
+    /// (none: the window edits the defaults), while iOS puts a value row at the top of the settings list
     /// (`scopeRow`) — a form sheet has no window header to hang a button off, and a bordered
     /// button dropped into a `List` renders as neither a row nor a control.
     ///
@@ -477,29 +477,6 @@ extension SettingsView {
     }
 
     #if os(macOS)
-    /// The control that heads the preferences window.
-    var scopeSwitcher: some View {
-        presetPrompts(
-            VStack(alignment: .leading, spacing: 4) {
-                Menu { scopeMenuContent } label: {
-                    HStack(spacing: 6) {
-                        scopeDot
-                        Text(scopeName)
-                    }
-                }
-                .menuStyle(.button)
-                .fixedSize()
-                // A Menu draws its label — and the icons of everything inside it — in the ACCENT
-                // colour, which would wash a control whose only meaningful colour is the preset
-                // chips. Those are rendered bitmaps (see MenuIcon), so they keep their colour.
-                // macOS only — iOS menus already draw their icons in the label colour.
-                .tint(.primary)
-                Text(scopeCaption)
-                    .font(.geist(12, relativeTo: .caption))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            })
-    }
     #endif
 
     #if os(iOS) || os(visionOS)

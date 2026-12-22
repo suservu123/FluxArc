@@ -141,10 +141,45 @@ public final class HostDiscovery: ObservableObject {
         min(pow(2, Double(max(0, failures - 1))), 30)
     }
 
+    #if os(macOS)
+    private static let passive = NSHashTable<HostDiscovery>.weakObjects()
+    private static var quiet = false
+
+    /// Only suspend passive home browsing. Explicit refresh and wake-on-connect
+    /// must still work when a second window is opened.
+    public static func setQuiet(_ enabled: Bool) {
+        guard quiet != enabled else { return }
+        quiet = enabled
+        for item in passive.allObjects {
+            if enabled { item.pauseBrowse() }
+            else { item.start(passive: true) }
+        }
+    }
+
+    private func pauseBrowse() {
+        sweep?.cancel()
+        sweep = nil
+        generation &+= 1
+        Self.retire(browser)
+        browser = nil
+        for conn in connections.values { conn.cancel() }
+        connections.removeAll()
+        deadlines.removeAll()
+        scanningUntil = nil
+        isScanning = false
+    }
+    #endif
+
     public init() {}
 
     /// Start browsing `_punktfunk._udp`. Idempotent — a second call while live is a no-op.
-    public func start() {
+    public func start(passive: Bool = false) {
+        #if os(macOS)
+        if passive {
+            Self.passive.add(self)
+            if Self.quiet { return }
+        } else { Self.passive.remove(self) }
+        #endif
         #if DEBUG
         guard !debugPinned else { return } // a seeded advert set outranks the live LAN
         #endif
@@ -155,6 +190,9 @@ public final class HostDiscovery: ObservableObject {
 
     /// Stop browsing and drop all discovered state.
     public func stop() {
+        #if os(macOS)
+        Self.passive.remove(self)
+        #endif
         sweep?.cancel()
         sweep = nil
         generation &+= 1
@@ -430,6 +468,9 @@ public final class HostDiscovery: ObservableObject {
     }
 
     private func tick() {
+        #if os(macOS)
+        if Self.quiet && Self.passive.contains(self) && !isScanning { pauseBrowse(); return }
+        #endif
         let now = Date()
         // Time out the resolves that parked. Without this they never end, and `pump()` skips a
         // service that has a connection in flight — so that host stays invisible indefinitely.

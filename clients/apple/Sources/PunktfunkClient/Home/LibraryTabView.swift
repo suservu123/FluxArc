@@ -173,11 +173,15 @@ struct LibraryTabView: View {
     /// the shelf loads starts the load again.
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         #if os(macOS)
-        ToolbarItemGroup {
-            LibrarySortMenu()
-            customizeButton
-            Button { reloadRequest += 1 } label: {
-                Label(L10n.libReload, systemImage: "arrow.clockwise")
+        ToolbarItem(placement: .primaryAction) {
+            DropBar {
+                TailnetToolbarButton().dropItem("tailnet")
+                LibrarySortMenu().menuStyle(.button).menuIndicator(.hidden).dropItem("arrange")
+                customizeButton.dropItem("add")
+                Button { reloadRequest += 1 } label: {
+                    Label(L10n.libReload, systemImage: "arrow.clockwise")
+                }
+                .dropItem("refresh")
             }
         }
         #else

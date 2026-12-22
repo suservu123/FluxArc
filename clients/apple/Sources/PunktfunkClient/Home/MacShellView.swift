@@ -1,6 +1,4 @@
-// The Mac's window (design/apple-touch-ui-overhaul.md §4): a source list with Hosts and Library,
-// the chosen destination beside it, and ⌘1 / ⌘2 in the View menu. The touch UI's tabs are this
-// list's rows; the Library row is the Library tab, whose host filter picks the host.
+// macOS host grid and per-host library share a persistent toolbar.
 
 import PunktfunkKit
 import SwiftUI
@@ -10,6 +8,10 @@ import SwiftUI
 enum MacDestination: Hashable {
     case hosts
     case library
+}
+
+extension EnvironmentValues {
+    @Entry var libraryLaunchPoint: Binding<CGPoint>? = nil
 }
 
 struct MacShellView<Hosts: View>: View {
@@ -25,41 +27,65 @@ struct MacShellView<Hosts: View>: View {
     var libraryShotPhase: ShotLibraryPhase?
     #endif
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var launchPoint = CGPoint.zero
+
+    private func origin(in size: CGSize) -> UnitPoint {
+        guard launchPoint != .zero, size.width > 0, size.height > 0 else { return .center }
+        return UnitPoint(x: min(1, max(0, launchPoint.x / size.width)),
+                         y: min(1, max(0, launchPoint.y / size.height)))
+    }
+
+    private var library: some View {
+        #if DEBUG
+        LibraryTabView(
+            store: store, onLaunch: onLaunch, onConnectShelf: onConnectShelf,
+            onConnectHost: onConnectHost, showHosts: { selection = .hosts },
+            wake: wake, shotPhase: libraryShotPhase)
+        #else
+        LibraryTabView(
+            store: store, onLaunch: onLaunch, onConnectShelf: onConnectShelf,
+            onConnectHost: onConnectHost, showHosts: { selection = .hosts },
+            wake: wake)
+        #endif
+    }
+
     var body: some View {
-        NavigationSplitView {
-            List(selection: rowSelection) {
-                Label(L10n.hostsTab, systemImage: "desktopcomputer")
-                    .tag(MacDestination.hosts)
-                Label(L10n.hostsTabLibrary, systemImage: "square.grid.2x2")
-                    .tag(MacDestination.library)
+        GeometryReader { geometry in
+            let anchor = origin(in: geometry.size)
+            ZStack {
+                if selection == .hosts {
+                    hosts
+                        .environment(\.libraryLaunchPoint, $launchPoint)
+                        .transition(reduceMotion ? .identity : .opacity
+                            .combined(with: .scale(scale: 1.045, anchor: anchor)))
+                } else {
+                    library
+                        .zIndex(1)
+                        .transition(reduceMotion ? .identity : .opacity
+                            .combined(with: .scale(scale: 0.89, anchor: anchor))
+                            .combined(with: .offset(y: 12)))
+                }
             }
-            .navigationSplitViewColumnWidth(min: 160, ideal: 180, max: 240)
-        } detail: {
-            switch selection {
-            case .hosts:
-                hosts
-            case .library:
-                #if DEBUG
-                LibraryTabView(
-                    store: store, onLaunch: onLaunch, onConnectShelf: onConnectShelf,
-                    onConnectHost: onConnectHost, showHosts: { selection = .hosts },
-                    wake: wake, shotPhase: libraryShotPhase)
-                #else
-                LibraryTabView(
-                    store: store, onLaunch: onLaunch, onConnectShelf: onConnectShelf,
-                    onConnectHost: onConnectHost, showHosts: { selection = .hosts },
-                    wake: wake)
-                #endif
-            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .coordinateSpace(name: "fluxHostWindow")
+            .animation(reduceMotion ? nil : .smooth(duration: 0.34, extraBounce: 0.035),
+                       value: selection)
+            .scrollContentBackground(.hidden)
         }
+        .toolbar { MacTabsToolbar(selection: $selection) }
+        .task { TailnetModel.shared.launch() }
+        .frame(minWidth: 700, minHeight: 480)
+        .dsWindowBackdrop()
+        // Covers scroll under the title bar in the library, so it needs a backing there.
+        .toolbarBackground(selection == .library ? .visible : .hidden, for: .windowToolbar)
+        .modifier(MacTint())
+        .overlay { FluxLaunchReveal() }
+        .preferredColorScheme(.dark)
         .focusedSceneValue(
             \.macNavigation,
             MacNavigation(showHosts: { selection = .hosts }, showLibrary: { selection = .library }))
-    }
-
-    /// A click on empty space deselects a List; the window always shows something.
-    private var rowSelection: Binding<MacDestination?> {
-        Binding(get: { selection }, set: { if let next = $0 { selection = next } })
     }
 }
 
@@ -80,7 +106,7 @@ extension FocusedValues {
     }
 }
 
-/// ⌘1 / ⌘2, above the sidebar toggle in the View menu.
+/// Return to Hosts from the View menu.
 struct MacNavigationCommands: Commands {
     @FocusedValue(\.macNavigation) private var navigation
 
@@ -89,11 +115,29 @@ struct MacNavigationCommands: Commands {
             Button(L10n.appleMenuHosts) { navigation?.showHosts() }
                 .keyboardShortcut("1", modifiers: .command)
                 .disabled(navigation == nil)
-            Button(L10n.appleMenuLibrary) { navigation?.showLibrary() }
-                .keyboardShortcut("2", modifiers: .command)
-                .disabled(navigation == nil)
             Divider()
         }
     }
 }
 #endif
+
+/// Window navigation and Tailscale controls.
+private struct MacTabsToolbar: ToolbarContent {
+    @Binding var selection: MacDestination
+
+    /// Hosts is the window; a host opens its library, and this takes you back.
+    private var back: some View {
+        Button {
+            selection = .hosts
+        } label: {
+            Label(L10n.hostsTab, systemImage: "chevron.left")
+        }
+        .help(Text(L10n.hostsTab))
+    }
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            if selection == .library { back }
+        }
+    }
+}

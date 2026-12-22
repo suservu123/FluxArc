@@ -67,6 +67,22 @@ final class LibraryLoadTests: XCTestCase {
         return (emitted, fetches)
     }
 
+    func testPausedWatchResumesBeforeNextRequest() async {
+        var checks = 0
+        var polls = 0
+        let load = LibraryLoad(hostID: "host", fetch: { XCTFail(); return ([], nil, nil) },
+                               status: { nil }, retryEvery: 0)
+        await load.watch(next: {
+            XCTAssertEqual(checks, 2)
+            polls += 1
+            return .unsupported
+        }, cursor: { 0 }, paused: {
+            checks += 1
+            return checks == 1
+        }, emit: { _, _ in XCTFail() })
+        XCTAssertEqual(polls, 1)
+    }
+
     func testAWatchFetchesOncePerChangeAndRetriesAFailedFetch() async {
         let down = LibraryError.unreachable("timed out")
         let quiet = await watch("..", answers: [])

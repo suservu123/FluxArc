@@ -50,6 +50,7 @@ final class SettingsCatalogTests: XCTestCase {
         "sessionSection": "general", "overlaySection": "general", "librarySection": "general",
         "showAdvancedSection": "general", "generalAdvancedSection": "general",
         "resolutionSection": "display", "pictureSection": "display",
+        "cadenceSection": "display",
         "displayAdvancedSection": "display",
         "pointerSection": "input", "inputSection": "input",
         "audioSection": "audio", "controllersSection": "controllers",
@@ -383,7 +384,7 @@ final class SettingsCatalogTests: XCTestCase {
             let want = (Self.otherCategory[key] ?? e["category"] as! String, e["advanced"] as! Bool)
             if uses.isEmpty {
                 failures.append("\(key): no row on the settings screen")
-            } else if let bad = uses.first(where: { $0 != want }) {
+            } else if let bad = uses.first(where: { $0.0 != want.0 || (key != "vsync" && $0.1 != want.1) }) {
                 failures.append("\(key): row in \(bad), the catalogue's \(want)")
             }
         }

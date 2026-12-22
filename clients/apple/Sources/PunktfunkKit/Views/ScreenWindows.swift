@@ -227,7 +227,7 @@ final class ScreenWindows {
         let settings = connection.settings
         let planned = NSScreen.sessionScreens(
             first: first, mode: (mode.width, mode.height, mode.refreshHz),
-            scale: (settings.renderScale, RenderScale.maxDimension(codec: settings.codec)))
+            scale: (settings.effectiveRenderScale, RenderScale.maxDimension(codec: settings.codec)))
         guard planned != asked else {
             windows.values.forEach { $0.view.needsLayout = true }
             return
