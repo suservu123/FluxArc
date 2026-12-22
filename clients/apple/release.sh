@@ -13,6 +13,8 @@ out="$PWD/release"
 cache="${RELEASE_CACHE:-$PWD/.release-cache}"
 
 # Keep the builder's home folder out of the shipped binary.
+# C and C++ dependencies write __FILE__, which rustc's remap does not reach.
+export CFLAGS="-ffile-prefix-map=$HOME=~" CXXFLAGS="-ffile-prefix-map=$HOME=~"
 (cd ../.. && RUSTFLAGS="--remap-path-prefix=$HOME=~" CARGO_TARGET_DIR="$cache/rust" \
     MAC_TARGETS=aarch64-apple-darwin bash scripts/build-xcframework.sh)
 xcodebuild -project Punktfunk.xcodeproj -scheme Punktfunk -configuration Release \
@@ -26,6 +28,7 @@ rm -rf "$out" && mkdir -p "$out"
 app="$out/FluxArc.app"
 ditto "$cache/xcode/Build/Products/Release/Punktfunk.app" "$app"
 strip -S "$app/Contents/MacOS/Punktfunk"
+if LC_ALL=C grep -rqa "$HOME" "$app"; then echo "error: the app still names $HOME" >&2; exit 1; fi
 set_key() { plutil -replace "$1" "$2" "$3" "$app/Contents/Info.plist"; }
 set_key CFBundleName -string FluxArc
 set_key CFBundleDisplayName -string FluxArc
@@ -33,6 +36,10 @@ set_key CFBundleVersion -string "$build"
 set_key SUFeedURL -string "https://github.com/$repo/releases/latest/download/appcast.xml"
 set_key SUPublicEDKey -string "$public_key"
 set_key SUEnableInstallerLauncherService -bool YES
+
+# A shipped binary carries the notices of what is linked into it.
+notices="$(find "$app/Contents/Resources" -name THIRD-PARTY-NOTICES.txt)"
+{ cat tailscale/NOTICES.txt; printf '\n\n==== Sparkle ====\n\n'; cat "$cache/xcode/SourcePackages/checkouts/Sparkle/LICENSE"; } >> "$notices"
 
 # Inside out; only the app itself gets the app's entitlements.
 sparkle="$app/Contents/Frameworks/Sparkle.framework"
