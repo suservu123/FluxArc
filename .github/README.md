@@ -22,7 +22,7 @@ hơn, có màn hình thử tay cầm. Máy host vẫn cài Punktfunk bình thư�
 
 ## Get it
 
-There is **no ready-made download yet**. To build it yourself you need Xcode, Rust and Go:
+Early builds are on the [Releases page](https://github.com/suservu123/punktfunk/releases) (Apple silicon, macOS 14+). To build it yourself you need Xcode, Rust and Go:
 
 ```bash
 git clone https://github.com/suservu123/punktfunk && cd punktfunk
