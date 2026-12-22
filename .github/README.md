@@ -11,7 +11,7 @@ Your PC still runs the normal Punktfunk host.
 
 [**Download**](https://github.com/suservu123/punktfunk/releases/latest) · Apple silicon · macOS 14+
 
-<img src="fluxarc/hosts.png" width="818" alt="FluxArc main window with one host card">
+<img src="fluxarc/hosts.png" width="560" alt="FluxArc main window with one host card">
 
 </div>
 
@@ -27,9 +27,7 @@ Your PC still runs the normal Punktfunk host.
 | **Better gamepad test** | DualSense layout and adaptive triggers, rumble, more than one pad. |
 
 <div align="center">
-<img src="fluxarc/toolbar.png" width="660" alt="Toolbar and host card">
-&nbsp;
-<img src="fluxarc/about.png" width="330" alt="About page with the update button">
+<img src="fluxarc/about.png" width="275" alt="About page with the update button">
 </div>
 
 ## Fewer drops, less stutter
