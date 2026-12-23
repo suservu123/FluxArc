@@ -132,6 +132,12 @@ struct SideView<Shell: View>: View {
                 sessionView
             }
             // The console stays mounted over the stream while its launch hold is up.
+            // Standing by, the stream view stays mounted underneath: cover it, the home is clear.
+            #if os(macOS)
+            if model.isStandby {
+                DS.Backdrop().ignoresSafeArea()
+            }
+            #endif
             if owner.showsHome {
                 home
             }

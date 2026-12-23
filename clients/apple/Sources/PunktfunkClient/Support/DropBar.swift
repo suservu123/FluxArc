@@ -1,6 +1,7 @@
 // Toolbar buttons that share one liquid drop. Plain SwiftUI inside a single toolbar item: the
 // window's own toolbar views are never touched.
 #if os(macOS)
+import PunktfunkKit
 import SwiftUI
 
 struct DropBar<Content: View>: View {
@@ -97,6 +98,7 @@ private struct DropItem: ViewModifier {
             .animation(.spring(response: 0.28, dampingFraction: 0.55), value: hovered == id)
             .frame(width: width, height: 32)
             .contentShape(Rectangle())
+            .padStop(radius: 16) { hover(id, $0) } // the D-pad reaches the toolbar too
             .anchorPreference(key: DropFrames.self, value: .bounds) { [id: $0] }
             .onHover { hover(id, $0) }
     }

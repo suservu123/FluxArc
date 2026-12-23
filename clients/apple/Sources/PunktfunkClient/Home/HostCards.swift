@@ -30,8 +30,11 @@ struct CardMetrics {
         CardMetrics(tile: 84, monogram: 42, name: 30, meta: 20, chip: 17,
                     padding: 24, spacing: 22, tileRadius: 15)
         #else
-        CardMetrics(tile: 44, monogram: 21, name: 15, meta: 12, chip: 10.5,
-                    padding: 13, spacing: 12, tileRadius: 7)
+        UserDefaults.standard.bool(forKey: CouchMode.key)
+            ? CardMetrics(tile: 84, monogram: 42, name: 28, meta: 18, chip: 15,
+                          padding: 24, spacing: 22, tileRadius: 14)
+            : CardMetrics(tile: 44, monogram: 21, name: 15, meta: 12, chip: 10.5,
+                          padding: 13, spacing: 12, tileRadius: 7)
         #endif
     }
 }
@@ -68,7 +71,79 @@ func monogram(_ name: String) -> String {
 /// machine better than its initial ever did, and on a row of similarly-named boxes the initial says
 /// nothing the name beneath it doesn't already say. A host that advertises no OS chain — or one we
 /// ship no art for — keeps its letter, so a mixed row still reads as one set.
-func monogramTile(
+@ViewBuilder func monogramTile(
+    _ letter: String, osChain: String?, m: CardMetrics, connecting: Bool, state: HostTileState,
+    hover: Bool = false
+) -> some View {
+    if let mark = osIconColorMark(for: osChain) {
+        OsTile(mark: mark.image, tint: mark.tint, size: (m.tile * 1.18).rounded(),
+               awake: state != .asleep, connecting: connecting, hover: hover)
+            .accessibilityLabel(osIconName(for: osChain) ?? "")
+    } else {
+        letterTile(letter, osChain: osChain, m: m, connecting: connecting, state: state)
+    }
+}
+
+/// The OS mark in a glass tile: lit while the host answers, grey and dim while it doesn't. It
+/// wobbles like a drop, then a sheen crosses it, when it appears, wakes or is hovered.
+private struct OsTile: View {
+    let mark: Image
+    let tint: Color
+    let size: CGFloat
+    let awake: Bool
+    let connecting: Bool
+    let hover: Bool
+
+    @State private var run = 0
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.32, style: .continuous)
+        ZStack {
+            shape.fill(RadialGradient(
+                colors: awake ? [tint.opacity(0.28), tint.opacity(0.08)] : [.white.opacity(0.06), .white.opacity(0.03)],
+                center: .bottom, startRadius: 2, endRadius: size))
+            shape.fill(LinearGradient(colors: [.white.opacity(0.14), .clear], startPoint: .top, endPoint: .center))
+            mark.resizable().scaledToFit()
+                .frame(width: size * 0.8, height: size * 0.8)
+                .saturation(awake ? 1 : 0)
+                .opacity(connecting ? 0.3 : awake ? 1 : 0.35)
+            if connecting { ProgressView().tint(.white) }
+        }
+        .frame(width: size, height: size)
+        .keyframeAnimator(initialValue: 0.0, trigger: run) { tile, t in
+            let k = t < 0.45 ? sin(t / 0.45 * .pi * 3) * (1 - t / 0.45) : 0
+            let sweep = max(0, min(1, (t - 0.4) / 0.45))
+            tile
+                .overlay {
+                    LinearGradient(colors: [.clear, .white.opacity(0.45), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: size * 0.36, height: size * 1.7)
+                        .rotationEffect(.degrees(24))
+                        .offset(x: size * (2 * sweep - 1))
+                }
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(LinearGradient(
+                    colors: [.white.opacity(awake ? 0.35 : 0.16), .white.opacity(0.05), tint.opacity(awake ? 0.35 : 0)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.6))
+                .scaleEffect(x: 1 + 0.13 * k, y: 1 - 0.13 * k)
+        } keyframes: { _ in
+            MoveKeyframe(0)
+            LinearKeyframe(1, duration: 1.1)
+        }
+        .shadow(color: tint.opacity(awake ? 0.25 : 0), radius: 5, y: 2)
+        .animation(.easeInOut(duration: 0.35), value: awake)
+        .onAppear { play() }
+        .onChange(of: awake) { _, on in if on { play() } }
+        .onChange(of: hover) { _, on in if on { play() } }
+    }
+
+    private func play() {
+        if awake && !reduced { run += 1 }
+    }
+}
+
+/// The host tile with a letter (or a single-colour mark), for a host whose OS we can't name.
+private func letterTile(
     _ letter: String, osChain: String?, m: CardMetrics, connecting: Bool, state: HostTileState
 ) -> some View {
     let shape = RoundedRectangle(cornerRadius: m.tileRadius, style: .continuous)
@@ -398,7 +473,7 @@ struct HostCardView: View {
                 if isDefaultHost { DefaultHostStar(size: 12) }
             }.padding(.trailing, 30)
             HStack(spacing: 10) {
-                monogramTile(monogram(host.displayName), osChain: host.osChain, m: m, connecting: isConnecting, state: tile)
+                monogramTile(monogram(host.displayName), osChain: host.osChain, m: m, connecting: isConnecting, state: tile, hover: hover)
                     .overlay(alignment: .topTrailing) {
                         if let pick = host.pickedProfile {
                             ProfileAvatar(name: pick.displayName, size: 18, picture: pick.avatar, host: host)
@@ -589,6 +664,7 @@ struct HostCardView: View {
         }
         #if os(macOS)
         .onHover { hover = $0 }
+        .padStop(radius: CardMetrics.current.radius) { hover = $0 }
         .offset(y: hover && !reduced ? -2 : 0)
         .animation(reduced ? nil : DS.motion, value: hover)
         .fileImporter(isPresented: $picker, allowedContentTypes: [.image]) { result in
@@ -873,6 +949,7 @@ private struct HostCardPanel: ViewModifier {
             .modifier(CardSurface(dashed: dashed, hovered: hovered))
             #if os(macOS)
             .onHover { hovered = $0 }
+            .padStop(radius: CardMetrics.current.radius) { hovered = $0 }
             .animation(DS.pop, value: hovered)
             #endif
         #endif

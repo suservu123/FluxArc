@@ -141,4 +141,23 @@ final class ScreenOwnerTests: XCTestCase {
         if trust { XCTAssertFalse(o.streamTakesInput || o.consoleOwnsScreen, label) }
         if hold { XCTAssertFalse(o.streamTakesInput, label) }
     }
+
+    func testStandbyShowsTheHomeOverALiveStream() {
+        let owner = ScreenOwner.resolve(
+            console: false, phase: .streaming, live: true, consoleHold: false, launchHold: false,
+            error: false, fullscreen: false, appDrivenFullscreen: false, fullscreenAlways: false,
+            standby: true)
+        XCTAssertTrue(owner.showsHome)
+        XCTAssertFalse(owner.streamTakesInput)
+    }
+
+    func testLaunchersJoinTheFirstGroupOfGames() {
+        func entry(_ id: String) -> GameEntry {
+            GameEntry(id: id, store: "steam", title: id, art: Artwork())
+        }
+        let joined = LibraryShelf.joined(
+            launchers: [entry("mode")], to: [("A", [entry("a")]), ("B", [entry("b")])])
+        XCTAssertEqual(joined.map { $0.games.map(\.id) }, [["mode", "a"], ["b"]])
+        XCTAssertTrue(LibraryShelf.joined(launchers: [entry("mode")], to: []).isEmpty)
+    }
 }

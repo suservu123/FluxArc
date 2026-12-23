@@ -158,7 +158,7 @@ struct ContentView: View {
             consoleHold: model.consoleHold, launchHold: model.launchHold != nil,
             error: model.errorMessage != nil,
             fullscreen: fullscreen, appDrivenFullscreen: appDrivenFullscreen,
-            fullscreenAlways: fullscreenAlways)
+            fullscreenAlways: fullscreenAlways, standby: model.isStandby)
     }
 
     /// A console that could not be built hands the screen back to this app's own UI.
@@ -303,6 +303,17 @@ struct ContentView: View {
         ) {
             home(of: s, flow: flow)
         }
+        #if os(macOS)
+        .overlay(alignment: .bottom) {
+            ZStack {
+                if s.model.isStandby {
+                    StandbyBar(model: s.model)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.spring(duration: 0.5, bounce: 0.3), value: s.model.isStandby)
+        }
+        #endif
         // The side's own identity: another side mounting beside it never rebuilds its stream.
         .id(s.id)
     }
@@ -327,12 +338,20 @@ struct ContentView: View {
             console: !s.consoleFailed, phase: s.model.phase, live: s.model.connection != nil,
             consoleHold: s.model.consoleHold, launchHold: s.model.launchHold != nil,
             error: s.model.errorMessage != nil,
-            fullscreen: false, appDrivenFullscreen: false, fullscreenAlways: false)
+            fullscreen: false, appDrivenFullscreen: false, fullscreenAlways: false,
+            standby: s.model.isStandby)
     }
 
     private var driven: some View {
         sidesLayer
         .onAppear {
+            #if os(macOS)
+            // The pad is a mouse whenever no stream is taking it: at home and standing by.
+            PadPointer.shared.isAllowed = { [sides] in
+                sides.all.allSatisfy { $0.model.phase != .streaming || $0.model.isStandby }
+            }
+            PadPointer.shared.start()
+            #endif
             // Every controller is on the window's one side.
             GamepadManager.shared.place(window: sides.window, .one(side.id))
             DemoMode.resume(in: store)
@@ -417,7 +436,7 @@ struct ContentView: View {
         // this — tear the session down deliberately (quit-close the host). iOS-only along with
         // the intent itself (LiveActivityIntent is ActivityKit's world).
         .onReceive(NotificationCenter.default.publisher(for: .punktfunkEndActiveSession)) { _ in
-            model.disconnect(deliberate: true)
+            model.disconnect(end: true)
         }
         #endif
         // Connect App Intent (Siri/Shortcuts/Spotlight): route its punktfunk:// URL through the
@@ -461,7 +480,7 @@ struct ContentView: View {
         // prompt over the blurred stream). The session's mode picks native or panel fullscreen
         // and hides the title bar.
         .background(FullscreenController(
-            active: fullscreenAlways || (fullscreenForSession && model.connection != nil),
+            active: fullscreenAlways || (fullscreenForSession && model.connection != nil && !model.isStandby),
             stream: model.connection.map { CGSize(width: Int($0.width), height: Int($0.height)) },
             captured: sides.keyboardSide.model.mouseCaptured,
             spansDisplays: model.connection?.showsScreens == true,
@@ -514,7 +533,7 @@ struct ContentView: View {
             toggleQuickActions: { [ring = s.ring] in
                 if model.phase == .streaming { ring.toggleCentred() }
             },
-            disconnect: { model.disconnect() },
+            disconnect: { model.leave() },
             splitScreen: sides.bridge == nil ? nil : { [sides] in sides.openMap(for: .keyboard) })
     }
     #endif
@@ -1005,3 +1024,73 @@ struct ContentView: View {
         #endif
     }
 }
+
+#if os(macOS)
+/// Over the home while a session stands by: the host, how long it keeps waiting, and the way back.
+private struct StandbyBar: View {
+    @ObservedObject var model: SessionModel
+    @State private var hover = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                if let mark = osIconColorMark(for: model.activeHost?.osChain) {
+                    Circle().fill(mark.tint.opacity(0.22))
+                    mark.image.resizable().scaledToFit().frame(width: 24, height: 24)
+                } else {
+                    Circle().fill(Color.mint.opacity(0.22))
+                    Image(systemName: "display").foregroundStyle(.white)
+                }
+            }
+            .frame(width: 38, height: 38)
+            // A ring that breathes out from the mark: the link is alive.
+            .overlay {
+                if !reduced {
+                    Circle().stroke(Color.mint, lineWidth: 1.5)
+                        .phaseAnimator([false, true]) { ring, out in
+                            ring.scaleEffect(out ? 1.45 : 1).opacity(out ? 0 : 0.8)
+                        } animation: { out in out ? .easeOut(duration: 1.6) : nil }
+                }
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(model.activeHost?.displayName ?? "Host").font(.headline)
+                TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                    let left = max(0, Int(model.backgroundDeadline?.timeIntervalSince(timeline.date) ?? 0))
+                    Text("Waiting · \(left / 60):\(String(format: "%02d", left % 60)) left")
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .contentTransition(.numericText(countsDown: true))
+                        .animation(.smooth, value: left)
+                }
+            }
+            Button { model.exitBackground() } label: {
+                Label("Resume", systemImage: "play.fill")
+                    .fontWeight(.semibold).foregroundStyle(.black)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(Color.mint.gradient, in: Capsule())
+                    .shadow(color: .mint.opacity(hover ? 0.7 : 0.25), radius: hover ? 12 : 5)
+                    .scaleEffect(hover && !reduced ? 1.06 : 1)
+                    .padStop()
+            }
+            .buttonStyle(.plain)
+            .onHover { hover = $0 }
+            .animation(.spring(duration: 0.3, bounce: 0.45), value: hover)
+            Button { model.disconnect() } label: {
+                Image(systemName: "xmark").font(.system(size: 12, weight: .bold))
+                    .frame(width: 30, height: 30)
+                    .background(.white.opacity(0.12), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .help("Disconnect")
+            .accessibilityLabel("Disconnect")
+        }
+        .padding(.leading, 12).padding(.trailing, 10).padding(.vertical, 9)
+        .glassBackground(Capsule())
+        .overlay(Capsule().strokeBorder(
+            LinearGradient(colors: [.white.opacity(0.35), .mint.opacity(0.35)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8))
+        .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
+        .padding(.bottom, 20)
+    }
+}
+#endif

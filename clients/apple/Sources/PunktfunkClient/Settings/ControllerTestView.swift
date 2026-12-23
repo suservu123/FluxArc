@@ -168,6 +168,10 @@ struct ControllerTestView: View {
         }
         .onAppear { if shotPads == nil { tester.target(current?.controller) } }
         .onDisappear { if shotPads == nil { tester.stop() } }
+        #if os(macOS)
+        .onAppear { PadPointer.shared.testing = true }
+        .onDisappear { PadPointer.shared.testing = false }
+        #endif
         .onChange(of: current?.id) { _, _ in
             guard shotPads == nil else { return }
             heavyOn = false

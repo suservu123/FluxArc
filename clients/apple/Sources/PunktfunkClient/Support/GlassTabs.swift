@@ -2,6 +2,7 @@
 // macOS 26, morphs) from tab to tab, plus `dsReveal`, which lets text and controls fade, un-blur
 // and rise into place. Both honour Reduce Motion. Liquid Glass symbols are OS-26-only, so the
 // glass branch sits behind `#available` here, like the rest of the app's glass (GlassStyle.swift).
+import PunktfunkKit
 import SwiftUI
 
 extension DS {
@@ -48,6 +49,7 @@ extension DS {
                         tab(item).onGeometryChange(for: CGRect.self) {
                             $0.frame(in: .named(space))
                         } action: { frames[item.id] = $0 }
+                        .padStop(radius: 16) { hovered = $0 ? item.id : nil }
                         .onHover { inside in
                             if inside { hovered = item.id }
                         }

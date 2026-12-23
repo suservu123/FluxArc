@@ -969,6 +969,19 @@ public final class SessionAudio: @unchecked Sendable {
         }
     }
 
+    /// Silence what the host plays, for a session standing by. A rebuild of the engines restores it.
+    public func setOutputMuted(_ muted: Bool) {
+        engineQueue.async { [weak self] in
+            guard let self else { return }
+            self.stateLock.lock()
+            let engines = self.topology
+            self.stateLock.unlock()
+            for engine in engines.engines where engine !== engines.capture {
+                engine.mainMixerNode.outputVolume = muted ? 0 : 1
+            }
+        }
+    }
+
     private var latchedMicMute: Bool {
         stateLock.lock()
         defer { stateLock.unlock() }

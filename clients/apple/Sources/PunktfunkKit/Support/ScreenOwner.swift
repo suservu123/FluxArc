@@ -44,14 +44,15 @@ public struct ScreenOwner: Equatable {
     /// false.
     public static func resolve(
         console: Bool, phase: SessionPhase, live: Bool, consoleHold: Bool, launchHold: Bool,
-        error: Bool, fullscreen: Bool, appDrivenFullscreen: Bool, fullscreenAlways: Bool
+        error: Bool, fullscreen: Bool, appDrivenFullscreen: Bool, fullscreenAlways: Bool,
+        standby: Bool = false
     ) -> ScreenOwner {
         let trustCard = if case .awaitingTrust = phase { true } else { false }
         // The trust card is the stream view's, so the hold gives way to it.
         let holdsStream = consoleHold && !trustCard
         // Once the stream shows, the app owns the screen again, trust card included.
         let owns = console && (phase == .idle || phase == .connecting || holdsStream)
-        let showsHome = !live || holdsStream
+        let showsHome = !live || holdsStream || standby
         // A sheet on a fullscreen window makes AppKit drop `-toggleFullScreen:`, so the alert
         // waits while a fullscreen this app drove leaves. Under Always nothing leaves.
         let leaving = appDrivenFullscreen && fullscreen && !fullscreenAlways
@@ -59,7 +60,7 @@ public struct ScreenOwner: Equatable {
             consoleOwnsScreen: owns,
             showsHome: showsHome,
             showsConsole: console && showsHome,
-            streamTakesInput: !trustCard && !holdsStream && !launchHold,
+            streamTakesInput: !trustCard && !holdsStream && !launchHold && !standby,
             showsError: error && !leaving && !owns)
     }
 }

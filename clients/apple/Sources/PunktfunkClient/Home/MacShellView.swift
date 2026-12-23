@@ -82,6 +82,21 @@ struct MacShellView<Hosts: View>: View {
         .toolbarBackground(selection == .library ? .visible : .hidden, for: .windowToolbar)
         .modifier(MacTint())
         .overlay { FluxLaunchReveal() }
+        .background { CouchSwitch() }
+        .onAppear {
+            PadPointer.shared.back = {
+                // Settings ignores Esc: B closes it.
+                if let window = NSApp.keyWindow, window.identifier?.rawValue.contains("Settings") == true {
+                    window.performClose(nil)
+                    return true
+                }
+                // A popover or sheet is its own key window: that one gets Esc instead.
+                guard selection == .library, NSApp.keyWindow === NSApp.mainWindow else { return false }
+                PadStops.clear()
+                selection = .hosts
+                return true
+            }
+        }
         .preferredColorScheme(.dark)
         .focusedSceneValue(
             \.macNavigation,

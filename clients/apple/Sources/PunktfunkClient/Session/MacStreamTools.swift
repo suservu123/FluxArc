@@ -68,7 +68,7 @@ struct MacStreamTools: View {
                         }.help(model.clipboardEnabled ? "Stop sharing clipboard" : "Share clipboard")
                     }
                     Divider().frame(height: 17)
-                    Button { model.disconnect() } label: {
+                    Button { model.leave() } label: {
                         Label("Disconnect", systemImage: "stop.circle.fill").foregroundStyle(.red)
                     }
                 }

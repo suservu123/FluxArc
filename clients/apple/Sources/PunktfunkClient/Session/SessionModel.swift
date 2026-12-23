@@ -131,10 +131,9 @@ final class SessionModel: ObservableObject {
     /// Teardowns still running off-main. Closing the last window quits the app under them.
     private static let closing = DispatchGroup()
 
-    /// App quit: end each live session as a deliberate quit, before the process goes.
+    /// App quit: leave each live session, so the host keeps it for a return, before the process goes.
     static func quitAll() {
         for conn in liveConnections.values {
-            conn.disconnectQuit()
             conn.close()
         }
         liveConnections.removeAll()
@@ -161,9 +160,36 @@ final class SessionModel: ObservableObject {
     /// The console's own launch hold is up, as the console reports it: the console stays over
     /// the stream it dialled, and the stream takes no input, until the console lets go.
     @Published var consoleHold = false { didSet { maskInput() } }
-    /// A launch hold hides the stream, so core keeps every input of this session off the host.
+    /// A launch hold or standby hides the stream, so core keeps every input off the host.
     private func maskInput() {
-        connection?.setInputMasked(launchHold != nil || consoleHold)
+        connection?.setInputMasked(launchHold != nil || consoleHold || isStandby)
+    }
+
+    /// The Mac's standby: the user left the stream, the connection stays up and the home shows.
+    var isStandby: Bool {
+        #if os(macOS)
+        isBackgrounded
+        #else
+        false
+        #endif
+    }
+
+    /// What "Disconnect" does. On a Mac it stands a streaming session by, as Moonlight keeps a game
+    /// for a return. One press can arrive twice (the captured chord and the menu's shortcut), so a
+    /// session already standing by stays there; only the standby bar or End stream lets go.
+    func leave() {
+        #if os(macOS)
+        if phase == .streaming {
+            guard !isStandby else { return }
+            sessionLog.info("standby: the connection stays up")
+            enterBackground(timeoutMinutes: 30)
+            maskInput()
+            audio?.setOutputMuted(true)
+            PadAudioPlayer.muted = true
+            return
+        }
+        #endif
+        disconnect()
     }
     /// The launched game is up and the host is waiting for its window.
     private(set) var launchWindowWait: Bool { get { ui.launchWindowWait } set { ui.launchWindowWait = newValue } }
@@ -189,7 +215,6 @@ final class SessionModel: ObservableObject {
         // Start in VR leaves out a host a window streams, so every home redraws its offer.
         didSet {
             #if os(macOS)
-            if oldValue.isEmpty && !activeHosts.isEmpty { LinkBench.shared.suspend() }
             if activeHosts != oldValue { VrStreamDriver.shared.objectWillChange.send() }
             #endif
         }
@@ -304,6 +329,9 @@ final class SessionModel: ObservableObject {
     private var latencyWindow: StageMetrics.Window?
     private var gpuWindow: String?
     private var gpuWarning: String?
+    /// Why the picture is struggling, said over the stream (`LinkHint`).
+    @Published private(set) var linkHint: String?
+    private var linkHintGate = LinkHint()
     private var cadenceWindow: String?
     #endif
     /// The side this session plays on (`Side`): it plays with the controllers the window puts
@@ -441,7 +469,7 @@ final class SessionModel: ObservableObject {
     private var remotePointer: SiriRemotePointer? { resources.part() }
     #endif
 
-    var isBusy: Bool { phase != .idle }
+    var isBusy: Bool { phase != .idle && !isStandby }
 
     /// True while a streaming session is running in the background under the opt-in keep-alive
     /// (audio plays, video dropped, timeout armed). Drives the Live Activity's stage/countdown (M3)
@@ -625,6 +653,8 @@ final class SessionModel: ObservableObject {
                 pyroWave: MetalWaveletDecoder.supported, av1: AV1.hardwareDecodeSupported,
                 hw444EightBit: Stage444Probe.hwDecode444_8bit,
                 hw444TenBit: Stage444Probe.hwDecode444_10bit)
+            let target = DialTarget.resolve(
+                launchID: launchID, resuming: resume != nil, compositor: offer.compositor)
             let connectLine = "connect \(host.displayName) \(host.address):\(host.port) "
                 + "mode=\(offer.width)x\(offer.height)@\(offer.hz) "
                 + "view=\(view.map { "\($0.width)x\($0.height)" } ?? "-") "
@@ -635,7 +665,7 @@ final class SessionModel: ObservableObject {
                 + "hdr=\(offer.hdr) 10bit=\(offer.tenBit) 444=\(offer.want444) "
                 + "audio=\(offer.audioChannels)ch/\(offer.audioRateHz)Hz/\(offer.audioBits)bit "
                 + "pinned=\(pin != nil) pq=\(pqState) "
-                + "tofu=\(allowTofu) launch=\(launchID ?? "-") "
+                + "tofu=\(allowTofu) launch=\(target.launchID ?? "-") "
                 + "overrides=\(overrides.map { !$0.isEmpty } ?? false) "
                 + "unlock=\(unlock.map { "\($0.kind)" } ?? "-")"
             sessionLog.info("\(connectLine, privacy: .public)")
@@ -654,13 +684,13 @@ final class SessionModel: ObservableObject {
                 width: offer.width, height: offer.height, refreshHz: offer.hz,
                 refreshMilliHz: refreshMilliHz, view: view,
                 displayMM: (displayMM.width, displayMM.height), monitorMM: displayMM.monitor,
-                pinSHA256: pin, identity: identity, pq: pq, compositor: offer.compositor,
+                pinSHA256: pin, identity: identity, pq: pq, compositor: target.compositor,
                 gamepad: gamepad, bitrateKbps: offer.bitrateKbps, videoCaps: offer.videoCaps,
                 audioChannels: offer.audioChannels,
                 audioRateHz: offer.audioRateHz, audioBits: offer.audioBits,
                 videoCodecs: offer.videoCodecs, preferredCodec: offer.preferredCodec,
                 clientCaps: offer.clientCaps, videoFit: offer.videoFit,
-                launchID: launchID, profileID: profileID,
+                launchID: target.launchID, profileID: profileID,
                 // Delegated approval: the host holds this connect open until the operator approves
                 // it (~180 s) — outwait that window so a slow approval still lands here. Normal
                 // connects keep the snappy default.
@@ -843,9 +873,15 @@ final class SessionModel: ObservableObject {
     func exitBackground() {
         guard isBackgrounded else { return }
         isBackgrounded = false
+        sessionLog.info("standby: resumed")
         backgroundDeadline = nil
         cancelBackgroundTimer()
         applyMicMute() // back to the user's own choice — which may well still be "muted"
+        maskInput()
+        audio?.setOutputMuted(false)
+        #if os(macOS)
+        PadAudioPlayer.muted = false
+        #endif
         if let conn = connection {
             conn.setVideoDropped(false)
             conn.requestKeyframe()
@@ -1110,10 +1146,9 @@ final class SessionModel: ObservableObject {
     }
 
     /// Tear the session down: stop what it started, then reset `ui` whole. `deliberate` (the
-    /// default) means a user-initiated quit — signal `disconnectQuit()` so the host skips the
-    /// keep-alive linger; `sessionEnded()` (a host-ended / dropped session) passes `false` to
-    /// leave the linger intact.
-    func disconnect(deliberate: Bool = true) {
+    /// default) is the user leaving, so no automatic redial. The host keeps the game running for its
+    /// keep-alive, as Moonlight does; only `end` quit-closes and takes the session down at once.
+    func disconnect(deliberate: Bool = true, end: Bool = false) {
         if deliberate {
             #if os(macOS)
             resumeWait?.cancel()
@@ -1134,9 +1169,9 @@ final class SessionModel: ObservableObject {
         closing.enter()
         #endif
         // Every part's main half now, while the connection is up; the joins, then the close,
-        // off-main. A deliberate quit must reach the host before the close.
+        // off-main. An end must reach the host before the close.
         resources.stop {
-            if deliberate { conn?.disconnectQuit() }
+            if end { conn?.disconnectQuit() }
             conn?.close()
             #if os(macOS)
             closing.leave()
@@ -1351,7 +1386,7 @@ final class SessionModel: ObservableObject {
             let outcome = await LibraryClient.endGame(appID: appID, as: profile, on: target)
             guard let self, self.connectSeq == seq, self.activeHost?.id == host.id else { return }
             if outcome.gameGone {
-                self.disconnect()
+                self.disconnect(end: true)
             } else {
                 self.showLaunchNotice(outcome.notice(title: game.title))
             }
@@ -1434,6 +1469,19 @@ final class SessionModel: ObservableObject {
             let boost = FluxBoost(bridge: conn.usesTailnetBridge)
             resources.add(boost, stop: boost.stop)
         }
+        // Automatic probes the link itself early in a stream; keep its number for the host card.
+        if let host = activeHost?.id {
+            let watch = Task { @MainActor [weak conn] in
+                for _ in 0..<30 {
+                    try? await Task.sleep(for: .seconds(2))
+                    guard !Task.isCancelled, let conn else { return }
+                    if let probe = conn.probeResult(), probe.done {
+                        LinkBench.shared.note(host, kbps: Int(probe.throughputKbps))
+                    }
+                }
+            }
+            resources.add(LinkBench.shared, stop: { watch.cancel() })
+        }
         #endif
         watchLaunch()
         refreshStreamedGame()
@@ -1478,7 +1526,7 @@ final class SessionModel: ObservableObject {
         resources.add(audio, join: { audio.stop() })
         #if os(tvOS)
         let pointer = SiriRemotePointer(connection: conn)
-        pointer.onDisconnectRequest = { [weak self] in self?.disconnect() }
+        pointer.onDisconnectRequest = { [weak self] in self?.leave() }
         // The remote's short Back is the ring's opener on tvOS — the same hook the pad chord
         // uses, so the view wires one closure for both.
         pointer.onShortBack = { [weak self] in self?.onRingChord?(nil) }
@@ -1493,7 +1541,7 @@ final class SessionModel: ObservableObject {
             Sc2Capture.holdTwins(manager: .shared) // before GamepadCapture forwards a twin
             let sc2 = Sc2Capture(connection: conn, manager: .shared, side: side)
             // A captured SC2's raw feed bypasses GC, so it brings its own escape chord.
-            sc2.onDisconnectRequest = { [weak self] in self?.disconnect() }
+            sc2.onDisconnectRequest = { [weak self] in self?.leave() }
             // The shortcuts and the ring's pad path, the same hooks GamepadCapture gets below.
             sc2.onShortcut = { [weak self] action, phase in self?.onShortcut?(action, phase, nil) }
             sc2.onRingNav = { [weak self] nav, pad in
@@ -1516,7 +1564,7 @@ final class SessionModel: ObservableObject {
             gameID: launchedTitleID.map { (activeHost?.id.uuidString ?? "") + "/" + $0 })
         // End stream (by default L1+R1+Start+Select held 1 s) — on tvOS the only controller way
         // out of a stream (B/Menu is swallowed during sessions; see SideView).
-        capture.onDisconnectRequest = { [weak self] in self?.disconnect() }
+        capture.onDisconnectRequest = { [weak self] in self?.leave() }
         // A pad with a gyro that this session cannot carry — say so once, briefly, and name the
         // setting that fixes it. Already main-actor (GamepadCapture fires it there).
         capture.onMotionUnreachable = { [weak self] kind in self?.flash(\.motionUnreachable, kind) }
@@ -1581,6 +1629,8 @@ final class SessionModel: ObservableObject {
         _ = meter.drain()
         trends = []
         latencyWindow = nil
+        linkHintGate = LinkHint()
+        linkHint = nil
         gpuWindow = nil
         gpuWarning = nil
         cadenceWindow = nil
@@ -1627,6 +1677,14 @@ final class SessionModel: ObservableObject {
                 let elapsed = max(0.001, now - self.sampleAt)
                 self.sampleAt = now
                 self.latencyWindow = conn.stages.drain(offset: conn.clockOffsetNs)
+                if let w = self.latencyWindow, w.admittedFrames > 0, !self.isStandby {
+                    let hz = Double(conn.currentMode().refreshHz)
+                    let hint = self.linkHintGate.step(
+                        lossPct: 100 * Double(w.lostFrames) / Double(w.admittedFrames + w.lostFrames),
+                        jitterMs: w.jitterMs ?? 0, decodeMs: w.decode ?? 0,
+                        frameMs: hz > 0 ? 1000 / hz : 0)
+                    if hint != self.linkHint { self.linkHint = hint }
+                }
                 let boost: FluxBoost? = self.resources.part()
                 boost?.sample(conn, window: self.latencyWindow, queue: self.queueP50Ms, now: now)
                 let gpu = conn.drainGPU()

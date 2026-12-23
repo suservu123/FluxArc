@@ -135,7 +135,7 @@ struct StreamScene: View {
         .curve(picture)
         .overlay {
             if CurveStage.shared.curved(conn) {
-                ScreenPlaceholder(endStream: { [weak model] in model?.disconnect() })
+                ScreenPlaceholder(endStream: { [weak model] in model?.disconnect(end: true) })
             } else {
                 FlatScreen(target: picture)
             }
@@ -384,6 +384,9 @@ extension SessionModel {
             if action == .ring { pad == nil ? ring.toggleCentred() : ring.chordToggle(pad: pad) }
             return
         }
+        // The exit shortcut (⌃⌥⇧D, the pad chord) leaves, so the Mac stands by and the game stays.
+        // The ring's own "End stream" button still ends the session.
+        if slot == .endStream, phase != .down, phase != .up { return leave() }
         let a = ringActions(conn, ring: ring)
         let cfg = ringConfig
         if phase == .down || phase == .up {
@@ -408,8 +411,8 @@ extension SessionModel {
     /// The session's live state and commands behind each ring slot.
     func ringActions(_ conn: PunktfunkConnection, ring: RingState) -> RingActions {
         RingActions(
-            endStream: { [weak self] in self?.disconnect() },
-            disconnectLinger: { [weak self] in self?.disconnect(deliberate: false) },
+            endStream: { [weak self] in self?.disconnect(end: true) },
+            disconnectLinger: { [weak self] in self?.leave() },
             touchMode: { TouchInputMode.current(conn.settings) },
             cycleTouchMode: {
                 // Passthrough is skipped toward a host that drops contacts (§5.4).

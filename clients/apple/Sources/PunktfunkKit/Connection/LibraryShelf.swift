@@ -9,6 +9,14 @@ public enum LibraryShelf {
     /// One headed block of posters.
     public typealias Section = (label: String, games: [GameEntry])
 
+    /// The launchers at the head of the first group of games, so one grid shows both. Unchanged
+    /// when there are no launchers or no games to join them to.
+    public static func joined(launchers: [GameEntry], to games: [Section]) -> [Section] {
+        guard !launchers.isEmpty, var first = games.first else { return games }
+        first.games.insert(contentsOf: launchers, at: 0)
+        return [first] + games.dropFirst()
+    }
+
     /// The Library tab's title rows, from one pass over the catalog.
     public struct Rows {
         /// The games this device can resume, in the shelf's sort.

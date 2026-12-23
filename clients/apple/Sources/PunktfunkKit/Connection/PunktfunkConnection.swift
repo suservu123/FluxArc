@@ -527,6 +527,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
     private let accessUnitLenders = AccessUnitLenders()
     /// Same role for the audio drain thread (its own plane in the core).
     private let audioLock = NSLock()
+    private let padAudioLock = NSLock()
     /// Same role for the feedback drain thread (rumble + HID-output — two core planes,
     /// drained sequentially by one thread).
     private let feedbackLock = NSLock()
@@ -2238,6 +2239,30 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// Pull the next raw Opus packet; nil on timeout, throws `.closed` once the session ended.
     /// Tests only: it drains the queue `withNextAudioPcm` reads, so a session uses one or the
     /// other.
+    /// Tell the host this pad plays the game's controller audio. Before the pad's arrival.
+    func setPadAudio(pad: UInt8) {
+        _ = withLiveHandle(or: false) { h in
+            punktfunk_connection_set_pad_audio_caps(
+                h, pad, UInt8(PUNKTFUNK_PAD_AUDIO_CAP_HAPTICS | PUNKTFUNK_PAD_AUDIO_CAP_SPEAKER)) == statusOK
+        }
+    }
+
+    /// The next controller-audio Opus frame; nil when none arrived in time, throws once closed.
+    func nextPadAudio(timeoutMs: UInt32) throws -> (kind: UInt8, data: [UInt8])? {
+        var kind: UInt8 = 0
+        var data = [UInt8](repeating: 0, count: 1500)
+        var length: Int32 = 0
+        return try poll(padAudioLock) { h in
+            length = data.withUnsafeMutableBufferPointer { buf in
+                punktfunk_connection_next_pad_audio(
+                    h, nil, &kind, nil, nil, buf.baseAddress, UInt(buf.count), timeoutMs)
+            }
+            return length > 0 ? statusOK : length == 0 ? statusNoFrame : statusClosed
+        } decode: {
+            (kind, Array(data.prefix(Int(length))))
+        }
+    }
+
     func nextAudio(timeoutMs: UInt32 = 100) throws -> AudioPacket? {
         var pkt = PunktfunkAudioPacket()
         return try poll(audioLock) { h in
@@ -2458,6 +2483,8 @@ public final class PunktfunkConnection: @unchecked Sendable {
     public static let clientCapKeepHostAudio: UInt8 = UInt8(PUNKTFUNK_CLIENT_CAP_KEEP_HOST_AUDIO)
     /// `clientCaps` bit: this client draws the host cursor locally.
     public static let clientCapCursor = UInt8(PUNKTFUNK_CLIENT_CAP_CURSOR)
+    /// `clientCaps` bit: send controller audio for the pads that declare it.
+    public static let clientCapPadAudio = UInt8(PUNKTFUNK_CLIENT_CAP_PAD_AUDIO)
 
     /// The `codec` SETTING (a `DefaultsKey.codec` / preset-overlay string) as a soft-preference
     /// byte; `0` = Automatic, i.e. the host decides. Lives here beside the bits so the settings
@@ -2687,6 +2714,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
         abiLock.unlock()
         pumpLock.lock() // pullers exit at their next poll boundary, releasing these
         audioLock.lock()
+        padAudioLock.lock()
         feedbackLock.lock()
         hdrLock.lock()
         statsLock.lock()
@@ -2709,6 +2737,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
         statsLock.unlock()
         hdrLock.unlock()
         feedbackLock.unlock()
+        padAudioLock.unlock()
         audioLock.unlock()
         pumpLock.unlock()
         if let h {

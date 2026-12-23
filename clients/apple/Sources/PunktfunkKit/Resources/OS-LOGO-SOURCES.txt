@@ -1,0 +1,6 @@
+Colour OS marks (OsIcons.xcassets/os-color-*). Each logo is a trademark of its owner.
+linux, steam, apple, ubuntu, fedora, arch, debian, nixos, opensuse: homarr-labs/dashboard-icons (Apache-2.0)
+nobara: Simple Icons (CC0-1.0)
+omarchy: the os-omarchy mark already in this catalogue
+windows: drawn
+bazzite, cachyos: the projects' own logos

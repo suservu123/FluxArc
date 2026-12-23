@@ -100,6 +100,13 @@ struct ConnectFlow {
         fromLibrary: Bool = false, profile: ProfileChoice = .ask(), fromLink: Bool = false
     ) {
         guard life.isOpen, life.asking == nil else { return }
+        // A session standing by: the same host and no other title goes back to it.
+        if model.isStandby {
+            if model.activeHost?.id == host.id, launchID == nil || launchID == "host:gamemode" {
+                return model.exitBackground()
+            }
+            model.disconnect()
+        }
         let door = ConnectPlan.door(
             pinned: host.pinnedSHA256 != nil, allowTofu: allowTofu,
             advertsTofu: discovery.hosts.contains { host.matches($0) && $0.allowsTofu },

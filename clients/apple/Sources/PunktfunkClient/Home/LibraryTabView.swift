@@ -193,7 +193,7 @@ struct LibraryTabView: View {
     /// Customize as a popover: a sheet on a compact iPhone width, from half height. Its
     /// hidden-titles row closes the panel, then pushes the titles.
     private var customizeButton: some View {
-        Button { showCustomize = true } label: {
+        Button { showCustomize.toggle() } label: {
             Label(L10n.libCustomize, systemImage: "slider.horizontal.3")
         }
         .popover(isPresented: $showCustomize) {

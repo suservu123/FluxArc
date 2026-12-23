@@ -134,9 +134,11 @@ final class ConnectOfferTests: XCTestCase {
     /// is a request on every platform, and host only asks for Opus.
     func testClientCapsFollowThePlatform() {
         var s = EffectiveSettings()
-        XCTAssertEqual(offer(s, mac: true).clientCaps, 0)
+        XCTAssertEqual(offer(s, mac: true).clientCaps, PunktfunkConnection.clientCapPadAudio)
         s.mouseMode = MouseInputMode.desktop.rawValue
-        XCTAssertEqual(offer(s, mac: true).clientCaps, PunktfunkConnection.clientCapCursor)
+        XCTAssertEqual(
+            offer(s, mac: true).clientCaps,
+            PunktfunkConnection.clientCapCursor | PunktfunkConnection.clientCapPadAudio)
         XCTAssertEqual(offer(s, mac: false).clientCaps, 0)
         s.audioOutput = AudioOutput.both.rawValue
         XCTAssertEqual(offer(s, mac: false).clientCaps, PunktfunkConnection.clientCapKeepHostAudio)

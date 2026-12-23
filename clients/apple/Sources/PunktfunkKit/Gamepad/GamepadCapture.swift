@@ -593,6 +593,11 @@ public final class GamepadCapture {
         slots.append(slot)
         // Declare the pad's KIND before any input: the host builds its virtual device from this,
         // not the handshake default. Then wake the host pad, which exists from its first event.
+        #if os(macOS)
+        if dc.controller.physicalInputProfile is GCDualSenseGamepad, PadAudioPlayer.outputDevice() != nil {
+            connection.setPadAudio(pad: UInt8(truncatingIfNeeded: pad))
+        }
+        #endif
         wire?.send(.gamepadArrival(pref: slot.pref.rawValue, pad: manager.arrival(slot.pad)))
         wire?.send(.gamepadAxis(GamepadWire.axisLSX, value: 0, pad: slot.pad))
         if forwarding, dc.controller.motion?.hasRotationRate == true,

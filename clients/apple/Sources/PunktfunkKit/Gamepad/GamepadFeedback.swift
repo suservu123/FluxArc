@@ -171,9 +171,16 @@ public final class GamepadFeedback {
         }
     }
 
+    #if os(macOS)
+    private lazy var padAudio = PadAudioPlayer(connection: connection)
+    #endif
+
     public func start() {
         guard !drainStarted else { return }
         drainStarted = true
+        #if os(macOS)
+        padAudio.start()
+        #endif
         let thread = Thread { [connection, flag, drainDone, weak self] in
             // Per-iteration autorelease pool: no runloop on this thread, and the haptics/HID
             // rendering below autoreleases ObjC temporaries. `false` = session over.
@@ -221,6 +228,9 @@ public final class GamepadFeedback {
     /// poll cycle) — call off the main actor, before `connection.close()`.
     public func stop() {
         flag.stop()
+        #if os(macOS)
+        padAudio.stop()
+        #endif
         if drainStarted {
             drainDone.wait()
             drainStarted = false
@@ -250,6 +260,9 @@ public final class GamepadFeedback {
         pad: UInt8, low: UInt16, high: UInt16, leftTrigger: UInt16, rightTrigger: UInt16
     ) {
         guard let renderer = withRouting({ silenced ? nil : rumbleByPad[pad] }) else { return }
+        #if os(macOS)
+        if padAudio.hapticsLive, low | high != 0 { return }
+        #endif
         // Controller rumble off plays every command as a stop, so a motor already running halts.
         if Self.rumbleOff {
             renderer.apply(low: 0, high: 0, leftTrigger: 0, rightTrigger: 0)

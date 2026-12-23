@@ -85,6 +85,8 @@ public struct ConnectOffer: Equatable, Sendable {
                 tenBit: tenBit, hdr: hdr, chroma444: effective.enable444 && decode444),
             videoCodecs: videoCodecs, preferredCodec: preferredCodec,
             clientCaps: presentCaps
+                // A wired DualSense plays the game's pad audio; each pad still declares itself.
+                | (mac ? PunktfunkConnection.clientCapPadAudio : 0)
                 | (output.hostPlays ? PunktfunkConnection.clientCapKeepHostAudio : 0),
             videoFit: VideoFit(name: effective.videoFit).wire)
     }
@@ -104,5 +106,17 @@ public struct ConnectOffer: Equatable, Sendable {
         return pinned
             ? L10n.appleDialUnreachablePinned(host: hostName)
             : L10n.appleDialUnreachableUnpaired(host: hostName)
+    }
+}
+
+/// What a dial asks the host to open.
+public enum DialTarget {
+    /// The Game Mode tile runs Steam's Big Picture on the host each time it is sent. A redial
+    /// back into a session (`resuming`) asks for gamescope alone, so the game stays in front.
+    public static func resolve(
+        launchID: String?, resuming: Bool, compositor: PunktfunkConnection.Compositor
+    ) -> (launchID: String?, compositor: PunktfunkConnection.Compositor) {
+        guard resuming, launchID == "host:gamemode" else { return (launchID, compositor) }
+        return (nil, .gamescope)
     }
 }

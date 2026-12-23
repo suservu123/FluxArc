@@ -60,7 +60,7 @@ final class DualSenseHID {
     }
 
     /// A DualSense and a DualSense Edge, as IOKit matching dictionaries.
-    private static var productMatches: [CFDictionary] {
+    static var productMatches: [CFDictionary] {
         productIDs.map { pid in
             [kIOHIDVendorIDKey: vendorSony, kIOHIDProductIDKey: pid] as CFDictionary
         }

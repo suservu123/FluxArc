@@ -84,6 +84,10 @@ struct HomeView: View {
     @AppStorage(DefaultsKey.hostSort) private var sortRaw = SettingDefault.hostSort
     @AppStorage(DefaultsKey.hostGrouping) private var groupingRaw = SettingDefault.hostGrouping
 
+    #if os(macOS)
+    @AppStorage(CouchMode.key) private var couch = false
+    #endif
+
     var body: some View {
         NavigationStack {
             Group {
@@ -116,6 +120,9 @@ struct HomeView: View {
                                 }
                             }
                             .padding()
+                            #if os(macOS)
+                            .id(couch) // the cards re-read their sizes
+                            #endif
                             // Cards slide to their new place when a sort, a group or a host's
                             // reachability reorders them.
                             .animation(reduceMotion ? nil : .snappy, value: gridOrder)
@@ -581,7 +588,7 @@ struct HomeView: View {
     /// twice the minimum. Touch-first on iOS: one column on iPhone portrait, 3–4 on iPad.
     private var gridColumns: [GridItem] {
         #if os(macOS)
-        [GridItem(.adaptive(minimum: 316), spacing: 16)]
+        [GridItem(.adaptive(minimum: couch ? 480 : 316), spacing: couch ? 28 : 16)]
         #elseif os(tvOS)
         // Tracks CardMetrics' 10-foot sizes — at the 30pt name a 320pt column truncates
         // every hostname longer than ~10 characters.

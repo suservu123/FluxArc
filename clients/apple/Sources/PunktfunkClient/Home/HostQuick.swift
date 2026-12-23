@@ -175,7 +175,7 @@ struct PadStatusBar: View {
         DropBar {
             ForEach(pads.controllers.prefix(4)) { pad in
                 let link = links[pad.id]
-                Button { chosen = pad.id } label: {
+                Button { chosen = chosen == pad.id ? nil : pad.id } label: {
                     HStack(spacing: 4) {
                         icon(pad)
                         if let link {

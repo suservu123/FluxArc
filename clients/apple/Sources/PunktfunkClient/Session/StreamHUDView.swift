@@ -125,10 +125,10 @@ struct StreamHUDView: View {
             // disconnect. tvOS gets NEITHER a button (a focusable control would steal the
             // controller's A press) NOR a hint line: `exitHintText` teaches its hold gestures.
             #if os(macOS)
-            Button(L10n.appleHudDisconnectKeys(keys: "⌃⌥⇧D")) { model.disconnect() }
+            Button(L10n.appleHudDisconnectKeys(keys: "⌃⌥⇧D")) { model.leave() }
                 .font(.geist(12, relativeTo: .caption))
             #elseif os(iOS) || os(visionOS)
-            Button(L10n.commonDisconnect) { model.disconnect() }
+            Button(L10n.commonDisconnect) { model.leave() }
                 .font(.geist(12, relativeTo: .caption))
             #endif
         }
@@ -297,6 +297,10 @@ struct StreamBadgeStack: View {
             if captureEnabled, let warning = model.notices.accessWarning.value {
                 AccessWarningBadge(text: warning).transition(Self.pop)
             }
+            // Why the picture is struggling, in words.
+            if captureEnabled, let hint = model.linkHint {
+                AccessWarningBadge(text: hint, icon: "wifi.exclamationmark").transition(Self.pop)
+            }
             // Each place held for this stream while its controller is away.
             if captureEnabled, !split {
                 HeldNotes(side: model.side)
@@ -331,6 +335,7 @@ struct StreamBadgeStack: View {
         .animation(.easeOut(duration: 0.2), value: model.notices.micMute.value)
         .animation(.easeOut(duration: 0.2), value: model.notices.accessWarning.value)
         .animation(.easeOut(duration: 0.2), value: model.notices.launch.value)
+        .animation(.easeOut(duration: 0.2), value: model.linkHint)
         .animation(.easeOut(duration: 0.2), value: model.notices.shortcutArm.isShown)
         .animation(.easeOut(duration: 0.2), value: model.notices.accessLimited)
         .animation(.easeOut(duration: 0.2), value: statsVerbosity)

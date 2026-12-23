@@ -37,6 +37,13 @@ set_key SUFeedURL -string "https://github.com/$repo/releases/latest/download/app
 set_key SUPublicEDKey -string "$public_key"
 set_key SUEnableInstallerLauncherService -bool YES
 
+# The command-line bundle id lands on the resource bundles too, and SwiftUI then looks for their
+# images in the app's own catalog: every OS and launcher icon comes out blank.
+for bundle in "$app"/Contents/Resources/*.bundle; do
+    name="$(basename "$bundle" .bundle)"
+    plutil -replace CFBundleIdentifier -string "io.unom.punktfunk.clone.res.${name//_/.}" "$bundle/Contents/Info.plist"
+done
+
 # A shipped binary carries the notices of what is linked into it.
 notices="$(find "$app/Contents/Resources" -name THIRD-PARTY-NOTICES.txt)"
 { cat tailscale/NOTICES.txt; printf '\n\n==== Sparkle ====\n\n'; cat "$cache/xcode/SourcePackages/checkouts/Sparkle/LICENSE"; } >> "$notices"

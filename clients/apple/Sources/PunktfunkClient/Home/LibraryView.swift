@@ -292,6 +292,13 @@ struct LibraryView: View {
 
     var body: some View {
         prompted
+            #if os(macOS)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if !isSearch {
+                    HostStatusStrip(host: host, isOnline: store.probedOnline.contains(host.id))
+                }
+            }
+            #endif
             // In the tab, `LibraryTabView` draws the title, toolbar and search over every shelf.
             .modifier(LibraryTitle(title: inTab ? nil : L10n.libTitleHost(host: shelfTitle)))
             .toolbar {
@@ -451,8 +458,11 @@ struct LibraryView: View {
     /// The plain grid, launchers included. Headers only when there is more than one section.
     /// A touch screen reloads it with a pull.
     private var grid: some View {
-        let sections = shelfMemo.grid(
+        var sections = shelfMemo.grid(
             shelf.games, sort: sort, groupBy: groupBy, running: Set(shelf.running.keys))
+        if sections.count > 1, sections[0].label == LibrarySection.launchers.label {
+            sections = LibraryShelf.joined(launchers: sections[0].games, to: Array(sections.dropFirst()))
+        }
         return ScrollViewReader { proxy in
             keyNavigation(sections: sections, proxy: proxy) {
                 ScrollView {
@@ -538,9 +548,14 @@ struct LibraryView: View {
     /// rise in, a beat apart; a touch screen reloads the shelf with a pull. The sections are
     /// keyed by the shelf (`ShelfEntrance`); the header and the scroll outlive it.
     private var tabBody: some View {
-        let rows = shelfMemo.rows(
+        var rows = shelfMemo.rows(
             shelf.games, sort: sort, groupBy: groupBy, running: Set(shelf.running.keys),
             resumable: shelf.resumable, favorites: Set(favoriteIDs), search: query)
+        if sectionLayout.visible.contains(.launchers), sectionLayout.visible.contains(.games),
+           !rows.games.isEmpty {
+            rows.games = LibraryShelf.joined(launchers: rows.launchers, to: rows.games)
+            rows.launchers = []
+        }
         let rise: AnyTransition = reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 8))
         return ScrollViewReader { proxy in
             keyNavigation(sections: rows.games, proxy: proxy) {
@@ -809,8 +824,15 @@ struct LibraryView: View {
         #endif
     }
 
+    #if os(macOS)
+    @AppStorage(CouchMode.key) private var couch = false
+    #endif
+
     private var gridMetrics: (minimum: CGFloat, spacing: CGFloat) {
-        Self.gridMetrics(compact: sizeClass == .compact)
+        #if os(macOS)
+        if couch { return (240, 30) }
+        #endif
+        return Self.gridMetrics(compact: sizeClass == .compact)
     }
 
     #if os(tvOS)
@@ -1433,6 +1455,7 @@ enum ShotLibraryPhase {
 /// is from. The art walks the candidate URLs (portrait → header → hero) and finally a text
 /// placeholder.
 struct GameCard: View {
+    @State private var padChosen = false
     let game: GameEntry
     let artLoader: (any LibraryArtSource)?
     /// The hardware-keyboard cursor is on this tile — drawn as an accent ring, since the plain
@@ -1549,6 +1572,9 @@ struct GameCard: View {
             .clipShape(RoundedRectangle(cornerRadius: Self.coverRadius, style: .continuous))
             .opacity(posterOpacity)
             .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
+            // The D-pad's choice looks like a mouse over the cover.
+            .brightness(padChosen ? 0.06 : 0)
+            .padStop(radius: Self.coverRadius) { padChosen = $0 }
             .accessibilityHidden(true)
             .overlay {
                 if selected {
@@ -1682,3 +1708,37 @@ private struct PosterButtonStyle: ButtonStyle {
 }
 #endif
 
+#if os(macOS)
+/// What the library knows about its host: up or down, the route and its speed, and Settings.
+private struct HostStatusStrip: View {
+    let host: StoredHost
+    let isOnline: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let mark = osIconColorMark(for: host.osChain) {
+                mark.image.resizable().scaledToFit().frame(width: 20, height: 20)
+                    .saturation(isOnline ? 1 : 0).opacity(isOnline ? 1 : 0.4)
+            }
+            Text(host.displayName).fontWeight(.semibold)
+            Circle().fill(isOnline ? Color.mint : .gray).frame(width: 7, height: 7)
+                .shadow(color: isOnline ? .mint : .clear, radius: 4)
+            Text(isOnline ? "Online" : "Offline").foregroundStyle(.secondary)
+            HostRouteChip(host: host, isOnline: isOnline, busy: false, size: 11)
+            if isOnline, let ms = LinkBench.shared.probeTime(host) {
+                Label("\(ms) ms", systemImage: "waveform.path.ecg")
+                    .monospacedDigit().foregroundStyle(.secondary)
+                    .help("Last host handshake, including connection setup")
+            }
+            SettingsLink { Image(systemName: "gearshape.fill") }
+                .buttonStyle(.plain).help("Settings")
+        }
+        .font(.callout)
+        .padding(.horizontal, 14).padding(.vertical, 7)
+        .glassBackground(Capsule())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal).padding(.vertical, 6)
+        .animation(.smooth, value: isOnline)
+    }
+}
+#endif
