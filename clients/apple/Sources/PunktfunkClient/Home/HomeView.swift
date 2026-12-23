@@ -13,6 +13,9 @@ import SwiftUINavigationTransitions
 #endif
 
 struct HomeView: View {
+    #if os(macOS)
+    @ObservedObject private var gamepads = GamepadManager.shared
+    #endif
     @ObservedObject var store: HostStore
     @ObservedObject var model: SessionModel
     @ObservedObject var discovery: HostDiscovery
@@ -211,8 +214,15 @@ struct HomeView: View {
                 ToolbarItem(placement: .topBarTrailing) { NewWindowButton() }
                 #endif
                 #else
-                ToolbarItem(placement: .primaryAction) { StreamQuickBar() }
-                if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
+                if !gamepads.controllers.isEmpty {
+                    if #available(macOS 26, *) {
+                        ToolbarItem(placement: .primaryAction) { PadStatusBar() }
+                            .sharedBackgroundVisibility(.hidden)
+                        ToolbarSpacer(.fixed, placement: .primaryAction)
+                    } else {
+                        ToolbarItem(placement: .primaryAction) { PadStatusBar() }
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     DropBar {
                         TailnetToolbarButton().dropItem("tailnet")
@@ -230,6 +240,13 @@ struct HomeView: View {
                         .help(L10n.appleHostsSettingsHint)
                         .dropItem("settings")
                     }
+                }
+                if #available(macOS 26, *) {
+                    ToolbarSpacer(.fixed, placement: .primaryAction)
+                    ToolbarItem(placement: .primaryAction) { StreamQuickBar() }
+                        .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .primaryAction) { StreamQuickBar() }
                 }
                 #endif
             }

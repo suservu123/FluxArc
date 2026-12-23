@@ -70,13 +70,15 @@ struct DropBar<Content: View>: View {
 
 extension View {
     /// One button of a `DropBar`: the drop flows to it and it grows a little under the pointer.
-    func dropItem(_ id: String) -> some View { modifier(DropItem(id: id)) }
+    func dropItem(_ id: String, width: CGFloat = 36) -> some View {
+        modifier(DropItem(id: id, width: width))
+    }
 }
 
 private struct DropButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .frame(width: 36, height: 32)
+            .frame(minWidth: 36, minHeight: 32)
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.55 : 1)
     }
@@ -84,6 +86,7 @@ private struct DropButtonStyle: ButtonStyle {
 
 private struct DropItem: ViewModifier {
     let id: String
+    let width: CGFloat
     @Environment(\.dropHover) private var hover
     @Environment(\.dropHovered) private var hovered
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -92,7 +95,7 @@ private struct DropItem: ViewModifier {
         content
             .scaleEffect(hovered == id && !reduceMotion ? 1.18 : 1)
             .animation(.spring(response: 0.28, dampingFraction: 0.55), value: hovered == id)
-            .frame(width: 36, height: 32)
+            .frame(width: width, height: 32)
             .contentShape(Rectangle())
             .anchorPreference(key: DropFrames.self, value: .bounds) { [id: $0] }
             .onHover { hover(id, $0) }

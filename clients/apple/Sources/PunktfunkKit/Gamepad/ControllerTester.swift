@@ -12,6 +12,7 @@ public final class ControllerTester: ObservableObject {
     // The panel's toggles hold a level until changed: the renderer never ends one on its own.
     private let renderer = RumbleRenderer()
     private weak var controller: GCController?
+    private var poweredMotion: GCMotion?
 
     /// The rumble backend now in use — "DualSense HID · USB/Bluetooth", "CoreHaptics", or "—" —
     /// for the test panel to display so it's obvious which path a given pad takes.
@@ -28,7 +29,13 @@ public final class ControllerTester: ObservableObject {
     /// active-controller change.
     public func target(_ c: GCController?) {
         guard c !== controller else { return }
+        releaseSensors()
         controller = c
+        // A DualSense reports no rotation until its IMU is switched on.
+        if let motion = c?.motion, motion.sensorsRequireManualActivation, !motion.sensorsActive {
+            motion.sensorsActive = true
+            poweredMotion = motion
+        }
         renderer.retarget(
             c,
             onBackend: { [weak self] note in
@@ -75,6 +82,16 @@ public final class ControllerTester: ObservableObject {
         setPlayerIndex(.indexUnset)
         setLight(nil)
         renderer.retarget(nil) // async teardown: stops the motors + drops the controller ref
+        releaseSensors()
         controller = nil
+    }
+
+    /// Power down only what this panel powered up, and never under a running stream (its
+    /// capture holds the handler).
+    private func releaseSensors() {
+        if let motion = poweredMotion, motion.valueChangedHandler == nil {
+            motion.sensorsActive = false
+        }
+        poweredMotion = nil
     }
 }

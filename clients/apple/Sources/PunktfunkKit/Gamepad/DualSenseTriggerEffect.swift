@@ -186,3 +186,26 @@ extension DualSenseTriggerEffect {
         }
     }
 }
+
+extension DualSenseTriggerEffect {
+    /// The same effect with every strength and amplitude multiplied by `k`; 0 is no effect.
+    public func scaled(_ k: Float) -> DualSenseTriggerEffect {
+        if k == 1 { return self }
+        if k <= 0 { return .off }
+        func s(_ v: Float) -> Float { min(max(v * k, 0), 1) }
+        switch self {
+        case .off: return .off
+        case let .feedback(start, strength): return .feedback(start: start, strength: s(strength))
+        case let .weapon(start, end, strength):
+            return .weapon(start: start, end: end, strength: s(strength))
+        case let .vibration(start, amplitude, frequency):
+            return .vibration(start: start, amplitude: s(amplitude), frequency: frequency)
+        case let .positionalFeedback(strengths): return .positionalFeedback(strengths: strengths.map(s))
+        case let .positionalVibration(amplitudes, frequency):
+            return .positionalVibration(amplitudes: amplitudes.map(s), frequency: frequency)
+        case let .slope(start, end, startStrength, endStrength):
+            return .slope(
+                start: start, end: end, startStrength: s(startStrength), endStrength: s(endStrength))
+        }
+    }
+}

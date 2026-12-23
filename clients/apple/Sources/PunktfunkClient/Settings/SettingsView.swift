@@ -46,6 +46,8 @@ struct SettingsView: View {
     @AppStorage(DefaultsKey.gamepadForwarding) var gamepadForwarding =
         SettingDefault.gamepadForwarding
     @AppStorage(DefaultsKey.padRumble) var padRumble = SettingDefault.padRumble
+    @AppStorage(DefaultsKey.padRumbleStrength) var padRumbleStrength = 1.0
+    @AppStorage(DefaultsKey.padTriggerStrength) var padTriggerStrength = 1.0
     @AppStorage(DefaultsKey.keepAwake) var keepAwake = SettingDefault.keepAwake
     @AppStorage(DefaultsKey.systemButtons) var systemButtons = SettingDefault.systemButtons
     @AppStorage(DefaultsKey.guideGesture) var guideGesture = SettingDefault.guideGesture

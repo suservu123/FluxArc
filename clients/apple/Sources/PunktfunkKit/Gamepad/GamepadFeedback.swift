@@ -256,7 +256,10 @@ public final class GamepadFeedback {
             if pad == 0 { deviceRumble?.apply(low: 0, high: 0) }
             return
         }
-        renderer.apply(low: low, high: high, leftTrigger: leftTrigger, rightTrigger: rightTrigger)
+        let k = Self.strength(DefaultsKey.padRumbleStrength)
+        func s(_ v: UInt16) -> UInt16 { UInt16(min(Float(v) * k, 65535)) }
+        let (low, high) = (s(low), s(high))
+        renderer.apply(low: low, high: high, leftTrigger: s(leftTrigger), rightTrigger: s(rightTrigger))
         // The opt-in mirror follows controller 1 ungated (probing cannot see a motor-less MFi
         // pad), handles only: folding trigger rumble onto the phone's one actuator would buzz it
         // at levels the game never asked for, so it drops them like any pad without trigger motors.
@@ -281,6 +284,10 @@ public final class GamepadFeedback {
     /// Controller rumble is switched off in Settings; an unset key is on.
     private static var rumbleOff: Bool {
         UserDefaults.standard.object(forKey: DefaultsKey.padRumble) as? Bool == false
+    }
+
+    private static func strength(_ key: String) -> Float {
+        (UserDefaults.standard.object(forKey: key) as? Double).map { Float($0) } ?? 1
     }
 
     private func withRouting<R>(_ body: () -> R) -> R {
@@ -348,7 +355,7 @@ public final class GamepadFeedback {
             let parsed = DualSenseTriggerEffect.parse(effect)
             slot.lastTrigger[Int(which)] = parsed
             if !withRouting({ silenced }), let trigger = adaptiveTrigger(slot.controller, which) {
-                parsed.apply(to: trigger)
+                parsed.scaled(Self.strength(DefaultsKey.padTriggerStrength)).apply(to: trigger)
             }
         case .hidRaw:
             // Routed on the drain thread (`render`) straight to the registered sink — a raw
@@ -373,7 +380,7 @@ public final class GamepadFeedback {
         for which in 0..<2 {
             if let effect = slot.lastTrigger[which],
                let trigger = adaptiveTrigger(slot.controller, UInt8(which)) {
-                effect.apply(to: trigger)
+                effect.scaled(Self.strength(DefaultsKey.padTriggerStrength)).apply(to: trigger)
             }
         }
     }

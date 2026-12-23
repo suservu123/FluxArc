@@ -1570,6 +1570,14 @@ extension SettingsView {
                     Toggle(L10n.playerPadRumble, isOn: $padRumble)
                         .disabled(!effective.gamepadForwarding)
                 }
+                #if !os(tvOS)
+                PadStrengthRow(title: "Rumble strength", value: $padRumbleStrength, range: 0.25...1.5)
+                    .disabled(!padRumble || !effective.gamepadForwarding)
+                if gamepads.controllers.contains(where: \.hasAdaptiveTriggers) {
+                    PadStrengthRow(title: "Trigger strength", value: $padTriggerStrength, range: 0...1.5)
+                        .disabled(!effective.gamepadForwarding)
+                }
+                #endif
             }
             #if !os(tvOS)
             if homeButtonKept, !inPresetScope, effective.gamepadForwarding,

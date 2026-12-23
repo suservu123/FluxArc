@@ -332,6 +332,9 @@ public enum DefaultsKey {
     /// `GamepadFeedback` reads it per command, so a change lands mid-stream. A device
     /// preference, never part of a stream preset.
     public static let padRumble = "punktfunk.padRumble"
+    /// Multipliers (Double, unset = 1) on what the game asks of the motors and triggers.
+    public static let padRumbleStrength = "punktfunk.padRumbleStrength"
+    public static let padTriggerStrength = "punktfunk.padTriggerStrength"
     /// The cross-client `keep_awake` key. On (default), a stream holds the screen awake for as
     /// long as it runs. Off, only while the player's input is recent
     /// (`PunktfunkConnection.holdsScreenAwake`), so the device's own sleep timer runs over a
