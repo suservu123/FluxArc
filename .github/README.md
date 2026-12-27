@@ -10,7 +10,7 @@
 
 [**Download**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · unofficial fork of [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-https://github.com/user-attachments/assets/4dfa75f0-7dcf-4d56-a96a-9c7d90bf826d
+https://github.com/user-attachments/assets/517ffd6f-2689-47c1-9f7a-4125b48a1d4c
 
 </div>
 
@@ -48,19 +48,21 @@ Move through every screen with the controller. Need to type? A keyboard appears 
 
 The PC sends a smaller picture and your Mac enlarges it for Retina with **MetalFX**, Apple's own upscaler. It works in SDR and HDR, follows your stream's frame rate, and has a sharpness slider.
 
+Prefer more detail? Choose **Anime4K** `next build`. It came out closer to the original in our test and uses more of the GPU.
+
 Turn on **Upscaling** in Settings → Display.
 
-https://github.com/user-attachments/assets/c8bbafe4-4567-427f-bf76-b2ecd9d68782
+https://github.com/user-attachments/assets/25ed3158-9d23-4f98-bf58-0c1a7095d366
 
-Low resolution, MetalFX, then the original.
+From **1080p to 4K**: low resolution, MetalFX, Anime4K, then the original. Each pause moves in 4 times closer.
 
-**A far detail, enlarged 4 times: upscaling off or MetalFX**
+**A far detail up close: MetalFX or Anime4K**
 
-<a href="https://github.com/suservu123/FluxArc/commit/819179476859ab3b124174dbc7b425d40463352e"><img src="fluxarc/detail.webp" width="900" alt="A distant player enlarged four times, with a divider between upscaling off and MetalFX"></a>
+<a href="https://github.com/suservu123/FluxArc/commit/58a1d2703b83216cf37ceade80e55d9b07e380c6"><img src="fluxarc/detail.webp" width="900" alt="Distant stop signs behind a fence, with a divider between MetalFX and Anime4K"></a>
 
-[Drag the divider yourself](https://github.com/suservu123/FluxArc/commit/819179476859ab3b124174dbc7b425d40463352e): open the page, then choose **Swipe** under the picture.
+[Drag the divider yourself](https://github.com/suservu123/FluxArc/commit/58a1d2703b83216cf37ceade80e55d9b07e380c6): open the page, then choose **Swipe** under the picture.
 
-The fight was reduced to 640×360 and enlarged to 1280×720 with MetalFX, the upscaler FluxArc uses. It comes from a recorded video, not from a live stream.
+A 4K recording was reduced to 1920×1080, then enlarged to 3840×2160 with the same MetalFX and Anime4K code FluxArc uses. In three frames, Anime4K was 1.3 to 1.8 dB closer to the original. It comes from a recorded video, not from a live stream.
 
 You also choose the resolution, codec and, in the next build, any refresh rate you type.
 
@@ -99,6 +101,6 @@ open clients/apple/Punktfunk.xcodeproj
 
 - Early software, tried on one Mac. Not affiliated with or supported by the Punktfunk project: report FluxArc problems here.
 - Same licences as Punktfunk ([MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE)). Also uses [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause) and [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
-- Game footage: [Xonotic Gyro & Joysticks on Steam Deck](https://lostpod.space/videos/watch/aa818b75-f163-4555-84ab-00fee1db1a03) by supersquirrel, published under an Attribution licence. Cropped, shortened, reduced and upscaled, with a divider and labels added.
+- Game footage: [Back 4 Blood - Game Awards Gameplay Demo](https://commons.wikimedia.org/wiki/File:Back_4_Blood_-_Game_Awards_Gameplay_Demo.webm) by the Back 4 Blood channel, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Shortened, reduced, upscaled, with a divider and labels added. Back 4 Blood belongs to its owners, who are not connected with FluxArc.
 - 3D models shown, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and split into moving parts: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) by AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) by umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) by Ranguel.
 - Controller names and designs are trademarks of Sony, Microsoft, Nintendo, Valve and 8BitDo.

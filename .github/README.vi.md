@@ -10,7 +10,7 @@
 
 [**Tải về**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · bản fork không chính thức của [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-https://github.com/user-attachments/assets/4dfa75f0-7dcf-4d56-a96a-9c7d90bf826d
+https://github.com/user-attachments/assets/857536ad-5a47-4985-a439-f2e9fabae582
 
 </div>
 
@@ -48,19 +48,21 @@ Game từ Steam, Heroic, GOG và giả lập nằm chung một thư viện. Chơ
 
 PC gửi hình nhỏ hơn, máy Mac phóng nét lại cho màn Retina bằng **MetalFX** của Apple. Dùng được với SDR và HDR, chạy theo tốc độ khung của stream, có thanh chỉnh độ nét.
 
+Muốn nhiều chi tiết hơn? Chọn **Anime4K** `bản sắp tới`. Trong phép thử của mình nó giống hình gốc hơn, đổi lại dùng nhiều GPU hơn.
+
 Bật **Upscaling** trong Settings → Display.
 
-https://github.com/user-attachments/assets/cce0ac39-16bc-4f1e-806c-a640f3444900
+https://github.com/user-attachments/assets/202b23d4-3b6e-4f28-b284-ffab20abacd8
 
-Độ phân giải thấp, MetalFX, rồi hình gốc.
+Từ **1080p lên 4K**: độ phân giải thấp, MetalFX, Anime4K, rồi hình gốc. Mỗi lần dừng là phóng gần 4 lần.
 
-**Chi tiết ở xa, phóng to 4 lần: tắt phóng nét và MetalFX**
+**Soi gần một chi tiết ở xa: MetalFX và Anime4K**
 
-<a href="https://github.com/suservu123/FluxArc/commit/819179476859ab3b124174dbc7b425d40463352e"><img src="fluxarc/detail.webp" width="900" alt="Nhân vật ở xa phóng to bốn lần, có vạch kéo giữa tắt phóng nét và MetalFX"></a>
+<a href="https://github.com/suservu123/FluxArc/commit/58a1d2703b83216cf37ceade80e55d9b07e380c6"><img src="fluxarc/detail.webp" width="900" alt="Biển STOP ở xa sau hàng rào, có vạch kéo giữa MetalFX và Anime4K"></a>
 
-[Tự kéo thanh so sánh](https://github.com/suservu123/FluxArc/commit/819179476859ab3b124174dbc7b425d40463352e): mở trang rồi chọn **Swipe** dưới ảnh.
+[Tự kéo thanh so sánh](https://github.com/suservu123/FluxArc/commit/58a1d2703b83216cf37ceade80e55d9b07e380c6): mở trang rồi chọn **Swipe** dưới ảnh.
 
-Trận đấu được thu nhỏ còn 640×360 rồi phóng lên 1280×720 bằng MetalFX, bộ phóng hình FluxArc dùng. Hình lấy từ video quay sẵn, không quay từ một phiên stream.
+Video 4K được thu nhỏ còn 1920×1080 rồi phóng lên 3840×2160 bằng đúng mã MetalFX và Anime4K mà FluxArc dùng. Ở ba khung hình, Anime4K gần hình gốc hơn từ 1,3 đến 1,8 dB. Hình lấy từ video quay sẵn, không quay từ một phiên stream.
 
 Bạn cũng chọn được độ phân giải, codec và ở bản sắp tới, tự nhập tần số quét.
 
@@ -87,6 +89,6 @@ Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
 
 - Phần mềm mới, chỉ thử trên một máy Mac. Không thuộc dự án Punktfunk: lỗi của FluxArc xin báo ở đây.
 - Cùng giấy phép với Punktfunk ([MIT](../LICENSE-MIT) hoặc [Apache-2.0](../LICENSE-APACHE)). Có dùng [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause) và [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
-- Cảnh game: [Xonotic Gyro & Joysticks on Steam Deck](https://lostpod.space/videos/watch/aa818b75-f163-4555-84ab-00fee1db1a03) của supersquirrel, đăng theo giấy phép Attribution (ghi nguồn). Đã cắt, thu nhỏ, phóng lại và thêm vạch so sánh, nhãn chữ.
+- Cảnh game: [Back 4 Blood - Game Awards Gameplay Demo](https://commons.wikimedia.org/wiki/File:Back_4_Blood_-_Game_Awards_Gameplay_Demo.webm) của kênh Back 4 Blood, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Đã cắt ngắn, thu nhỏ, phóng lại và thêm vạch so sánh, nhãn chữ. Back 4 Blood thuộc về chủ sở hữu của nó, không liên quan tới FluxArc.
 - Model 3D trong ảnh, đều theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) và đã tách thành các phần chuyển động: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) của AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) của umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) của Ranguel.
 - Tên và kiểu dáng tay cầm là nhãn hiệu của Sony, Microsoft, Nintendo, Valve và 8BitDo.
