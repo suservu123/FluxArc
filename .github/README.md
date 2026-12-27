@@ -10,7 +10,7 @@
 
 [**Download**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · unofficial fork of [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-https://github.com/user-attachments/assets/09f388f3-aa73-4f48-9d91-bea9804e91b3
+https://github.com/user-attachments/assets/52fba164-afb1-4a71-9a66-336e36fbfefe
 
 </div>
 
@@ -52,15 +52,17 @@ Prefer more detail? Choose **Anime4K** `next build`. It came out closer to the o
 
 Turn on **Upscaling** in Settings → Display.
 
-https://github.com/user-attachments/assets/18b09657-b131-4b76-9ca2-e664122489c4
+https://github.com/user-attachments/assets/cc5aa90d-0061-4c49-8f0b-32e6370c848b
 
-From **1080p to 4K**: low resolution, MetalFX, Anime4K, then the original. Each pause moves in 4 times closer.
+From **1080p to 4K**: low resolution, MetalFX, Anime4K, then the original. Each pause moves in 6 to 12 times closer.
 
-**A far detail up close: MetalFX or Anime4K**
+**Wire mesh, 12 times closer: MetalFX or Anime4K**
 
-<a href="https://github.com/suservu123/FluxArc/commit/58a1d2703b83216cf37ceade80e55d9b07e380c6"><img src="fluxarc/detail.webp" width="900" alt="Distant stop signs behind a fence, with a divider between MetalFX and Anime4K"></a>
+The two look alike at normal size. Up close, the wires are smoother with Anime4K and more jagged with MetalFX.
 
-[Drag the divider yourself](https://github.com/suservu123/FluxArc/commit/58a1d2703b83216cf37ceade80e55d9b07e380c6): open the page, then choose **Swipe** under the picture.
+<a href="https://github.com/suservu123/FluxArc/commit/60d2b8b8566c6b9efc34bc95803202369dc93b98"><img src="fluxarc/detail.webp" width="900" alt="Wire mesh enlarged 12 times, with a divider between MetalFX and Anime4K"></a>
+
+[Drag the divider yourself](https://github.com/suservu123/FluxArc/commit/60d2b8b8566c6b9efc34bc95803202369dc93b98): open the page, then choose **Swipe** under the picture.
 
 A 4K recording was reduced to 1920×1080, then enlarged to 3840×2160 with the same MetalFX and Anime4K code FluxArc uses. In three frames, Anime4K was 1.3 to 1.8 dB closer to the original. It comes from a recorded video, not from a live stream.
 

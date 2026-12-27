@@ -10,7 +10,7 @@
 
 [**Tải về**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · bản fork không chính thức của [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-https://github.com/user-attachments/assets/e51d1c83-63fe-4277-864b-367f6b3a1757
+https://github.com/user-attachments/assets/b9581a87-802f-4e86-8b6c-bbce98dae210
 
 </div>
 
@@ -52,15 +52,17 @@ Muốn nhiều chi tiết hơn? Chọn **Anime4K** `bản sắp tới`. Trong ph
 
 Bật **Upscaling** trong Settings → Display.
 
-https://github.com/user-attachments/assets/80e2e059-bfbc-4ce5-bcc3-66036522f7c4
+https://github.com/user-attachments/assets/c722698a-05b1-4d29-bc56-732ff0b136c7
 
-Từ **1080p lên 4K**: độ phân giải thấp, MetalFX, Anime4K, rồi hình gốc. Mỗi lần dừng là phóng gần 4 lần.
+Từ **1080p lên 4K**: độ phân giải thấp, MetalFX, Anime4K, rồi hình gốc. Mỗi lần dừng là phóng gần 6 đến 12 lần.
 
-**Soi gần một chi tiết ở xa: MetalFX và Anime4K**
+**Lưới sắt, phóng to 12 lần: MetalFX và Anime4K**
 
-<a href="https://github.com/suservu123/FluxArc/commit/58a1d2703b83216cf37ceade80e55d9b07e380c6"><img src="fluxarc/detail.webp" width="900" alt="Biển STOP ở xa sau hàng rào, có vạch kéo giữa MetalFX và Anime4K"></a>
+Nhìn bình thường hai bên gần như giống nhau. Soi gần thì sợi lưới của Anime4K mượt hơn, của MetalFX răng cưa hơn.
 
-[Tự kéo thanh so sánh](https://github.com/suservu123/FluxArc/commit/58a1d2703b83216cf37ceade80e55d9b07e380c6): mở trang rồi chọn **Swipe** dưới ảnh.
+<a href="https://github.com/suservu123/FluxArc/commit/60d2b8b8566c6b9efc34bc95803202369dc93b98"><img src="fluxarc/detail.webp" width="900" alt="Lưới sắt phóng to 12 lần, có vạch kéo giữa MetalFX và Anime4K"></a>
+
+[Tự kéo thanh so sánh](https://github.com/suservu123/FluxArc/commit/60d2b8b8566c6b9efc34bc95803202369dc93b98): mở trang rồi chọn **Swipe** dưới ảnh.
 
 Video 4K được thu nhỏ còn 1920×1080 rồi phóng lên 3840×2160 bằng đúng mã MetalFX và Anime4K mà FluxArc dùng. Ở ba khung hình, Anime4K gần hình gốc hơn từ 1,3 đến 1,8 dB. Hình lấy từ video quay sẵn, không quay từ một phiên stream.
 
