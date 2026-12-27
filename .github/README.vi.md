@@ -51,7 +51,19 @@ Game từ Steam, Heroic, GOG và giả lập nằm chung một thư viện. Chơ
 
 <img src="fluxarc/display.png" width="900" alt="Cài đặt hiển thị: độ phân giải, tần số quét, phóng hình, độ trễ thấp">
 
-PC gửi hình nhỏ hơn, **MetalFX** phóng nét cho màn Retina. Chọn được độ phân giải, codec và ở bản sắp tới, tự nhập tần số quét.
+PC gửi hình nhỏ hơn, máy Mac phóng nét lại cho màn Retina. Chọn bộ phóng hình hợp với game:
+
+| | **MetalFX** | **FSR 4 Lite** `bản sắp tới` `thử nghiệm` |
+|---|---|---|
+| **Là gì** | Bộ phóng hình của Apple, dùng mặc định | Model nhẹ của AMD FSR 4, chạy trên Metal |
+| **Hình** | SDR và HDR | 8-bit, 10-bit và HDR |
+| **Tốc độ khung** | Theo stream | Hiện tối đa 60 fps |
+| **Độ nét** | Có thanh tự chỉnh | Có sẵn |
+| **Tình trạng** | Dùng được ngay | **Thử nghiệm, chỉ mới test trên M1 Pro** |
+
+Bật **Upscaling** trong Settings → Display, rồi chọn **Upscaler**. Ảnh so sánh sẽ có sau khi thử xong.
+
+Bạn cũng chọn được độ phân giải, codec và ở bản sắp tới, tự nhập tần số quét.
 
 ## Còn gì nữa
 
@@ -76,5 +88,6 @@ Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
 
 - Phần mềm mới, chỉ thử trên một máy Mac. Không thuộc dự án Punktfunk: lỗi của FluxArc xin báo ở đây.
 - Cùng giấy phép với Punktfunk ([MIT](../LICENSE-MIT) hoặc [Apache-2.0](../LICENSE-APACHE)). Có dùng [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause) và [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
+- FSR 4 Lite chạy bằng [fsr4-native-macos](https://github.com/UzenUPoZiTiV4ik/fsr4-native-macos), dữ liệu model từ FidelityFX SDK của AMD (MIT). Không liên kết với AMD.
 - Model 3D trong ảnh, đều theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) và đã tách thành các phần chuyển động: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) của AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) của umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) của Ranguel.
 - Tên và kiểu dáng tay cầm là nhãn hiệu của Sony, Microsoft, Nintendo, Valve và 8BitDo.

@@ -51,7 +51,19 @@ Move through every screen with the controller. Need to type? A keyboard appears 
 
 <img src="fluxarc/display.png" width="900" alt="Display settings with resolution, refresh rate, upscaling and low latency mode">
 
-The PC sends a smaller picture and **MetalFX** sharpens it for Retina. Choose the resolution, codec and, in the next build, any refresh rate you type.
+The PC sends a smaller picture and your Mac enlarges it for Retina. Pick the upscaler that suits the game:
+
+| | **MetalFX** | **FSR 4 Lite** `next build` `experimental` |
+|---|---|---|
+| **What it is** | Apple's upscaler, the default | The light model of AMD FSR 4, running on Metal |
+| **Picture** | SDR and HDR | 8-bit, 10-bit and HDR |
+| **Frame rate** | Follows your stream | Shows up to 60 fps |
+| **Sharpness** | Your own slider | Built in |
+| **Status** | Ready to use | **Experimental, only tested on M1 Pro** |
+
+Turn on **Upscaling** in Settings → Display, then choose the **Upscaler**. Side by side pictures will follow after testing.
+
+You also choose the resolution, codec and, in the next build, any refresh rate you type.
 
 ## Everything else
 
@@ -88,5 +100,6 @@ open clients/apple/Punktfunk.xcodeproj
 
 - Early software, tried on one Mac. Not affiliated with or supported by the Punktfunk project: report FluxArc problems here.
 - Same licences as Punktfunk ([MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE)). Also uses [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause) and [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
+- FSR 4 Lite runs on [fsr4-native-macos](https://github.com/UzenUPoZiTiV4ik/fsr4-native-macos) with model data from AMD's FidelityFX SDK (MIT). Not affiliated with or endorsed by AMD.
 - 3D models shown, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and split into moving parts: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) by AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) by umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) by Ranguel.
 - Controller names and designs are trademarks of Sony, Microsoft, Nintendo, Valve and 8BitDo.
