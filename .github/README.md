@@ -10,7 +10,7 @@
 
 [**Download**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · unofficial fork of [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-https://github.com/user-attachments/assets/517ffd6f-2689-47c1-9f7a-4125b48a1d4c
+https://github.com/user-attachments/assets/09f388f3-aa73-4f48-9d91-bea9804e91b3
 
 </div>
 
@@ -20,13 +20,13 @@ https://github.com/user-attachments/assets/517ffd6f-2689-47c1-9f7a-4125b48a1d4c
 
 ## Every controller, tested before you play `next build`
 
-https://github.com/user-attachments/assets/53fb4469-991a-4b8f-bf73-07a237f7450d
+<img src="fluxarc/controllers.webp" width="900" alt="DualSense Edge, Xbox Elite 2 and Steam Controller models turning while each rumble motor runs">
 
 Hold **○ / B** for 2 seconds in **Settings → Controllers** and the 3D model copies your pad: buttons, sticks, triggers and every motor.
 
 ## DualSense and DualSense Edge
 
-https://github.com/user-attachments/assets/e777e6e0-ddea-4473-98fc-05609d456a4f
+<img src="fluxarc/dualsense.webp" width="900" alt="DualSense Edge model showing HD rumble, adaptive triggers, speaker, touchpad and gyro">
 
 **HD rumble, adaptive triggers, the speaker, the touchpad and gyro all work on macOS, over a USB cable or Bluetooth.**
 
@@ -52,7 +52,7 @@ Prefer more detail? Choose **Anime4K** `next build`. It came out closer to the o
 
 Turn on **Upscaling** in Settings → Display.
 
-https://github.com/user-attachments/assets/25ed3158-9d23-4f98-bf58-0c1a7095d366
+https://github.com/user-attachments/assets/18b09657-b131-4b76-9ca2-e664122489c4
 
 From **1080p to 4K**: low resolution, MetalFX, Anime4K, then the original. Each pause moves in 4 times closer.
 
@@ -101,6 +101,7 @@ open clients/apple/Punktfunk.xcodeproj
 
 - Early software, tried on one Mac. Not affiliated with or supported by the Punktfunk project: report FluxArc problems here.
 - Same licences as Punktfunk ([MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE)). Also uses [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause) and [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
-- Game footage: [Back 4 Blood - Game Awards Gameplay Demo](https://commons.wikimedia.org/wiki/File:Back_4_Blood_-_Game_Awards_Gameplay_Demo.webm) by the Back 4 Blood channel, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Shortened, reduced, upscaled, with a divider and labels added. Back 4 Blood belongs to its owners, who are not connected with FluxArc.
+- Music: made for this page.
+- Game footage and its sound: [Back 4 Blood - Game Awards Gameplay Demo](https://commons.wikimedia.org/wiki/File:Back_4_Blood_-_Game_Awards_Gameplay_Demo.webm) by the Back 4 Blood channel, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Shortened, reduced, upscaled, with a divider and labels added. Back 4 Blood belongs to its owners, who are not connected with FluxArc.
 - 3D models shown, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and split into moving parts: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) by AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) by umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) by Ranguel.
 - Controller names and designs are trademarks of Sony, Microsoft, Nintendo, Valve and 8BitDo.

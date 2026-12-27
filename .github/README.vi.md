@@ -10,7 +10,7 @@
 
 [**Tải về**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · bản fork không chính thức của [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-https://github.com/user-attachments/assets/857536ad-5a47-4985-a439-f2e9fabae582
+https://github.com/user-attachments/assets/e51d1c83-63fe-4277-864b-367f6b3a1757
 
 </div>
 
@@ -20,13 +20,13 @@ https://github.com/user-attachments/assets/857536ad-5a47-4985-a439-f2e9fabae582
 
 ## Test mọi tay cầm trước khi chơi `bản sắp tới`
 
-https://github.com/user-attachments/assets/53fb4469-991a-4b8f-bf73-07a237f7450d
+<img src="fluxarc/controllers.webp" width="900" alt="Model DualSense Edge, Xbox Elite 2 và Steam Controller xoay trong lúc từng motor rung chạy">
 
 Vào **Settings → Controllers**, giữ **○ / B** 2 giây. Model 3D sẽ làm theo tay cầm của bạn: nút, cần, cò và từng motor rung.
 
 ## DualSense và DualSense Edge
 
-https://github.com/user-attachments/assets/803d4fcb-cc0d-4003-85e9-fd40ce246a0c
+<img src="fluxarc/dualsense.vi.webp" width="900" alt="Model DualSense Edge minh họa HD Rumble, cò thích ứng, loa, touchpad và gyro">
 
 **HD Rumble, cò thích ứng, loa, touchpad và gyro đều chạy trên macOS, qua cáp USB hoặc Bluetooth.**
 
@@ -52,7 +52,7 @@ Muốn nhiều chi tiết hơn? Chọn **Anime4K** `bản sắp tới`. Trong ph
 
 Bật **Upscaling** trong Settings → Display.
 
-https://github.com/user-attachments/assets/202b23d4-3b6e-4f28-b284-ffab20abacd8
+https://github.com/user-attachments/assets/80e2e059-bfbc-4ce5-bcc3-66036522f7c4
 
 Từ **1080p lên 4K**: độ phân giải thấp, MetalFX, Anime4K, rồi hình gốc. Mỗi lần dừng là phóng gần 4 lần.
 
@@ -89,6 +89,7 @@ Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
 
 - Phần mềm mới, chỉ thử trên một máy Mac. Không thuộc dự án Punktfunk: lỗi của FluxArc xin báo ở đây.
 - Cùng giấy phép với Punktfunk ([MIT](../LICENSE-MIT) hoặc [Apache-2.0](../LICENSE-APACHE)). Có dùng [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause) và [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
-- Cảnh game: [Back 4 Blood - Game Awards Gameplay Demo](https://commons.wikimedia.org/wiki/File:Back_4_Blood_-_Game_Awards_Gameplay_Demo.webm) của kênh Back 4 Blood, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Đã cắt ngắn, thu nhỏ, phóng lại và thêm vạch so sánh, nhãn chữ. Back 4 Blood thuộc về chủ sở hữu của nó, không liên quan tới FluxArc.
+- Nhạc: làm riêng cho trang này.
+- Cảnh game và tiếng game: [Back 4 Blood - Game Awards Gameplay Demo](https://commons.wikimedia.org/wiki/File:Back_4_Blood_-_Game_Awards_Gameplay_Demo.webm) của kênh Back 4 Blood, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Đã cắt ngắn, thu nhỏ, phóng lại và thêm vạch so sánh, nhãn chữ. Back 4 Blood thuộc về chủ sở hữu của nó, không liên quan tới FluxArc.
 - Model 3D trong ảnh, đều theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) và đã tách thành các phần chuyển động: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) của AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) của umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) của Ranguel.
 - Tên và kiểu dáng tay cầm là nhãn hiệu của Sony, Microsoft, Nintendo, Valve và 8BitDo.
