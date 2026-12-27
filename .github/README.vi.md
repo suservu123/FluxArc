@@ -10,7 +10,7 @@
 
 [**Tải về**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · bản fork không chính thức của [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-https://github.com/user-attachments/assets/b9581a87-802f-4e86-8b6c-bbce98dae210
+https://github.com/user-attachments/assets/12567d99-c6aa-4f84-94bc-22184a80dcf3
 
 </div>
 
