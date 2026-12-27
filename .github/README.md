@@ -20,13 +20,13 @@ https://github.com/user-attachments/assets/4dfa75f0-7dcf-4d56-a96a-9c7d90bf826d
 
 ## Every controller, tested before you play `next build`
 
-<img src="fluxarc/controllers.webp" width="900" alt="DualSense Edge, Xbox Elite 2 and Steam Controller 3D models with rumble waves">
+https://github.com/user-attachments/assets/53fb4469-991a-4b8f-bf73-07a237f7450d
 
 Hold **○ / B** for 2 seconds in **Settings → Controllers** and the 3D model copies your pad: buttons, sticks, triggers and every motor.
 
 ## DualSense and DualSense Edge
 
-https://github.com/user-attachments/assets/b5150368-8874-4cec-b225-70c6aa488476
+https://github.com/user-attachments/assets/e777e6e0-ddea-4473-98fc-05609d456a4f
 
 **HD rumble, adaptive triggers, the speaker, the touchpad and gyro all work on macOS, over a USB cable or Bluetooth.**
 

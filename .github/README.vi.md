@@ -20,13 +20,13 @@ https://github.com/user-attachments/assets/4dfa75f0-7dcf-4d56-a96a-9c7d90bf826d
 
 ## Test mọi tay cầm trước khi chơi `bản sắp tới`
 
-<img src="fluxarc/controllers.webp" width="900" alt="Model 3D DualSense Edge, Xbox Elite 2 và Steam Controller đang rung">
+https://github.com/user-attachments/assets/53fb4469-991a-4b8f-bf73-07a237f7450d
 
 Vào **Settings → Controllers**, giữ **○ / B** 2 giây. Model 3D sẽ làm theo tay cầm của bạn: nút, cần, cò và từng motor rung.
 
 ## DualSense và DualSense Edge
 
-https://github.com/user-attachments/assets/36542e5f-8e8d-4e80-8917-0519f3c2be32
+https://github.com/user-attachments/assets/803d4fcb-cc0d-4003-85e9-fd40ce246a0c
 
 **HD Rumble, cò thích ứng, loa, touchpad và gyro đều chạy trên macOS, qua cáp USB hoặc Bluetooth.**
 
