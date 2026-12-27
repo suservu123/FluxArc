@@ -1,84 +1,74 @@
 <div align="center">
 
-<img src="fluxarc/icon.png" width="128" alt="FluxArc icon">
+<img src="fluxarc/icon.png" width="112" alt="FluxArc icon">
 
 # FluxArc
 
-**Punktfunk, but better on a Mac.**
+**Play your PC games on a Mac. Built for the couch, a controller and Liquid Glass.**
 
-An unofficial fork of [Punktfunk](https://github.com/punktfunk/punktfunk) that changes the Mac client.
-Your PC still runs the normal Punktfunk host.
+**English** · [Tiếng Việt](README.vi.md)
 
-[**Download**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+
+[**Download**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · unofficial fork of [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-<img src="fluxarc/hosts.webp" width="830" alt="FluxArc main window with one host card">
+<a href="fluxarc/tour.mp4"><img src="fluxarc/tour.png" width="900" alt="FluxArc tour: hosts, library, settings and the controller test"></a>
+
+[Watch the tour in full quality](fluxarc/tour.mp4)
 
 </div>
 
-## What you get
+> [!NOTE]
+> Pictures and video show the **next build**, with sample hosts and games.
+> Features marked 🔜 are in that build and not in the download yet.
+
+## Every controller, tested before you play 🔜
+
+<img src="fluxarc/controllers.gif" width="900" alt="DualSense Edge, Xbox and Steam Controller 3D models with rumble waves">
+
+Hold **○ / B** for 2 seconds in **Settings → Controllers** and the 3D model copies your pad: buttons, sticks, triggers and every motor.
+
+| Controller | What the test runs | What you see |
+|---|---|---|
+| **DualSense, DualSense Edge** | HD rumble, plus trigger effects: bow, machine gun, shotgun, flamethrower | The model tilts with the pad, the trigger fires, waves rise from the grips |
+| **Xbox Wireless, Elite 2** | All 4 motors: 2 in the grips, 2 in the triggers | Waves on the grips, rings on the trigger that is buzzing |
+| **Steam Controller, Switch Pro, DualShock 4, 8BitDo** | Both grip motors, same rumble patterns | Waves on the side that is buzzing |
+
+Rumble patterns: heartbeat, rain, engine, footsteps, left to right and more.
+Trigger motors need macOS to expose them for your pad.
+
+## Your games, one click away
+
+<img src="fluxarc/library.png" width="900" alt="Library with a running game and the game menu open">
+
+Covers from Steam, Heroic, GOG and emulators in one library. Pick up a running game, or give one game its own resolution, codec and bitrate.
+
+## Use it all from the couch 🔜
+
+<img src="fluxarc/keyboard.png" width="900" alt="On-screen keyboard opened from a controller">
+
+Move through every screen with the controller. Need to type? A keyboard appears for controllers only, never when you use a real one.
+
+## Sharper picture, less to send
+
+<img src="fluxarc/display.png" width="900" alt="Display settings with resolution, refresh rate, upscaling and low latency mode">
+
+The PC sends a smaller picture and **MetalFX** sharpens it for Retina. Choose the resolution, codec and, in the next build, any refresh rate you type 🔜.
+
+## Everything else
 
 | | |
 |---|---|
-| **Tailscale built in** | Sign in inside the app and play away from home. No separate Tailscale app; it only affects FluxArc. |
-| **MetalFX upscaling** | The PC sends a smaller picture, the Mac sharpens it for Retina. Less to send, less to decode. |
-| **One-click controls** | Wi-Fi signal, codec and MetalFX in the toolbar. Wake, sleep, restart and shut down on the host card. |
-| **Route and speed on the card** | See whether a host is on your LAN or Tailscale (direct or relayed) and how fast that link is. |
-| **Cleaner look** | Liquid Glass, smoother animations, simpler Settings, your own artwork. |
-| **Better gamepad test** | DualSense layout and adaptive triggers, rumble, more than one pad. |
-
-<div align="center">
-<img src="fluxarc/display.webp" width="520" alt="Display settings with resolution, upscaling and low latency mode">
-</div>
-
-## Fewer drops, less stutter
-
-Punktfunk already does the heavy lifting: its own low-latency protocol, error correction for lost
-packets and automatic bitrate. FluxArc adds these on top:
-
-**Against disconnects**
-- **The Tailscale path survives hiccups.** The app carries the stream into Tailscale through a small
-  local relay. One failed packet no longer closes it; that packet is dropped and the stream goes on.
-- **Recovery requests are retried.** If the picture is frozen waiting for a fresh frame and the
-  request seems lost, the app asks again.
-- **Reconnect keeps your game.** After a drop it asks for the same resolution as before, so a
-  gamescope host can hand back the running session instead of starting a new one.
-
-**Against stutter**
-- **With Automatic bitrate, it climbs in smaller steps,** and stops climbing for a moment when jitter, loss or queueing
-  rises. Cutting the bitrate on real trouble still works as usual.
-- **Quiet while you play.** Host scanning pauses, and macOS is told the app is latency-critical.
-- **Home stays direct.** A host added by its LAN address is reached over your own network, not
-  through Tailscale.
-
-**Against latency**
-- **Competitive Mode** is one switch for the low-latency settings (frame pacing, VRR, V-Sync).
-- **Upscaling helps.** In our own sessions at 120 fps, MetalFX gave about 26–28 ms end to end against
-  about 35 ms at full resolution. One Mac, one PC, one network: yours will differ.
-
-No app can fix a bad network. On weak Wi-Fi, lower the resolution (MetalFX on) or the refresh rate.
-
-## Tiếng Việt
-
-Bản fork không chính thức của Punktfunk, chỉ sửa **app Mac**. Máy PC vẫn cài Punktfunk bình thường.
-
-**Có gì:** Tailscale nằm sẵn trong app, phóng hình MetalFX cho nét trên Retina, đổi codec / MetalFX /
-tắt mở máy host chỉ một cú bấm, thấy host đang đi đường LAN hay Tailscale và tốc độ bao nhiêu.
-
-**Đỡ rớt mạng, đỡ giật:**
-- Đường Tailscale trong app không còn tự đóng khi lỗi một gói.
-- Hình đứng vì yêu cầu khung mới bị mất thì app gửi lại.
-- Rớt rồi kết nối lại thì xin đúng độ phân giải cũ, để máy host giữ được game đang chơi.
-- Bitrate tăng từng bước nhỏ, mạng chập chờn thì tạm ngừng tăng.
-- Đang chơi thì app ngừng dò tìm host.
-- Ở nhà, thêm host bằng địa chỉ LAN thì đi thẳng trong mạng nhà.
-
-Mạng yếu quá thì app nào cũng chịu: bật MetalFX và hạ độ phân giải hoặc tần số quét.
+| **Your PCs at a glance** | Online or asleep, LAN or Tailscale, link speed. Wake, sleep and shut down from the card. |
+| **Tailscale built in** | Sign in inside the app and play away from home. It only affects FluxArc. |
+| **Go Live** 🔜 | Send the game, camera and mic to several platforms at once. |
+| **Moonlight hosts** 🔜 | Add Sunshine and GameStream PCs next to Punktfunk ones. Early support. |
+| **Your background** 🔜 | Any picture: fill, fit or stretch. Small ones are enlarged with MetalFX. |
+| **Steadier on bad Wi-Fi** | One lost packet no longer drops the Tailscale path, and reconnecting keeps your game open. |
 
 ## Install
 
-1. Download `FluxArc.zip` from [Releases](https://github.com/suservu123/FluxArc/releases/latest) and unzip it.
-2. Open it once. macOS blocks it because it is not notarised by Apple.
-3. Go to **System Settings → Privacy & Security** and choose **Open Anyway**.
+1. Install the normal [Punktfunk](https://github.com/punktfunk/punktfunk) host on your PC.
+2. Download `FluxArc.zip` from [Releases](https://github.com/suservu123/FluxArc/releases/latest), unzip and open it.
+3. macOS blocks it because it is not notarised by Apple. Go to **System Settings → Privacy & Security → Open Anyway**.
 
 Later versions install from **Settings → About → Check for Updates**.
 
@@ -96,8 +86,7 @@ open clients/apple/Punktfunk.xcodeproj
 
 ## Good to know
 
-- Early software, tried on one Mac.
-- Not affiliated with or supported by the Punktfunk project. Report FluxArc problems here.
-- Same licences as Punktfunk ([MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE)). The
-  Tailscale bridge builds on [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause);
-  updates use [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
+- Early software, tried on one Mac. Not affiliated with or supported by the Punktfunk project: report FluxArc problems here.
+- Same licences as Punktfunk ([MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE)). Also uses [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause) and [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
+- 3D models shown, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and split into moving parts: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) by AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) by umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) by Ranguel.
+- Controller names and designs are trademarks of Sony, Microsoft, Nintendo, Valve and 8BitDo.
