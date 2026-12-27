@@ -26,15 +26,6 @@
 
 Hold **○ / B** for 2 seconds in **Settings → Controllers** and the 3D model copies your pad: buttons, sticks, triggers and every motor.
 
-| Controller | What the test runs | What you see |
-|---|---|---|
-| **DualSense, DualSense Edge** | HD rumble, plus trigger effects: bow, machine gun, shotgun, flamethrower | The model tilts with the pad, the trigger fires, waves rise from the grips |
-| **Xbox Wireless, Elite 2** | All 4 motors: 2 in the grips, 2 in the triggers | Waves on the grips, rings on the trigger that is buzzing |
-| **Steam Controller, Switch Pro, DualShock 4, 8BitDo** | Both grip motors, same rumble patterns | Waves on the side that is buzzing |
-
-Rumble patterns: heartbeat, rain, engine, footsteps, left to right and more.
-Trigger motors need macOS to expose them for your pad.
-
 ## Your games, one click away
 
 <img src="fluxarc/library.png" width="900" alt="Library with a running game and the game menu open">

@@ -26,15 +26,6 @@
 
 Vào **Settings → Controllers**, giữ **○ / B** 2 giây. Model 3D sẽ làm theo tay cầm của bạn: nút, cần, cò và từng motor rung.
 
-| Tay cầm | Test được gì | Bạn thấy gì |
-|---|---|---|
-| **DualSense, DualSense Edge** | HD Rumble và hiệu ứng cò: cung, súng máy, shotgun, súng phun lửa | Model nghiêng theo tay cầm, cò bắn, sóng rung ở hai báng |
-| **Xbox Wireless, Elite 2** | Đủ 4 motor: 2 ở báng, 2 ở cò | Sóng ở báng, vòng sáng ở đúng cò đang rung |
-| **Steam Controller, Switch Pro, DualShock 4, 8BitDo** | 2 motor ở báng, cùng các kiểu rung | Sóng ở bên đang rung |
-
-Các kiểu rung: nhịp tim, mưa, động cơ, bước chân, trái sang phải và nhiều kiểu khác.
-Motor ở cò chỉ chạy khi macOS cho phép với tay cầm của bạn.
-
 ## Vào game chỉ một cú bấm
 
 <img src="fluxarc/library.png" width="900" alt="Thư viện có game đang chạy và menu của game">
