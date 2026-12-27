@@ -52,29 +52,21 @@ Game từ Steam, Heroic, GOG và giả lập nằm chung một thư viện. Chơ
 
 <img src="fluxarc/display.png" width="900" alt="Cài đặt hiển thị: độ phân giải, tần số quét, phóng hình, độ trễ thấp">
 
-PC gửi hình nhỏ hơn, máy Mac phóng nét lại cho màn Retina. Chọn bộ phóng hình hợp với game:
+PC gửi hình nhỏ hơn, máy Mac phóng nét lại cho màn Retina bằng **MetalFX** của Apple. Dùng được với SDR và HDR, chạy theo tốc độ khung của stream, có thanh chỉnh độ nét.
 
-| | **MetalFX** | **FSR 4 Lite** `bản sắp tới` `thử nghiệm` |
-|---|---|---|
-| **Là gì** | Bộ phóng hình của Apple, dùng mặc định | Model nhẹ của AMD FSR 4, chạy trên Metal |
-| **Hình** | SDR và HDR | 8-bit, 10-bit và HDR |
-| **Tốc độ khung** | Theo stream | **Chỉ 60 fps**, tần số quét tự khóa ở 60 |
-| **Độ nét** | Có thanh tự chỉnh | Có sẵn |
-| **Tình trạng** | Dùng được ngay | **Thử nghiệm, chỉ mới test trên M1 Pro** |
+Bật **Upscaling** trong Settings → Display.
 
-Bật **Upscaling** trong Settings → Display, rồi chọn **Upscaler**.
+<img src="fluxarc/upscale.vi.webp" width="900" alt="Một trận Xonotic: độ phân giải thấp, rồi MetalFX, rồi hình gốc, vuốt lần lượt">
 
-<img src="fluxarc/upscale.vi.webp" width="900" alt="Một trận Xonotic: độ phân giải thấp, rồi MetalFX, rồi FSR 4 Lite, rồi hình gốc, vuốt lần lượt">
+Độ phân giải thấp, MetalFX, rồi hình gốc. [Xem bản lớn hơn](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/upscale.vi.mp4).
 
-Độ phân giải thấp, MetalFX, FSR 4 Lite, rồi hình gốc. [Xem bản lớn hơn](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/upscale.vi.mp4).
+**Chi tiết ở xa, phóng to 4 lần: tắt phóng nét và MetalFX**
 
-**Chi tiết ở xa, phóng to 4 lần: MetalFX và FSR 4 Lite**
+<a href="https://github.com/suservu123/FluxArc/commit/819179476859ab3b124174dbc7b425d40463352e"><img src="fluxarc/detail.webp" width="900" alt="Nhân vật ở xa phóng to bốn lần, có vạch kéo giữa tắt phóng nét và MetalFX"></a>
 
-<a href="https://github.com/suservu123/FluxArc/commit/fce9c4a0ded933f17512ce940ce2b261539a3a75"><img src="fluxarc/detail.webp" width="900" alt="Nhân vật ở xa phóng to bốn lần, có vạch kéo giữa MetalFX và FSR 4 Lite"></a>
+[Tự kéo thanh so sánh](https://github.com/suservu123/FluxArc/commit/819179476859ab3b124174dbc7b425d40463352e): mở trang rồi chọn **Swipe** dưới ảnh.
 
-[Tự kéo thanh so sánh](https://github.com/suservu123/FluxArc/commit/fce9c4a0ded933f17512ce940ce2b261539a3a75): mở trang rồi chọn **Swipe** dưới ảnh.
-
-Trận đấu được thu nhỏ còn 640×360 rồi phóng lên 1280×720 bằng chính các bộ phóng hình trong FluxArc. Hình lấy từ video quay sẵn, không quay từ một phiên stream.
+Trận đấu được thu nhỏ còn 640×360 rồi phóng lên 1280×720 bằng MetalFX, bộ phóng hình FluxArc dùng. Hình lấy từ video quay sẵn, không quay từ một phiên stream.
 
 Bạn cũng chọn được độ phân giải, codec và ở bản sắp tới, tự nhập tần số quét.
 
@@ -101,7 +93,6 @@ Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
 
 - Phần mềm mới, chỉ thử trên một máy Mac. Không thuộc dự án Punktfunk: lỗi của FluxArc xin báo ở đây.
 - Cùng giấy phép với Punktfunk ([MIT](../LICENSE-MIT) hoặc [Apache-2.0](../LICENSE-APACHE)). Có dùng [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause) và [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
-- FSR 4 Lite chạy bằng [fsr4-native-macos](https://github.com/UzenUPoZiTiV4ik/fsr4-native-macos), dữ liệu model từ FidelityFX SDK của AMD (MIT). Không liên kết với AMD.
 - Cảnh game: [Xonotic Gyro & Joysticks on Steam Deck](https://lostpod.space/videos/watch/aa818b75-f163-4555-84ab-00fee1db1a03) của supersquirrel, đăng theo giấy phép Attribution (ghi nguồn). Đã cắt, thu nhỏ, phóng lại và thêm vạch so sánh, nhãn chữ.
 - Model 3D trong ảnh, đều theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) và đã tách thành các phần chuyển động: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) của AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) của umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) của Ranguel.
 - Tên và kiểu dáng tay cầm là nhãn hiệu của Sony, Microsoft, Nintendo, Valve và 8BitDo.

@@ -52,29 +52,21 @@ Move through every screen with the controller. Need to type? A keyboard appears 
 
 <img src="fluxarc/display.png" width="900" alt="Display settings with resolution, refresh rate, upscaling and low latency mode">
 
-The PC sends a smaller picture and your Mac enlarges it for Retina. Pick the upscaler that suits the game:
+The PC sends a smaller picture and your Mac enlarges it for Retina with **MetalFX**, Apple's own upscaler. It works in SDR and HDR, follows your stream's frame rate, and has a sharpness slider.
 
-| | **MetalFX** | **FSR 4 Lite** `next build` `experimental` |
-|---|---|---|
-| **What it is** | Apple's upscaler, the default | The light model of AMD FSR 4, running on Metal |
-| **Picture** | SDR and HDR | 8-bit, 10-bit and HDR |
-| **Frame rate** | Follows your stream | **60 fps only**, the refresh rate locks to 60 |
-| **Sharpness** | Your own slider | Built in |
-| **Status** | Ready to use | **Experimental, only tested on M1 Pro** |
+Turn on **Upscaling** in Settings → Display.
 
-Turn on **Upscaling** in Settings → Display, then choose the **Upscaler**.
+<img src="fluxarc/upscale.webp" width="900" alt="A fight in Xonotic: low resolution, then MetalFX, then the original picture, each wiping over the last">
 
-<img src="fluxarc/upscale.webp" width="900" alt="A fight in Xonotic: low resolution, then MetalFX, then FSR 4 Lite, then the original picture, each wiping over the last">
+Low resolution, MetalFX, then the original. [Watch it larger](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/upscale.mp4).
 
-Low resolution, MetalFX, FSR 4 Lite, then the original. [Watch it larger](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/upscale.mp4).
+**A far detail, enlarged 4 times: upscaling off or MetalFX**
 
-**A far detail, enlarged 4 times: MetalFX or FSR 4 Lite**
+<a href="https://github.com/suservu123/FluxArc/commit/819179476859ab3b124174dbc7b425d40463352e"><img src="fluxarc/detail.webp" width="900" alt="A distant player enlarged four times, with a divider between upscaling off and MetalFX"></a>
 
-<a href="https://github.com/suservu123/FluxArc/commit/fce9c4a0ded933f17512ce940ce2b261539a3a75"><img src="fluxarc/detail.webp" width="900" alt="A distant player enlarged four times, with a divider between MetalFX and FSR 4 Lite"></a>
+[Drag the divider yourself](https://github.com/suservu123/FluxArc/commit/819179476859ab3b124174dbc7b425d40463352e): open the page, then choose **Swipe** under the picture.
 
-[Drag the divider yourself](https://github.com/suservu123/FluxArc/commit/fce9c4a0ded933f17512ce940ce2b261539a3a75): open the page, then choose **Swipe** under the picture.
-
-The fight was reduced to 640×360 and enlarged to 1280×720 by the upscalers FluxArc uses. It comes from a recorded video, not from a live stream.
+The fight was reduced to 640×360 and enlarged to 1280×720 with MetalFX, the upscaler FluxArc uses. It comes from a recorded video, not from a live stream.
 
 You also choose the resolution, codec and, in the next build, any refresh rate you type.
 
@@ -113,7 +105,6 @@ open clients/apple/Punktfunk.xcodeproj
 
 - Early software, tried on one Mac. Not affiliated with or supported by the Punktfunk project: report FluxArc problems here.
 - Same licences as Punktfunk ([MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE)). Also uses [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause) and [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
-- FSR 4 Lite runs on [fsr4-native-macos](https://github.com/UzenUPoZiTiV4ik/fsr4-native-macos) with model data from AMD's FidelityFX SDK (MIT). Not affiliated with or endorsed by AMD.
 - Game footage: [Xonotic Gyro & Joysticks on Steam Deck](https://lostpod.space/videos/watch/aa818b75-f163-4555-84ab-00fee1db1a03) by supersquirrel, published under an Attribution licence. Cropped, shortened, reduced and upscaled, with a divider and labels added.
 - 3D models shown, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and split into moving parts: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) by AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) by umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) by Ranguel.
 - Controller names and designs are trademarks of Sony, Microsoft, Nintendo, Valve and 8BitDo.
