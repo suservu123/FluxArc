@@ -10,9 +10,7 @@
 
 [**Tải về**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · bản fork không chính thức của [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-<img src="fluxarc/tour.webp" width="900" alt="Giới thiệu FluxArc: máy, thư viện, cài đặt và phần test tay cầm">
-
-[Tải video chất lượng đầy đủ](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/tour.mp4)
+https://github.com/user-attachments/assets/4dfa75f0-7dcf-4d56-a96a-9c7d90bf826d
 
 </div>
 
@@ -28,13 +26,9 @@ Vào **Settings → Controllers**, giữ **○ / B** 2 giây. Model 3D sẽ làm
 
 ## DualSense và DualSense Edge
 
-<img src="fluxarc/dualsense-1.vi.webp" width="900" alt="Model DualSense Edge minh họa HD Rumble, cò thích ứng và loa">
-
-<img src="fluxarc/dualsense-2.vi.webp" width="900" alt="Model DualSense Edge minh họa touchpad, gyro, USB và Bluetooth">
+https://github.com/user-attachments/assets/36542e5f-8e8d-4e80-8917-0519f3c2be32
 
 **HD Rumble, cò thích ứng, loa, touchpad và gyro đều chạy trên macOS, qua cáp USB hoặc Bluetooth.**
-
-[Xem bản nét nhất](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/dualsense.vi.mp4)
 
 ## Vào game chỉ một cú bấm
 
@@ -56,9 +50,9 @@ PC gửi hình nhỏ hơn, máy Mac phóng nét lại cho màn Retina bằng **M
 
 Bật **Upscaling** trong Settings → Display.
 
-<img src="fluxarc/upscale.vi.webp" width="900" alt="Một trận Xonotic: độ phân giải thấp, rồi MetalFX, rồi hình gốc, vuốt lần lượt">
+https://github.com/user-attachments/assets/cce0ac39-16bc-4f1e-806c-a640f3444900
 
-Độ phân giải thấp, MetalFX, rồi hình gốc. [Xem bản lớn hơn](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/upscale.vi.mp4).
+Độ phân giải thấp, MetalFX, rồi hình gốc.
 
 **Chi tiết ở xa, phóng to 4 lần: tắt phóng nét và MetalFX**
 

@@ -10,9 +10,7 @@
 
 [**Download**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · unofficial fork of [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-<img src="fluxarc/tour.webp" width="900" alt="FluxArc tour: hosts, library, settings and the controller test">
-
-[Download the video in full quality](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/tour.mp4)
+https://github.com/user-attachments/assets/4dfa75f0-7dcf-4d56-a96a-9c7d90bf826d
 
 </div>
 
@@ -28,13 +26,9 @@ Hold **○ / B** for 2 seconds in **Settings → Controllers** and the 3D model 
 
 ## DualSense and DualSense Edge
 
-<img src="fluxarc/dualsense-1.webp" width="900" alt="DualSense Edge model showing HD rumble, adaptive triggers and the speaker">
-
-<img src="fluxarc/dualsense-2.webp" width="900" alt="DualSense Edge model showing the touchpad, gyro, USB and Bluetooth">
+https://github.com/user-attachments/assets/b5150368-8874-4cec-b225-70c6aa488476
 
 **HD rumble, adaptive triggers, the speaker, the touchpad and gyro all work on macOS, over a USB cable or Bluetooth.**
-
-[Watch in full quality](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/dualsense.mp4)
 
 ## Your games, one click away
 
@@ -56,9 +50,9 @@ The PC sends a smaller picture and your Mac enlarges it for Retina with **MetalF
 
 Turn on **Upscaling** in Settings → Display.
 
-<img src="fluxarc/upscale.webp" width="900" alt="A fight in Xonotic: low resolution, then MetalFX, then the original picture, each wiping over the last">
+https://github.com/user-attachments/assets/c8bbafe4-4567-427f-bf76-b2ecd9d68782
 
-Low resolution, MetalFX, then the original. [Watch it larger](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/upscale.mp4).
+Low resolution, MetalFX, then the original.
 
 **A far detail, enlarged 4 times: upscaling off or MetalFX**
 
