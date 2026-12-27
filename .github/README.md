@@ -10,7 +10,7 @@
 
 [**Download**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · unofficial fork of [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-<img src="fluxarc/tour.gif" width="900" alt="FluxArc tour: hosts, library, settings and the controller test">
+<img src="fluxarc/tour.webp" width="900" alt="FluxArc tour: hosts, library, settings and the controller test">
 
 [Download the video in full quality](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/tour.mp4)
 
@@ -22,9 +22,17 @@
 
 ## Every controller, tested before you play `next build`
 
-<img src="fluxarc/controllers.gif" width="900" alt="DualSense Edge, Xbox and Steam Controller 3D models with rumble waves">
+<img src="fluxarc/controllers.webp" width="900" alt="DualSense Edge, Xbox Elite 2 and Steam Controller 3D models with rumble waves">
 
 Hold **○ / B** for 2 seconds in **Settings → Controllers** and the 3D model copies your pad: buttons, sticks, triggers and every motor.
+
+## DualSense and DualSense Edge
+
+<img src="fluxarc/dualsense.webp" width="900" alt="DualSense Edge model showing HD rumble, adaptive triggers, speaker, touchpad and gyro">
+
+**HD rumble, adaptive triggers, the speaker, the touchpad and gyro all work on macOS, over a USB cable or Bluetooth.**
+
+[Watch in full quality](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/dualsense.mp4)
 
 ## Your games, one click away
 

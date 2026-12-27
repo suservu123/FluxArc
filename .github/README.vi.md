@@ -10,7 +10,7 @@
 
 [**Tải về**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · bản fork không chính thức của [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-<img src="fluxarc/tour.gif" width="900" alt="Giới thiệu FluxArc: máy, thư viện, cài đặt và phần test tay cầm">
+<img src="fluxarc/tour.webp" width="900" alt="Giới thiệu FluxArc: máy, thư viện, cài đặt và phần test tay cầm">
 
 [Tải video chất lượng đầy đủ](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/tour.mp4)
 
@@ -22,9 +22,17 @@
 
 ## Test mọi tay cầm trước khi chơi `bản sắp tới`
 
-<img src="fluxarc/controllers.gif" width="900" alt="Model 3D DualSense Edge, Xbox và Steam Controller đang rung">
+<img src="fluxarc/controllers.webp" width="900" alt="Model 3D DualSense Edge, Xbox Elite 2 và Steam Controller đang rung">
 
 Vào **Settings → Controllers**, giữ **○ / B** 2 giây. Model 3D sẽ làm theo tay cầm của bạn: nút, cần, cò và từng motor rung.
+
+## DualSense và DualSense Edge
+
+<img src="fluxarc/dualsense.vi.webp" width="900" alt="Model DualSense Edge minh họa HD Rumble, cò thích ứng, loa, touchpad và gyro">
+
+**HD Rumble, cò thích ứng, loa, touchpad và gyro đều chạy trên macOS, qua cáp USB hoặc Bluetooth.**
+
+[Xem bản nét nhất](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/dualsense.vi.mp4)
 
 ## Vào game chỉ một cú bấm
 
