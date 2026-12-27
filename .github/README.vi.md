@@ -57,7 +57,7 @@ PC gửi hình nhỏ hơn, máy Mac phóng nét lại cho màn Retina. Chọn b�
 |---|---|---|
 | **Là gì** | Bộ phóng hình của Apple, dùng mặc định | Model nhẹ của AMD FSR 4, chạy trên Metal |
 | **Hình** | SDR và HDR | 8-bit, 10-bit và HDR |
-| **Tốc độ khung** | Theo stream | Hiện tối đa 60 fps |
+| **Tốc độ khung** | Theo stream | **Chỉ 60 fps**, tần số quét tự khóa ở 60 |
 | **Độ nét** | Có thanh tự chỉnh | Có sẵn |
 | **Tình trạng** | Dùng được ngay | **Thử nghiệm, chỉ mới test trên M1 Pro** |
 

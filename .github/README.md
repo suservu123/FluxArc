@@ -57,7 +57,7 @@ The PC sends a smaller picture and your Mac enlarges it for Retina. Pick the ups
 |---|---|---|
 | **What it is** | Apple's upscaler, the default | The light model of AMD FSR 4, running on Metal |
 | **Picture** | SDR and HDR | 8-bit, 10-bit and HDR |
-| **Frame rate** | Follows your stream | Shows up to 60 fps |
+| **Frame rate** | Follows your stream | **60 fps only**, the refresh rate locks to 60 |
 | **Sharpness** | Your own slider | Built in |
 | **Status** | Ready to use | **Experimental, only tested on M1 Pro** |
 
