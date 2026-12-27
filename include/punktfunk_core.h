@@ -1965,6 +1965,11 @@ typedef struct PunktfunkPsvr2Headset PunktfunkPsvr2Headset;
 typedef struct PunktfunkSession PunktfunkSession;
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
+// The driver, with the delay every reading is taken against.
+typedef struct RateDriver RateDriver;
+#endif
+
+#if defined(PUNKTFUNK_FEATURE_QUIC)
 // The redial budget of one stream: the wait before dialing its host again after a lost link or
 // a redial that did not connect. A front-end that dials again on its own makes a new one.
 typedef struct PunktfunkRedial PunktfunkRedial;
@@ -2604,6 +2609,26 @@ typedef struct {
 #endif
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
+typedef struct {
+    uint32_t window_ms;
+    uint32_t received;
+    uint64_t bytes;
+    uint32_t lost;
+    uint32_t target_kbps;
+    uint32_t link_kbps;
+    uint32_t rtt_us;
+    uint32_t host_us;
+    uint32_t host_encode_us;
+    uint32_t net_us;
+    uint32_t host_net_us;
+    uint32_t decode_us;
+    uint32_t display_us;
+    uint32_t e2e_us;
+    bool auto_rate;
+} PunktfunkHudNumbers;
+#endif
+
+#if defined(PUNKTFUNK_FEATURE_QUIC)
 // Facts only the embedder knows, for [`punktfunk_connection_hud_text`]. Zero-init, set
 // `struct_size = sizeof(PunktfunkHudFacts)`, then the fields you mean. Append only; bump ABI.
 typedef struct {
@@ -3003,6 +3028,19 @@ typedef struct {
     // under way.
     int64_t due_ns;
 } PunktfunkPsvr2Report;
+
+#if defined(PUNKTFUNK_FEATURE_QUIC)
+// Running totals since the stream opened. None of them ever falls.
+typedef struct {
+    uint64_t packets_received;
+    uint64_t bytes_received;
+    // Lost packets that parity rebuilt.
+    uint64_t packets_recovered;
+    // Lost packets that nothing rebuilt.
+    uint64_t packets_lost;
+    uint64_t frames_dropped;
+} PunktfunkRateTotals;
+#endif
 
 // Frame durations the plane may negotiate, longest first.
 //
@@ -4854,10 +4892,6 @@ PunktfunkStatus punktfunk_connection_next_clipboard(PunktfunkConnection *c,
 #endif
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
-// Temporarily hold automatic upward bitrate exploration; cuts remain active.
-//
-// # Safety
-// `c` is a valid connection handle.
 PunktfunkStatus punktfunk_connection_hold_bitrate_growth(const PunktfunkConnection *c);
 #endif
 
@@ -5161,6 +5195,15 @@ PunktfunkStatus punktfunk_connection_hud_os_floor(const PunktfunkConnection *c, 
 // # Safety
 // `c` is a valid connection handle.
 PunktfunkStatus punktfunk_connection_hud_drain(const PunktfunkConnection *c);
+#endif
+
+#if defined(PUNKTFUNK_FEATURE_QUIC)
+// The last drained window as numbers, 0 where nothing was measured.
+//
+// # Safety
+// `c` is a valid connection handle; `out` is writable (NULL is skipped).
+PunktfunkStatus punktfunk_connection_hud_numbers(const PunktfunkConnection *c,
+                                                 PunktfunkHudNumbers *out);
 #endif
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
@@ -5839,6 +5882,78 @@ PunktfunkStatus punktfunk_psvr2_controllers_at(const PunktfunkPsvr2Controllers *
                                                int64_t at_ns,
                                                int64_t to_host_ns,
                                                PunktfunkVrState *state);
+#endif
+
+#if defined(PUNKTFUNK_FEATURE_QUIC)
+// Create a driver running at `start_kbps` that never asks for more than `cap_kbps`. Free with
+// [`punktfunk_rate_free`]. Never returns NULL.
+RateDriver *punktfunk_rate_new(uint32_t start_kbps,
+                               uint32_t cap_kbps,
+                               uint32_t width,
+                               uint32_t height,
+                               uint32_t refresh_hz,
+                               bool hevc);
+#endif
+
+#if defined(PUNKTFUNK_FEATURE_QUIC)
+// Free a driver created by [`punktfunk_rate_new`]. NULL is a no-op.
+//
+// # Safety
+// `r` was returned by [`punktfunk_rate_new`] and is not used after this call.
+void punktfunk_rate_free(RateDriver *r);
+#endif
+
+#if defined(PUNKTFUNK_FEATURE_QUIC)
+// One received frame: the host's stamp, and how long after it the first packet and the whole
+// frame arrived, ns. The two clocks need not agree: only changes in the delay are read.
+//
+// # Safety
+// `r` is a valid handle or NULL.
+void punktfunk_rate_frame(RateDriver *r,
+                          uint64_t pts_ns,
+                          int64_t first_packet_ns,
+                          int64_t whole_frame_ns);
+#endif
+
+#if defined(PUNKTFUNK_FEATURE_QUIC)
+// Decode time since the last call: the sum in µs over `count` frames.
+//
+// # Safety
+// `r` is a valid handle or NULL.
+void punktfunk_rate_decode(RateDriver *r, uint64_t sum_us, uint32_t count);
+#endif
+
+#if defined(PUNKTFUNK_FEATURE_QUIC)
+// The decoder fell behind and the client threw its queue away.
+//
+// # Safety
+// `r` is a valid handle or NULL.
+void punktfunk_rate_backlog(RateDriver *r);
+#endif
+
+#if defined(PUNKTFUNK_FEATURE_QUIC)
+// No climb for the next two seconds.
+//
+// # Safety
+// `r` is a valid handle or NULL.
+void punktfunk_rate_hold(RateDriver *r);
+#endif
+
+#if defined(PUNKTFUNK_FEATURE_QUIC)
+// The host's answer to an ask: the rate it now runs at, or 0 when the ask never landed.
+//
+// # Safety
+// `r` is a valid handle or NULL.
+void punktfunk_rate_answer(RateDriver *r, uint32_t asked_kbps, uint32_t kbps);
+#endif
+
+#if defined(PUNKTFUNK_FEATURE_QUIC)
+// Judge what arrived since the last call. Returns the rate to ask the host for, kbps, or 0 to
+// leave it. Call it several times a second.
+//
+// # Safety
+// `r` is a valid handle or NULL; `totals` is readable or NULL.
+uint32_t punktfunk_rate_tick(RateDriver *r, const PunktfunkRateTotals *totals);
 #endif
 
 #ifdef __cplusplus

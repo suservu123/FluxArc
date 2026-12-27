@@ -45,4 +45,86 @@ final class PadAudioTests: XCTestCase {
         }
         XCTAssertGreaterThan(loudest, 0.2)
     }
+
+    func testCoilsOverBluetoothAreCutSmallAndSilenceStaysOffTheLink() {
+        var stream = CoilStream()
+        let loud = [Float](repeating: 0.5, count: 2048)
+        let quiet = [Float](repeating: 0, count: 2048)
+        XCTAssertEqual(stream.push(quiet, gain: 1), [])
+        let chunks = stream.push(loud + loud, gain: 1)
+        XCTAssertEqual(chunks.map(\.count), [128, 128])
+        XCTAssertEqual(chunks[0][0], 63)
+        XCTAssertEqual((0..<6).map { _ in stream.push(quiet, gain: 1).count }, [1, 1, 1, 0, 0, 0])
+        let report = HapticDemo.bluetoothReport(chunks[0][...], index: 17, blocks: 2)
+        XCTAssertEqual(report.count, 142)
+        XCTAssertEqual(report[0], 0x32)
+        XCTAssertEqual(report[10], 63)
+    }
+
+    func testCoilsAndSpeakerShareAReportUnlessTheCoilsLag() throws {
+        var queue = PadSendQueue()
+        let step = PadSendQueue.interval
+        let speech = Speech(full: Array(repeating: 23, count: 120), small: Array(repeating: 7, count: 58))
+        queue.addSpeaker(speech, now: 0)
+        queue.addCoils(Array(0..<128), now: 0)
+        let both = try XCTUnwrap(queue.next(now: 0))
+        XCTAssertEqual(both.count, 206)
+        XCTAssertEqual(both[0], 0x33)
+        XCTAssertEqual(Array(both[11...14]), [0xD2, 64, 0, 1])
+        XCTAssertEqual(Array(both[141...143]), [0xD3, 29, 7])
+        let crc = DualSenseHID.crc32(seed: 0xA2, both[..<202])
+        XCTAssertEqual(Array(both[202...]), withUnsafeBytes(of: crc.littleEndian) { Array($0) })
+        XCTAssertNil(queue.next(now: step), "one report per two blocks")
+
+        queue.addCoils(Array(0..<128), now: 2 * step)
+        queue.addCoils(Array(0..<128), now: 2 * step)
+        queue.addSpeaker(speech, now: 2 * step)
+        XCTAssertEqual(queue.next(now: 2 * step)?.count, 142)
+        XCTAssertEqual(queue.next(now: 4 * step)?.count, 206)
+
+        queue.addSpeaker(speech, now: 6 * step)
+        let alone = try XCTUnwrap(queue.next(now: 6 * step))
+        XCTAssertEqual(alone.count, 142)
+        XCTAssertEqual(Array(alone[11...13]), [0xD3, 60, 23])
+        XCTAssertFalse(queue.pending)
+    }
+
+    func testBacklogExpiresWithoutBursting() throws {
+        var queue = PadSendQueue()
+        for i in 0..<20 { queue.addCoils(Array(repeating: UInt8(i), count: 128), now: 0) }
+        XCTAssertEqual(queue.dropped, 36)
+        XCTAssertEqual(queue.next(now: 0)?[10], 18)
+        XCTAssertNil(queue.next(now: 0.002))
+        XCTAssertNil(queue.next(now: 0.1))
+        XCTAssertFalse(queue.pending)
+    }
+
+    #if os(macOS) && DEBUG
+    func testSilentMixedLink() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["PF_MIXED_BENCH"] == "1")
+        guard let link = BluetoothPad() else { throw XCTSkip("No Bluetooth pad") }
+        link.diagnostics("Silent BT")
+        let start = ProcessInfo.processInfo.systemUptime
+        for i in 0..<188 {
+            link.silentTick(i)
+            while ProcessInfo.processInfo.systemUptime < start + Double(i+1)*PadSendQueue.interval {
+                link.pump()
+                CFRunLoopRunInMode(.defaultMode, 0.001, true)
+            }
+        }
+        if !link.close() { _ = Unmanaged.passRetained(link) }
+        print("SILENT",link.summary(ProcessInfo.processInfo.systemUptime-start, finished:true).summary)
+    }
+    #endif
+
+    func testGameSoundBecomesSpeakerReports() throws {
+        let speaker = try XCTUnwrap(SpeakerReports())
+        XCTAssertEqual(speaker.push([Float](repeating: 0, count: 4096)).count, 0)
+        let tone = (0..<8192).map { 0.5 * sin(Float($0 / 2) * 0.1) }
+        let speech = try XCTUnwrap(speaker.push(tone).first)
+        XCTAssertEqual(speech.full.count, 120)
+        XCTAssertEqual(speech.small.count, 58)
+        XCTAssertNotEqual(speech.full.max(), 0)
+        XCTAssertNotEqual(speech.small.max(), 0)
+    }
 }

@@ -494,7 +494,8 @@ fragment float4 pf_restore_pq(float4 pos [[position]], texture2d<float, access::
 }
 
 // Contrast-adaptive sharpen over MetalFX's output (AMD CAS, 5 taps). It works on encoded values,
-// so an HDR frame is taken to PQ first and this pass replaces pf_restore_pq.
+// so an HDR frame is taken to PQ first and this pass replaces pf_restore_pq. The strength is
+// proportional to `amount`: sharpening also magnifies shimmer on moving edges.
 struct Sharpen { float amount; uint pq; };
 static float3 pf_tap(texture2d<float, access::read> src, int2 p, uint pq) {
     int2 hi = int2(src.get_width(), src.get_height()) - 1;
@@ -510,7 +511,7 @@ fragment float4 pf_sharpen(float4 pos [[position]], texture2d<float, access::rea
     float3 n = pf_tap(src, p + int2(0, -1), s.pq), w = pf_tap(src, p + int2(-1, 0), s.pq);
     float3 e = pf_tap(src, p + int2(1, 0), s.pq), so = pf_tap(src, p + int2(0, 1), s.pq);
     float3 mn = min(c, min(min(n, w), min(e, so))), mx = max(c, max(max(n, w), max(e, so)));
-    float3 k = -sqrt(saturate(min(mn, 1.0 - mx) / max(mx, 1e-4))) / mix(8.0, 5.0, s.amount);
+    float3 k = -sqrt(saturate(min(mn, 1.0 - mx) / max(mx, 1e-4))) / 5.0 * s.amount;
     return float4(saturate((c + (n + w + e + so) * k) / (1.0 + 4.0 * k)), 1.0);
 }
 """
@@ -650,7 +651,6 @@ public final class MetalVideoPresenter {
 
     struct Pipelines {
         let pqScale: PQScalePipelines?
-        /// `pf_sharpen` per drawable format.
         var sharpen: [MTLPixelFormat: MTLRenderPipelineState] = [:]
         let device: MTLDevice
         /// The compiled `shaderSource`: `VrRenderer` builds its own pipelines from it.
@@ -1259,6 +1259,7 @@ public final class MetalVideoPresenter {
         // A skipped pass still stores its untouched tile; a store the pick could cancel would
         // save that write.
         pass.colorAttachments[0].storeAction = .store
+        let drawTime = stage == nil ? nil : drawTimer?.time(pass)
         guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return nil }
         encoder.setRenderPipelineState(stage?.conversion ?? pipeline)
         encoder.setVertexBuffer(uniform, offset: 0, index: 0)
@@ -1297,7 +1298,7 @@ public final class MetalVideoPresenter {
             if presented, cb.gpuEndTime > start {
                 if cb.status == .completed {
                     let cost = cb.gpuEndTime - start
-                    metrics?.recordGPU(cost, status: status)
+                    metrics?.recordGPU(cost, drawing: drawTime?(), status: status)
                 }
                 onGPU?(start, cb.gpuEndTime)
             }
@@ -1537,8 +1538,6 @@ public final class MetalVideoPresenter {
         guard let target = presentTarget(provided: providedDrawable, decodedSize: decodedSize),
               let commandBuffer = queue.makeCommandBuffer()
         else { return false }
-        // MetalFX spatial upscale (macOS): CSC at the decoded size into `stage.input`,
-        // then the scaler writes the drawable. nil → the single direct pass below.
         let stage = spatialStage(decodedSize: decodedSize, target: target.texture, hasDrawable: target.drawable != nil, planar: pipeline === pipelinePlanarHDR)
         let drawTexture = stage?.input ?? target.texture
         let (lumaTexture, uvRects) = lumaForTarget(
@@ -1549,6 +1548,7 @@ public final class MetalVideoPresenter {
         pass.colorAttachments[0].texture = drawTexture
         pass.colorAttachments[0].loadAction = .dontCare // the fullscreen triangle writes every pixel
         pass.colorAttachments[0].storeAction = .store
+        let drawTime = stage == nil ? nil : drawTimer?.time(pass)
         guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else {
             return false
         }
@@ -1596,7 +1596,7 @@ public final class MetalVideoPresenter {
             if cb.status == .error && scaled { failed.withLock { $0 = true } }
             if cb.status == .completed && cb.gpuEndTime > cb.gpuStartTime {
                 let cost = cb.gpuEndTime - cb.gpuStartTime
-                metrics?.recordGPU(cost, status: status)
+                metrics?.recordGPU(cost, drawing: drawTime?(), status: status)
             }
             if let onGPUTime, cb.gpuEndTime > cb.gpuStartTime {
                 onGPUTime(cb.gpuStartTime, cb.gpuEndTime)
@@ -1607,36 +1607,29 @@ public final class MetalVideoPresenter {
         return true
     }
 
-    // MARK: - MetalFX spatial upscale
-
-    /// One frame's upscale stage: the texture the CSC pass draws into at the decoded size, and
-    /// the scale from it into the drawable. Nothing off macOS.
     struct SpatialStage {
         let input: MTLTexture
         let conversion: MTLRenderPipelineState?
         let encodeScale: (MTLCommandBuffer) -> Bool
     }
 
-    /// On when an upscale preset is chosen (Settings → Display, sampled at creation).
-    /// PUNKTFUNK_NO_METALFX=1 forces it off.
     weak var metricsConnection: PunktfunkConnection?
+    private lazy var drawTimer = DrawTimer(device: device)
     private var useSpatial = MetalVideoPresenter.spatialEnabled
     private var scaleRequested = MetalVideoPresenter.spatialEnabled
     private(set) var scaleStatus: ScaleStatus = .init()
     private let scaleFailed = OSAllocatedUnfairLock(initialState: false)
     #if os(macOS)
-    func configureScale(_ preset: UpscaleQuality) {
-        sharpness = Self.storedSharpness()
+    func configureScale(_ preset: UpscaleQuality, upscaler: Upscaler = .metalFX, sharpness: Double = 0,
+                        hz: Double = 60) {
+        anime4K = preset != .off && upscaler == .anime4K ? Anime4K(device: device, hz: hz) : nil
+        self.sharpness = sharpness
         scaleRequested = preset != .off
         useSpatial = scaleRequested &&
             ProcessInfo.processInfo.environment["PUNKTFUNK_NO_METALFX"] != "1"
         if layer.framebufferOnly == useSpatial { layer.framebufferOnly = !useSpatial }
     }
     #endif
-    static let sharpnessKey = "fluxarc.sharpness"
-    static func storedSharpness(_ defaults: UserDefaults = .standard) -> Double {
-        min(max(defaults.object(forKey: sharpnessKey) as? Double ?? 0.5, 0), 1)
-    }
     static var spatialEnabled: Bool {
         #if os(macOS)
         if ProcessInfo.processInfo.environment["PUNKTFUNK_NO_METALFX"] == "1" { return false }
@@ -1659,12 +1652,42 @@ public final class MetalVideoPresenter {
         var key: ScaleKey?
         var failure: String?
     }
-    var sharpness = MetalVideoPresenter.storedSharpness()
+    var sharpness = 0.0
     private let directScale = ScaleCache()
     private let latchScale = ScaleCache()
+    private var anime4K: Anime4K?
 
-    // Each queue reuses only its own textures. SDR10 and PQ can use the very same
-    // drawable format and dimensions, so HDR is part of the key as well.
+    private func anime4KStage(_ upscaler: Anime4K, _ textures: Anime4K.Textures, pixels: (w: Int, h: Int),
+                              target: MTLTexture) -> SpatialStage? {
+        let amount = sharpness
+        let sharpener = amount > 0 ? Self.pipelines?.sharpen[target.pixelFormat] : nil
+        guard upscaler.prepare(textures, .init(iw: pixels.w, ih: pixels.h, ow: target.width, oh: target.height,
+                                               format: layerFormat, separateOutput: sharpener != nil)),
+              let input = textures.input else { return nil }
+        scaleStatus.algorithm = sharpener == nil ? upscaler.name : upscaler.name + " + sharpen"
+        return SpatialStage(input: input, conversion: nil) { buffer in
+            guard upscaler.encode(buffer, textures, to: textures.output ?? target) else { return false }
+            guard let sharpener, let output = textures.output else { return true }
+            return Self.finish(buffer, sharpener, from: output, to: target, sharpness: amount, linear: false)
+        }
+    }
+
+    private static func finish(_ buffer: MTLCommandBuffer, _ state: MTLRenderPipelineState, from source: MTLTexture,
+                               to target: MTLTexture, sharpness: Double, linear: Bool) -> Bool {
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].storeAction = .store
+        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
+        encoder.setRenderPipelineState(state)
+        encoder.setFragmentTexture(source, index: 0)
+        var uniforms = (Float(sharpness), UInt32(linear ? 1 : 0))
+        encoder.setFragmentBytes(&uniforms, length: MemoryLayout.size(ofValue: uniforms), index: 0)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        encoder.endEncoding()
+        return true
+    }
+
     private func spatialStage(decodedSize: CGSize, target: MTLTexture, hasDrawable: Bool,
                               parked: Bool = false, planar: Bool = false) -> SpatialStage? {
         let iw = Int(decodedSize.width), ih = Int(decodedSize.height)
@@ -1692,6 +1715,10 @@ public final class MetalVideoPresenter {
         guard abs(Double(ow) / Double(oh) - Double(iw) / Double(ih)) < 0.01 else { return skip("aspect ratio") }
         guard !scaleFailed.withLock({ $0 }) else { return skip("GPU error") }
         let pq = hdrActive && HdrMode.current == .pq
+        if let anime4K, pq || !hdrActive {
+            return anime4KStage(anime4K, parked ? anime4K.parked : anime4K.direct, pixels: (iw, ih), target: target)
+                ?? skip("texture allocation")
+        }
         let pipelines = pq ? Self.pipelines?.pqScale : nil
         if pq && pipelines == nil { return skip("HDR pipeline") }
         let amount = sharpness
@@ -1721,8 +1748,6 @@ public final class MetalVideoPresenter {
             t.usage = scaler.colorTextureUsage.union([.renderTarget, .shaderRead])
             cache.failure = "texture allocation"
             guard let input = device.makeTexture(descriptor: t) else { return skip("texture allocation") }
-            // IOSurface-backed drawables can be shared. MetalFX requires private
-            // storage even when the drawable advertises all required usage bits.
             if pq || sharpener != nil || target.storageMode != .private || !scaler.outputTextureUsage.isSubset(of: target.usage) {
                 t.width = ow; t.height = oh
                 t.usage = scaler.outputTextureUsage.union(.shaderRead)
@@ -1744,19 +1769,7 @@ public final class MetalVideoPresenter {
         return SpatialStage(input: input, conversion: conversion) { buffer in
             scaler.encode(commandBuffer: buffer)
             if let draw = sharpener ?? pipelines?.restore {
-                let pass = MTLRenderPassDescriptor()
-                pass.colorAttachments[0].texture = target
-                pass.colorAttachments[0].loadAction = .dontCare
-                pass.colorAttachments[0].storeAction = .store
-                guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
-                encoder.setRenderPipelineState(draw)
-                encoder.setFragmentTexture(output, index: 0)
-                if sharpener != nil {
-                    var uniforms = (Float(amount), UInt32(pq ? 1 : 0))
-                    encoder.setFragmentBytes(&uniforms, length: MemoryLayout.size(ofValue: uniforms), index: 0)
-                }
-                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-                encoder.endEncoding()
+                return Self.finish(buffer, draw, from: output, to: target, sharpness: amount, linear: pq)
             } else if output !== target {
                 guard let blit = buffer.makeBlitCommandEncoder() else { return false }
                 blit.copy(from: output, to: target)

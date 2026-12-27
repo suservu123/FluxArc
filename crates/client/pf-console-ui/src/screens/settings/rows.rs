@@ -158,8 +158,6 @@ pub enum RowId {
     Licenses,
     /// Action row: the Games tab's sections, in `CustomizeScreen`.
     LibrarySections,
-    /// Apple only: the Tailscale node inside this app. A switch; the app reads it back from
-    /// `tailnet.enabled` and writes its state to `tailnet.status` for the note.
     Tailnet,
     /// This build's version. Nothing to change.
     Version,
@@ -801,7 +799,6 @@ pub(super) fn extra_bool(s: &pf_client_core::trust::Settings, key: &str, default
         .unwrap_or(default)
 }
 
-/// `Settings::extra` keys the Apple app maps to its Tailscale node (`ConsoleSettings.swift`).
 pub(crate) const TAILNET_KEY: &str = "tailnet.enabled";
 pub(crate) const TAILNET_STATUS_KEY: &str = "tailnet.status";
 

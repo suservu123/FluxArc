@@ -34,6 +34,7 @@ struct SessionFocus {
     var cycleStats: () -> Void
     var toggleQuickActions: () -> Void
     var disconnect: () -> Void
+    var toggleLive: () -> Void = {}
     /// Opens the map of the window's sides for the keyboard. Nil where the device offers one side.
     var splitScreen: (() -> Void)?
 }
@@ -51,6 +52,9 @@ extension FocusedValues {
 
 struct StreamCommands: Commands {
     @FocusedValue(\.sessionFocus) private var session
+    #if os(macOS)
+    @ObservedObject private var live = LiveStatus.shared
+    #endif
 
     /// The ⌃⌥⇧ key equivalent of an item: macOS only (see the file header).
     private func chord(_ key: KeyEquivalent) -> KeyboardShortcut? {
@@ -111,6 +115,11 @@ struct StreamCommands: Commands {
             if let split = session?.splitScreen, let title = WindowSides.words?.title {
                 Button(title) { split() }
             }
+            #endif
+            #if os(macOS)
+            Button("Live Panel") { LivePanelWindow.shared.toggle() }
+            Button(live.isOn ? "End Live" : "Go Live") { session?.toggleLive() }
+                .disabled(session?.isStreaming != true)
             #endif
             Divider()
             Button(L10n.commonDisconnect) { session?.disconnect() }

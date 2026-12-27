@@ -384,8 +384,6 @@ extension SessionModel {
             if action == .ring { pad == nil ? ring.toggleCentred() : ring.chordToggle(pad: pad) }
             return
         }
-        // The exit shortcut (⌃⌥⇧D, the pad chord) leaves, so the Mac stands by and the game stays.
-        // The ring's own "End stream" button still ends the session.
         if slot == .endStream, phase != .down, phase != .up { return leave() }
         let a = ringActions(conn, ring: ring)
         let cfg = ringConfig

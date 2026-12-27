@@ -1623,7 +1623,13 @@ impl NativeClient {
         acc.count += 1;
     }
 
-    /// Request a short pause in upward exploration on this connection only.
+    pub fn known_link_kbps(&self) -> u32 {
+        match *self.shared.link.lock().unwrap() {
+            (_, crate::abr::LinkSource::Floor) => 0,
+            (kbps, _) => kbps,
+        }
+    }
+
     pub fn hold_bitrate_growth(&self) {
         self.shared.decode_lat.lock().unwrap().hold_growth = true;
     }

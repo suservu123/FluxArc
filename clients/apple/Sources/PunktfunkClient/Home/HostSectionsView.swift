@@ -1,5 +1,5 @@
-// A saved host's page as sections beside a sidebar: the Mac's host window, the iPad's host
-// sheet and the TV's pushed page. Acts that belong to the grid (connect, browse, wake, pair) go
+// A saved host's page as sections: tabs in the Mac's host panel, beside a sidebar in the iPad's
+// host sheet and the TV's pushed page. Acts that belong to the grid (connect, browse, wake, pair) go
 // back through `handOff`, which closes the page; edits, power, logs and the speed test stay on it.
 
 import PunktfunkKit
@@ -56,26 +56,26 @@ struct HostSectionsView: View {
         Group {
             #if os(tvOS)
             tvContent
+            #elseif os(macOS)
+            VStack(spacing: 0) {
+                DS.GlassTabs(
+                    items: sections.map { .init(id: $0, title: $0 == .speedTest ? "Speed" : "\($0.title)", symbol: $0.symbol) },
+                    selection: $section, compact: true)
+                sectionPane.scrollContentBackground(.hidden)
+            }
             #else
             NavigationSplitView {
                 List(sections, selection: sectionSelection) { section in
                     Label(section.title, systemImage: section.symbol)
                 }
-                #if os(macOS)
-                .navigationSplitViewColumnWidth(min: 150, ideal: 170, max: 220)
-                #else
                 .navigationTitle(store.hosts.first { $0.id == hostID }?.displayName ?? "")
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(L10n.commonDone) { dismiss() }
                     }
                 }
-                #endif
             } detail: {
                 sectionPane
-                    #if os(macOS)
-                    .navigationSubtitle(section.title)
-                    #endif
             }
             #endif
         }

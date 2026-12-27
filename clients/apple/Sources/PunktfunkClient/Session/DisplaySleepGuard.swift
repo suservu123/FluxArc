@@ -56,7 +56,7 @@ final class DisplaySleepGuard {
             }
             activity = ProcessInfo.processInfo.beginActivity(
                 options: options,
-                reason: "Punktfunk streaming session")
+                reason: "FluxArc streaming session")
             declareUserActivity()
             let timer = Timer.scheduledTimer(withTimeInterval: Self.heartbeatInterval, repeats: true) {
                 [weak self] _ in
@@ -106,7 +106,7 @@ final class DisplaySleepGuard {
         /// this Mac's own display, which is what a stream being watched here is.
         private func declareUserActivity() {
             IOPMAssertionDeclareUserActivity(
-                "Punktfunk streaming session" as CFString,
+                "FluxArc streaming session" as CFString,
                 kIOPMUserActiveLocal,
                 &userActivityAssertion)
         }

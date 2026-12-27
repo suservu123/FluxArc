@@ -36,6 +36,9 @@ mod demo;
 
 mod psvr2;
 
+#[cfg(feature = "quic")]
+mod rate;
+
 // The loopback host behind `punktfunk_demo_host_*`. Safe Rust, like core.
 /// cbindgen:ignore
 #[cfg(feature = "quic")]
@@ -47,6 +50,8 @@ pub use connection::*;
 #[cfg(feature = "quic")]
 pub use demo::*;
 pub use psvr2::*;
+#[cfg(feature = "quic")]
+pub use rate::*;
 pub use reanchor::*;
 pub use session::*;
 

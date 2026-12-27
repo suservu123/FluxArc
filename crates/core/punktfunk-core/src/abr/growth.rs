@@ -142,14 +142,10 @@ pub(super) fn climb_step(current_kbps: u32, cap_kbps: u32, slow_start: bool) -> 
     }
 }
 
-/// Limit upward exploration relative to the acknowledged rate, including
-/// high-rate PyroWave sessions. Leave congestion cuts and bring-up alone.
 pub(super) fn smooth_step(current: u32, cap: u32, probing: bool) -> u32 {
     if !probing {
         return climb_step(current, cap, false);
     }
-    // Keep small starts responsive, then bound the jump to 50 Mbps.
-    // At >250 Mbps use 20% so high-rate codecs can still reach their pin.
     let step = current.min(50_000.max(current / 5)).max(1);
     current.saturating_add(step).min(cap)
 }

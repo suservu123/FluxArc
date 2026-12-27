@@ -24,11 +24,15 @@ public struct EffectiveSettings: Equatable, Sendable {
     /// PyroWave quality, bits per pixel (`DefaultsKey.pyrowaveBpp`).
     public var pyrowaveBpp = SettingDefault.pyrowaveBpp
     public var renderScale = SettingDefault.renderScale
-    /// The upscale preset's divisor (macOS; 1 elsewhere and when off).
     public var upscaleFactor = 1.0
     public var upscaleQuality = UpscaleQuality.off
+    public var upscaler = Upscaler.metalFX
+    public var sharpness = 0.0
+    /// The live values a game's own choices replaced, for the ones set back to Inherit.
+    public var inheritedLive: LiveSettings?
+    public var rumbleStrength: Double?
+    public var triggerStrength: Double?
     public var competitive = false
-    /// What the host is asked to render: the user's scale shrunk by the upscale preset.
     public var effectiveRenderScale: Double { RenderScale.sanitize(renderScale / upscaleFactor) }
     /// A `VideoFit` raw value; unknown reads as fit.
     public var videoFit = SettingDefault.videoFit
@@ -122,6 +126,8 @@ public struct EffectiveSettings: Equatable, Sendable {
         #if os(macOS)
         upscaleQuality = UpscaleQuality.stored(defaults)
         upscaleFactor = upscaleQuality.factor
+        upscaler = Upscaler.stored(defaults)
+        sharpness = Upscaler.storedSharpness(defaults)
         #endif
         videoFit = str(DefaultsKey.videoFit, videoFit)
         screens = str(DefaultsKey.screens, screens)
@@ -254,9 +260,13 @@ public struct EffectiveSettings: Equatable, Sendable {
     /// never a blocked connect (§4.4).
     public static func resolve(
         host: StoredHost?, selection: PresetSelection = .inherit, launch: String? = nil,
-        catalog: PresetCatalog? = nil, defaults: UserDefaults = .standard
+        catalog: PresetCatalog? = nil, display: String? = nil, defaults: UserDefaults = .standard
     ) -> EffectiveSettings {
-        let base = EffectiveSettings(defaults: defaults)
+        var base = EffectiveSettings(defaults: defaults)
+        let screen = MacGameOverrides.load(display: display, defaults: defaults)
+        let scale = base.upscaleFactor
+        screen.apply(to: &base)
+        if screen.upscale == nil { base.upscaleFactor = scale }
         let preset: StreamPreset? = {
             switch selection {
             case .defaults:
@@ -405,6 +415,11 @@ public enum PresetSelection: Hashable, Sendable {
 
 /// A refresh rate to the millihertz, as the core's `Mode` carries it: 59 940 for 59.94 Hz.
 public enum RefreshRate {
+    public static let customFloor = 24
+    public static func custom(_ hz: Int, panelMax: Int) -> Int {
+        max(customFloor, min(hz, panelMax))
+    }
+
     /// Whole hertz of `milliHz`, rounded: 60 for 59 940.
     public static func whole(milliHz: Int) -> Int { (milliHz + 500) / 1000 }
 

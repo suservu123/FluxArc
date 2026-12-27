@@ -87,5 +87,13 @@ final class DualSenseHIDTests: XCTestCase {
         XCTAssertEqual(DualSenseHID.preferredIndex(among: [nil, nil], preferring: nil), 0)
         XCTAssertNil(DualSenseHID.preferredIndex(among: [], preferring: nil))
     }
+
+    func testAUsbReportIsPaddedToWhatThePadDeclares() {
+        let report = DualSenseHID.usbMicReport(mode: 1)
+        XCTAssertEqual(DualSenseHID.padded(report, to: 64).count, 64)
+        XCTAssertEqual(DualSenseHID.padded(report, to: 48), report)
+        let bluetooth = DualSenseHID.bluetoothMicReport(mode: 1)
+        XCTAssertEqual(DualSenseHID.padded(bluetooth, to: 547), bluetooth)
+    }
 }
 #endif

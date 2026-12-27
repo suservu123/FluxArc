@@ -537,6 +537,7 @@ public final class InputCapture {
     private func emitKey(_ vk: UInt32, down: Bool) {
         let layout = ModifierLayout(rawValue: connection.settings.modifierLayout) ?? .mac
         connection.send(.key(Self.applyModifierLayout(vk, layout), down: down))
+        noteDelay(.keyboard)
         if !down, !Self.modifierKeyVKs.contains(vk) { onKeyLifted?() }
     }
 
@@ -588,6 +589,7 @@ public final class InputCapture {
                 "button \(button, privacy: .public) \(pressed ? "down" : "up", privacy: .public) sent")
         }
         connection.send(.mouseButton(button, down: pressed))
+        noteDelay(.mouse)
     }
 
     /// NSEvent button path (macOS): StreamLayerView's local mouse monitor routes physical
@@ -866,6 +868,7 @@ public final class InputCapture {
         residualY = fy - iy
         guard ix != 0 || iy != 0 else { return }
         connection.send(.mouseCounts(dx: Int32(ix), dy: Int32(iy)))
+        noteDelay(.mouse)
         if inputDebug {
             // High-rate — log a rolling count + the last delta once per second, not per event.
             motionDebugCount += 1
@@ -890,6 +893,15 @@ public final class InputCapture {
         guard forwarding, !gcMouseForwarding else { return }
         connection.send(.mouseMoveAbs(
             x: x, y: y, surfaceWidth: surfaceWidth, surfaceHeight: surfaceHeight, screen: screen))
+        noteDelay(.mouse)
+    }
+
+    private func noteDelay(_ device: InputDelay.Device) {
+        #if os(macOS)
+        guard let event = NSApp?.currentEvent,
+              [.keyDown, .keyUp, .flagsChanged].contains(event.type) == (device == .keyboard) else { return }
+        connection.noteInput(device, event: event.timestamp)
+        #endif
     }
 
     /// Forward a scroll sample as normalized `InputKind::Scroll` events — positive = up /

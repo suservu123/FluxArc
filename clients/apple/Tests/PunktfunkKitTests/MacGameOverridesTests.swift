@@ -72,3 +72,89 @@ final class MacGameOverridesTests: XCTestCase {
         XCTAssertEqual(mode.hz, 60)
     }
 }
+#if os(macOS)
+final class MacGameStreamOverridesTests: XCTestCase {
+    func testTheStreamChoicesApplyAndTheOutputSizeStaysTheOutput() {
+        let defaults = UserDefaults(suiteName: "MacGameStreamOverridesTests")!
+        defaults.removePersistentDomain(forName: "MacGameStreamOverridesTests")
+        let host = UUID()
+        var game = MacGameOverrides()
+        game.resolution = .init(width: 3456, height: 2234)
+        game.refreshHz = 60
+        game.codec = "hevc"
+        game.upscale = UpscaleQuality.quality.rawValue
+        game.audioChannels = 6
+        game.enable444 = false
+        game.save(hostID: host, gameID: "g", defaults: defaults)
+
+        var effective = EffectiveSettings()
+        effective.enable444 = true
+        MacGameOverrides.apply(to: &effective, hostID: host, gameID: "g", defaults: defaults)
+        XCTAssertEqual(effective.refreshHz, 60)
+        XCTAssertEqual(effective.codec, "hevc")
+        XCTAssertEqual(effective.upscaleQuality, .quality)
+        XCTAssertEqual(effective.upscaleFactor, 1.5)
+        XCTAssertEqual(effective.width, 3456)
+        XCTAssertEqual(effective.audioChannels, 6)
+        XCTAssertFalse(effective.enable444)
+    }
+
+    func testResumeTakesOnlyTheLiveChoices() {
+        let name = "MacGameLiveTests"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let host = UUID()
+        var game = MacGameOverrides()
+        game.upscaler = Upscaler.anime4K.rawValue
+        game.sharpness = 0.5
+        game.save(hostID: host, gameID: "g", defaults: defaults)
+        var session = EffectiveSettings()
+        session.allowVRR = true
+        session.inheritedLive = session.live
+        MacGameOverrides.apply(to: &session, hostID: host, gameID: "g", defaults: defaults)
+        XCTAssertEqual(session.upscaler, .anime4K)
+
+        let started = session
+        game.upscaler = nil
+        game.sharpness = nil
+        game.allowVRR = false
+        game.refreshHz = 60
+        game.codec = "hevc"
+        game.applyLive(to: &session)
+        XCTAssertEqual(session.upscaler, .metalFX)
+        XCTAssertEqual(session.sharpness, 0)
+        XCTAssertFalse(session.allowVRR)
+        session.live = started.live
+        XCTAssertEqual(session, started)
+    }
+
+    func testAnOldSavedChoiceStillLoads() throws {
+        let old = Data(#"{"bitrateKbps":5000}"#.utf8)
+        let value = try JSONDecoder().decode(MacGameOverrides.self, from: old)
+        XCTAssertEqual(value.bitrateKbps, 5000)
+        XCTAssertNil(value.codec)
+        XCTAssertNil(value.upscale)
+    }
+}
+#endif
+#if os(macOS)
+final class DisplayProfileTests: XCTestCase {
+    func testADisplaysChoicesSitUnderTheResolvedSettings() {
+        let name = "DisplayProfileTests"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        var screen = MacGameOverrides()
+        screen.refreshHz = 165
+        screen.upscale = UpscaleQuality.balanced.rawValue
+        screen.save(display: "A", defaults: defaults)
+
+        let on = EffectiveSettings.resolve(host: nil, selection: .defaults, display: "A", defaults: defaults)
+        XCTAssertEqual(on.refreshHz, 165)
+        XCTAssertEqual(on.upscaleFactor, 1.7)
+        let other = EffectiveSettings.resolve(host: nil, selection: .defaults, display: "B", defaults: defaults)
+        XCTAssertNotEqual(other.refreshHz, 165)
+        MacGameOverrides().save(display: "A", defaults: defaults)
+        XCTAssertEqual(MacGameOverrides.load(display: "A", defaults: defaults), MacGameOverrides())
+    }
+}
+#endif

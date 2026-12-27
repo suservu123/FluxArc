@@ -225,8 +225,11 @@ final class HostStore: ObservableObject {
             return false
         }
         let live = discovery.hosts.first { target.matches($0) }
-        let order = target.probeOrder(
+        var order = target.probeOrder(
             advert: live.map { HostEndpoint(address: $0.host, port: $0.port) })
+        #if os(macOS)
+        if target.keepAddress != true { order = HostRoute.lanFirst(order) }
+        #endif
         for round in [order.first, order.rest] {
             guard let at = await Self.firstAnswering(round, pin: pin) else { continue }
             updateAddress(host.id, address: at.address, port: at.port)
@@ -302,15 +305,7 @@ final class HostStore: ObservableObject {
     /// Seconds between presence laps.
     private static let presencePeriod: TimeInterval = 10
 
-    #if os(macOS)
-    // Only a completed negative probe establishes an offline baseline.
-    private var previouslyOffline: Set<StoredHost.ID> = []
-    #endif
-
     private func sweepOnce(discovery: HostDiscovery) async {
-        #if os(macOS)
-        let probed = Set(hosts.map(\.id))
-        #endif
         var online: Set<StoredHost.ID> = []
         await withTaskGroup(of: (StoredHost.ID, Bool).self) { group in
             for host in hosts {
@@ -321,12 +316,6 @@ final class HostStore: ObservableObject {
                 if !probedOnline.contains(id) { probedOnline.insert(id) }
             }
         }
-        #if os(macOS)
-        for host in hosts where online.contains(host.id) && previouslyOffline.contains(host.id) {
-            StreamNotifications.hostOnline(host.displayName, id: host.id)
-        }
-        previouslyOffline = probed.subtracting(online)
-        #endif
         // An unchanged set publishes nothing: every screen watching the store redraws on a publish.
         if online != probedOnline { probedOnline = online }
     }
@@ -343,8 +332,6 @@ final class HostStore: ObservableObject {
         discovery: HostDiscovery, power: HostPowerStore, nowPlaying: NowPlayingStore
     ) async {
         while !Task.isCancelled {
-            // A stream is running: no sweep and no per-host refreshes, so nothing but the stream
-            // uses the link (and the Wi-Fi radio) until it ends. Cards keep their last answer.
             if SessionModel.anyStreaming {
                 try? await Task.sleep(for: .seconds(Self.presencePeriod))
                 continue

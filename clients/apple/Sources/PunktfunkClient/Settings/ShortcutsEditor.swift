@@ -221,7 +221,7 @@ private struct ShortcutSheet: View {
                 Button(L10n.shortcutsReplace, role: .destructive) { commit(replacing: replacing) }
                 Button(L10n.commonCancel, role: .cancel) {}
             }
-            .sheet(isPresented: $picking) { actionPicker }
+            .sheet(isPresented: $picking) { actionPicker.dsSheetGlass() }
             .sheet(isPresented: $choosing) {
                 ChooseGrid(trigger: $trigger)
                     #if os(macOS)

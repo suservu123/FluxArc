@@ -40,7 +40,7 @@ struct HostOverrideBadge: View {
             .foregroundStyle(.primary)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
-            .background(.ultraThinMaterial, in: Capsule())
+            .glassBackground(Capsule())
             .padding(6)
             .help(line)
             .accessibilityLabel(line)
@@ -223,6 +223,7 @@ struct PosterImage: View {
     /// The shelf's `artRound`: when it moves on, a poster whose candidates all failed walks them
     /// again.
     var round = 0
+    var tintsWindow = false
     @State private var index = 0
     @State private var image: PlatformImage?
     @Environment(\.displayScale) private var displayScale
@@ -284,6 +285,11 @@ struct PosterImage: View {
         .clipped()
         .task(id: LoadKey(index: index, hasLoader: loader != nil)) { await loadCurrent() }
         .onChange(of: round) { if image == nil, index >= candidates.count { index = 0 } }
+        #if os(macOS)
+        .onChange(of: tintsWindow) {
+            if tintsWindow, let shown = image ?? PosterMemory.image(memoryKey) { Ambience.shared.take(shown) }
+        }
+        #endif
     }
 
     /// Takes the poster from memory, or fetches and decodes the current candidate. Every
@@ -399,7 +405,7 @@ struct LibraryDesktopTile: View {
             .frame(width: m.width, alignment: .leading)
             .frame(minHeight: m.height, idealHeight: m.height)
             #if !os(tvOS)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .glassBackground(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(.quaternary, lineWidth: 1)

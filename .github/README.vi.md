@@ -15,10 +15,9 @@ https://github.com/user-attachments/assets/12567d99-c6aa-4f84-94bc-22184a80dcf3
 </div>
 
 > [!NOTE]
-> Ảnh và video là của **bản sắp tới**, dùng tên máy và game mẫu.
-> Tính năng có dấu `bản sắp tới` nằm trong bản đó, bản đang cho tải chưa có.
+> Ảnh và video dùng tên máy và game mẫu.
 
-## Test mọi tay cầm trước khi chơi `bản sắp tới`
+## Test mọi tay cầm trước khi chơi
 
 <img src="fluxarc/controllers.webp" width="900" alt="Model DualSense Edge, Xbox Elite 2 và Steam Controller xoay trong lúc từng motor rung chạy">
 
@@ -36,7 +35,7 @@ Vào **Settings → Controllers**, giữ **○ / B** 2 giây. Model 3D sẽ làm
 
 Game từ Steam, Heroic, GOG và giả lập nằm chung một thư viện. Chơi tiếp game đang mở, hoặc đặt riêng độ phân giải, codec và bitrate cho từng game.
 
-## Ngồi sofa vẫn làm được hết `bản sắp tới`
+## Ngồi sofa vẫn làm được hết
 
 <img src="fluxarc/keyboard.png" width="900" alt="Bàn phím ảo mở từ tay cầm">
 
@@ -48,7 +47,7 @@ Game từ Steam, Heroic, GOG và giả lập nằm chung một thư viện. Chơ
 
 PC gửi hình nhỏ hơn, máy Mac phóng nét lại cho màn Retina bằng **MetalFX** của Apple. Dùng được với SDR và HDR, chạy theo tốc độ khung của stream, có thanh chỉnh độ nét.
 
-Muốn nhiều chi tiết hơn? Chọn **Anime4K** `bản sắp tới`. Trong phép thử của mình nó giống hình gốc hơn, đổi lại dùng nhiều GPU hơn.
+Muốn nhiều chi tiết hơn? Chọn **Anime4K**. Trong phép thử của mình nó giống hình gốc hơn, đổi lại dùng nhiều GPU hơn.
 
 Bật **Upscaling** trong Settings → Display.
 
@@ -66,7 +65,19 @@ Nhìn bình thường hai bên gần như giống nhau. Soi gần thì sợi lư
 
 Video 4K được thu nhỏ còn 1920×1080 rồi phóng lên 3840×2160 bằng đúng mã MetalFX và Anime4K mà FluxArc dùng. Ở ba khung hình, Anime4K gần hình gốc hơn từ 1,3 đến 1,8 dB. Hình lấy từ video quay sẵn, không quay từ một phiên stream.
 
-Bạn cũng chọn được độ phân giải, codec và ở bản sắp tới, tự nhập tần số quét.
+Bạn cũng chọn được độ phân giải, codec và tự nhập tần số quét.
+
+## Biết chậm ở đâu
+
+<img src="fluxarc/overlay.png" width="900" alt="Bảng thông số khi stream ở nhiều cỡ, tách thời gian khung hình, độ trễ hình và độ trễ điều khiển">
+
+Bảng thông số tách **thời gian khung hình**, **độ trễ hình** và **độ trễ điều khiển** thành từng phần, nhìn là biết chậm do PC, do mạng hay do Mac. Số trong ảnh là số mẫu.
+
+## Giao diện theo mùa
+
+<img src="fluxarc/holidays.webp" width="900" alt="Theme ngày lễ chuyển động: Tết, Songkran, Giỗ Tổ, Diwali, Lễ người chết Mexico, Lễ Tạ ơn và Trung thu">
+
+Chọn một theme trơn, hoặc để FluxArc tự đổi sang theme chuyển động khi tới ngày lễ: Tết có lịch âm đếm ngược, năm mới, Halloween, Giáng sinh và nhiều lễ khác. Tắt được trong Settings.
 
 ## Còn gì nữa
 
@@ -74,9 +85,9 @@ Bạn cũng chọn được độ phân giải, codec và ở bản sắp tới,
 |---|---|
 | **Nhìn là biết máy nào sẵn sàng** | Đang bật hay ngủ, đi LAN hay Tailscale, tốc độ bao nhiêu. Bật, ngủ, tắt máy ngay trên thẻ. |
 | **Có sẵn Tailscale** | Đăng nhập trong app để chơi khi xa nhà. Chỉ ảnh hưởng FluxArc. |
-| **Phát trực tiếp** `bản sắp tới` | Gửi game, camera và mic lên nhiều nền tảng cùng lúc. |
-| **Máy Moonlight** `bản sắp tới` | Thêm máy Sunshine và GameStream cạnh máy Punktfunk. Mới hỗ trợ bước đầu. |
-| **Ảnh nền của bạn** `bản sắp tới` | Lấp đầy, vừa khung hoặc kéo giãn. Ảnh nhỏ được phóng nét bằng MetalFX. |
+| **Phát trực tiếp** | Gửi game, camera và mic lên nhiều nền tảng cùng lúc. |
+| **Máy Moonlight** | Thêm máy Sunshine và GameStream cạnh máy Punktfunk. Bitrate tự động tăng giảm với máy cho phép. Mới hỗ trợ bước đầu. |
+| **Bitrate tự động ổn định hơn** | Giữ mức khi hình đứng yên hoặc mạng khựng ngắn, tự đo lại đường truyền khi mất số đo. |
 | **Đỡ rớt khi Wi-Fi yếu** | Mất một gói không làm rớt đường Tailscale, kết nối lại vẫn giữ game đang mở. |
 
 ## Cài đặt
@@ -90,7 +101,7 @@ Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
 ## Cần biết
 
 - Phần mềm mới, chỉ thử trên một máy Mac. Không thuộc dự án Punktfunk: lỗi của FluxArc xin báo ở đây.
-- Cùng giấy phép với Punktfunk ([MIT](../LICENSE-MIT) hoặc [Apache-2.0](../LICENSE-APACHE)). Có dùng [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause) và [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
+- Cùng giấy phép với Punktfunk ([MIT](../LICENSE-MIT) hoặc [Apache-2.0](../LICENSE-APACHE)). Có dùng [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause), [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c) (GPL-3.0, nên cả app được phát hành theo GPL-3.0) và [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
 - Nhạc: làm riêng cho trang này.
 - Cảnh game và tiếng game: [Back 4 Blood - Game Awards Gameplay Demo](https://commons.wikimedia.org/wiki/File:Back_4_Blood_-_Game_Awards_Gameplay_Demo.webm) của kênh Back 4 Blood, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Đã cắt ngắn, thu nhỏ, phóng lại và thêm vạch so sánh, nhãn chữ. Back 4 Blood thuộc về chủ sở hữu của nó, không liên quan tới FluxArc.
 - Model 3D trong ảnh, đều theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) và đã tách thành các phần chuyển động: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) của AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) của umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) của Ranguel.

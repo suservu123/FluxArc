@@ -15,6 +15,7 @@
 
 #if os(macOS)
 import Foundation
+import GameController
 import IOKit
 import IOKit.hid
 import os
@@ -90,6 +91,37 @@ final class DualSenseHID {
         return ids.indices.min { (ids[$0] ?? .max) < (ids[$1] ?? .max) }
     }
 
+    static func match(name: String, rank: Int, among pads: [(id: UInt32, product: String)]) -> UInt32? {
+        var same = pads.filter { $0.product == name }
+        if same.isEmpty { same = pads }
+        let ids = same.map(\.id).sorted()
+        return ids.indices.contains(rank) ? ids[rank] : nil
+    }
+
+    static func locationID(for controller: GCController) -> UInt32? {
+        guard controller.extendedGamepad is GCDualSenseGamepad else { return nil }
+        let name = controller.vendorName ?? ""
+        let peers = GCController.controllers().filter {
+            $0.extendedGamepad is GCDualSenseGamepad && ($0.vendorName ?? "") == name
+        }
+        let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
+        let pads = devices(in: manager, at: nil).compactMap { dev in
+            locationID(of: dev).map {
+                (id: $0, product: IOHIDDeviceGetProperty(dev, kIOHIDProductKey as CFString) as? String ?? "")
+            }
+        }
+        IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone))
+        return match(name: name, rank: peers.firstIndex { $0 === controller } ?? 0, among: pads)
+    }
+
+    static func devices(in manager: IOHIDManager, at location: UInt32?) -> [IOHIDDevice] {
+        IOHIDManagerSetDeviceMatchingMultiple(manager, productMatches as CFArray)
+        guard IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone)) == kIOReturnSuccess
+        else { return [] }
+        let all = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice> ?? []
+        return all.filter { location == nil || locationID(of: $0) == location }
+    }
+
     /// Pick the device to drive from everything attached (see [`preferredIndex`]).
     static func pick(_ devices: Set<IOHIDDevice>, preferring wanted: UInt32?) -> IOHIDDevice? {
         let ordered = Array(devices)
@@ -151,6 +183,7 @@ final class DualSenseHID {
 
     private func send(_ report: [UInt8]) -> Bool {
         guard let dev = device else { return false }
+        let report = Self.fitted(report, to: dev)
         let rc = report.withUnsafeBufferPointer { buf in
             IOHIDDeviceSetReport(
                 dev, kIOHIDReportTypeOutput, CFIndex(report[0]), buf.baseAddress!, buf.count)
@@ -201,6 +234,36 @@ final class DualSenseHID {
     }
 
     /// flag1 bit 0 (mic-mute LED enable) and `mute_button_led` at payload offset 8.
+    /// The pad's own echo cancel (0x04) and noise cancel (0x08) for its mic, in the audio control
+    /// byte. Every other write of that byte has to keep these two bits.
+    static let micFilterBits: UInt8 = 0x0C
+
+    @discardableResult
+    func micFilter() -> Bool {
+        let fill = { (d: inout [UInt8], base: Int) in
+            d[base] = 0x80
+            d[base + 7] = Self.micFilterBits
+        }
+        return send(bluetooth ? Self.bluetoothFrame(fill) : Self.usbFrame(fill))
+    }
+
+    func bluetoothMicOff() {
+        if bluetooth { _ = send(Self.bluetoothMicStreamReport(on: false, sequence: 0)) }
+    }
+
+    static func bluetoothMicStreamReport(on: Bool, sequence: UInt8) -> [UInt8] {
+        var report = [UInt8](repeating: 0, count: 142)
+        report[0] = 0x32
+        report[1] = sequence << 4
+        report[2] = 0x91
+        report[3] = 1
+        report[4] = on ? 0x03 : 0x02
+        let end = report.count - 4
+        let crc = crc32(seed: 0xA2, report[0..<end])
+        for i in 0..<4 { report[end + i] = UInt8(truncatingIfNeeded: crc >> (8 * i)) }
+        return report
+    }
+
     private static func fillMicLED(_ data: inout [UInt8], at base: Int, mode: UInt8) {
         data[base + 1] = 0x01
         data[base + 8] = mode
@@ -215,6 +278,18 @@ final class DualSenseHID {
     }
 
     /// USB report 0x02: the payload starts at byte 1.
+    /// An Edge on USB stalls on anything shorter than the 64 bytes it declares; a DualSense
+    /// declares 48. Bluetooth reports are checksummed and go as they are.
+    static func fitted(_ report: [UInt8], to device: IOHIDDevice) -> [UInt8] {
+        let size = IOHIDDeviceGetProperty(device, kIOHIDMaxOutputReportSizeKey as CFString) as? Int
+        return padded(report, to: size ?? 0)
+    }
+
+    static func padded(_ report: [UInt8], to size: Int) -> [UInt8] {
+        guard report.first == 0x02, report.count < size else { return report }
+        return report + [UInt8](repeating: 0, count: size - report.count)
+    }
+
     private static func usbFrame(_ fill: (inout [UInt8], Int) -> Void) -> [UInt8] {
         var d = [UInt8](repeating: 0, count: 48)
         d[0] = 0x02 // report id
@@ -223,7 +298,7 @@ final class DualSenseHID {
     }
 
     /// Bluetooth report 0x31: the payload starts at byte 3, CRC32 in the last four.
-    private static func bluetoothFrame(_ fill: (inout [UInt8], Int) -> Void) -> [UInt8] {
+    static func bluetoothFrame(_ fill: (inout [UInt8], Int) -> Void) -> [UInt8] {
         var d = [UInt8](repeating: 0, count: 78)
         d[0] = 0x31 // report id
         d[1] = 0x00 // seq/tag (static, as SDL)

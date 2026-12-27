@@ -41,6 +41,8 @@ pub(super) struct RxGap {
     last_report: Option<Instant>,
     /// Longest silence since [`RxGap::take_max_silence`], reported or not.
     max_silence: Duration,
+    /// The wire was silent, not this thread away, since [`Self::take_silent`].
+    silent: bool,
 }
 
 impl RxGap {
@@ -55,7 +57,12 @@ impl RxGap {
             cadence: None,
             last_report: None,
             max_silence: Duration::ZERO,
+            silent: false,
         }
+    }
+
+    pub(super) fn take_silent(&mut self) -> bool {
+        std::mem::take(&mut self.silent)
     }
 
     /// The longest silence that ended since the last call. One still open is not in it yet.
@@ -92,6 +99,7 @@ impl RxGap {
         if silence < threshold {
             return None;
         }
+        self.silent |= unpolled * 2 < silence;
         if self
             .last_report
             .is_some_and(|t| now.saturating_duration_since(t) < REPORT_MIN_GAP)

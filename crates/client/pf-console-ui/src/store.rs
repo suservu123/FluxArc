@@ -163,8 +163,6 @@ struct SnapshotInner {
     known_hosts: Arc<KnownHosts>,
     /// Bumped on every `save`. The host compares against what it last persisted.
     saved_gen: u64,
-    /// Bumped on every `set`: the host pushed a new document, which the shell reloads. Apart
-    /// from `saved_gen` so a push never reads as a save the host must persist.
     pushed_gen: u64,
 }
 
@@ -181,8 +179,6 @@ impl SnapshotStore {
         }
     }
 
-    /// Replace what the shell will load next. Does not bump `saved_gen`, but the shell sees
-    /// the change and reloads, so a row's note the host rewrote shows at once.
     pub fn set(&self, settings: Settings) {
         let mut g = self.inner.lock().unwrap();
         g.settings = settings;

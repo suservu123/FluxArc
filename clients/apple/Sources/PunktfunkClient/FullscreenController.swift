@@ -23,6 +23,7 @@ struct FullscreenController: NSViewRepresentable {
     let stream: CGSize?
     /// Input is captured, so the traffic lights hide with the pointer.
     let captured: Bool
+    var standby = false
     /// The session opens a window on each display. Without separate Spaces a native fullscreen
     /// blanks every other display, so the stream takes the panel instead.
     let spansDisplays: Bool
@@ -69,6 +70,7 @@ struct FullscreenController: NSViewRepresentable {
         let want = active
         let stream = stream
         let captured = captured
+        let coversHome = stream != nil && !standby
         let sharesSpace = spansDisplays && NSScreen.screens.count > 1
             && !NSScreen.screensHaveSeparateSpaces
         let isFullscreen = $isFullscreen
@@ -78,7 +80,12 @@ struct FullscreenController: NSViewRepresentable {
         DispatchQueue.main.async {
             guard let window = view.window else { return }
             observeTransitions(of: window, coordinator: coordinator)
-            defer { Self.applyChrome(window, streaming: stream != nil, captured: captured, edge: edge) }
+            defer {
+                Self.applyChrome(window, streaming: stream != nil, captured: captured, edge: edge)
+                if let toolbar = window.toolbar, toolbar.isVisible == coversHome {
+                    toolbar.isVisible = !coversHome
+                }
+            }
             let isFull = window.styleMask.contains(.fullScreen)
             if isFullscreen.wrappedValue != isFull { isFullscreen.wrappedValue = isFull }
             if edge.stream != stream {

@@ -3,6 +3,9 @@
 // Apple-only chrome (the tvOS access line, the capture hints, the buttons). `.off` never
 // reaches this view (StreamScene and the curve's HUD attachment mount it only above `.off`).
 
+#if os(macOS)
+import GameController
+#endif
 import PunktfunkKit
 import SwiftUI
 #if canImport(UIKit)
@@ -23,6 +26,9 @@ struct StreamHUDView: View {
         // .off is gated upstream (StreamScene and the curve's attachment mount the HUD only
         // when the tier is on) — render nothing if it ever slips through.
         if verbosity != .off {
+            #if os(macOS)
+            readout
+            #else
             // ONE shared glass card wraps the tier-dependent content, so a verbosity change MORPHS
             // this card — its frame (and, on iOS, its clamped corner) animate to the new size — rather
             // than cross-fading a whole new card in. Only the inner content switches per tier.
@@ -30,8 +36,36 @@ struct StreamHUDView: View {
                 .padding(cardPadding)
                 .glassBackground(cardShape)
                 .padding(edgeInset)
+            #endif
         }
     }
+
+    #if os(macOS)
+    private var leaveHint: String {
+        let keys = L10n.appleHudDisconnectKeys(keys: "⌃⌥⇧D")
+        return GCController.controllers().isEmpty ? keys : keys + " · " + model.exitHintText
+    }
+
+    @ViewBuilder private var readout: some View {
+        if let readout = model.readout {
+            VStack(alignment: .leading, spacing: 4) {
+                StreamOverlay(readout: readout, verbosity: verbosity, leaveHint: leaveHint, scale: scale)
+                ForEach(Array(model.hudLines.enumerated()), id: \.offset) { _, line in
+                    Text(line.text).font(hudFont(.caption2)).foregroundStyle(line.role.style)
+                }
+                if !model.mouseCaptured, connection.canSendPointer || connection.canSendKeyboard {
+                    Text(L10n.noticeCaptureClick)
+                        .font(.geist(11, relativeTo: .caption2))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(cardPadding)
+            .background(.black.opacity(0.35), in: cardShape)
+            .glassBackground(cardShape)
+            .padding(edgeInset)
+        }
+    }
+    #endif
 
     /// The tier-dependent content, unwrapped (the shared card in `body` supplies the padding +
     /// glass background). Compact is a one-line pill; normal/detailed the full stack.
@@ -83,9 +117,6 @@ struct StreamHUDView: View {
                     .font(hudFont(.caption2))
                     .foregroundStyle(.secondary)
             }
-            #endif
-            #if os(macOS)
-            if verbosity == .detailed && !model.trends.isEmpty { StreamTrends(samples: model.trends) }
             #endif
             ForEach(Array(model.hudLines.dropFirst().enumerated()), id: \.offset) { _, line in
                 Text(line.text)
@@ -297,7 +328,6 @@ struct StreamBadgeStack: View {
             if captureEnabled, let warning = model.notices.accessWarning.value {
                 AccessWarningBadge(text: warning).transition(Self.pop)
             }
-            // Why the picture is struggling, in words.
             if captureEnabled, let hint = model.linkHint {
                 AccessWarningBadge(text: hint, icon: "wifi.exclamationmark").transition(Self.pop)
             }

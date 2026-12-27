@@ -49,7 +49,6 @@ public enum NativeDisplay {
 
     #if os(macOS)
     public static func supportsHDR(on screen: NSScreen?) -> Bool {
-        // Idle SDR desktops can report a current headroom of 1 even on an XDR panel.
         (screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) > 1
     }
 
@@ -106,6 +105,35 @@ extension NSScreen {
         else { return whole }
         let exact = Int((mode.refreshRate * 1000).rounded())
         return abs(exact - whole) < 1000 ? exact : whole
+    }
+}
+#endif
+
+#if os(macOS)
+extension NSScreen {
+    public static var current: NSScreen? { NSApp.keyWindow?.screen ?? NSApp.mainWindow?.screen ?? main }
+
+    public var displayUUID: String? {
+        guard let number = deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(number)?.takeRetainedValue()
+        else { return nil }
+        return CFUUIDCreateString(nil, uuid) as String
+    }
+
+    @MainActor public var panelSummary: String {
+        let pixels = NativeDisplay.mode(on: self)
+        var parts = [
+            "\(pixels.width)×\(pixels.height)",
+            "looks like \(Int(frame.width))×\(Int(frame.height))",
+            String(format: "%g×", backingScaleFactor),
+            "\(pixels.hz) Hz",
+        ]
+        let headroom = maximumPotentialExtendedDynamicRangeColorComponentValue
+        parts.append(headroom > 1 ? String(format: "HDR, headroom %.1f×", headroom) : "SDR")
+        if minimumRefreshInterval > 0, maximumRefreshInterval > minimumRefreshInterval * 1.01 {
+            parts.append("variable refresh capable")
+        }
+        return parts.joined(separator: " · ")
     }
 }
 #endif

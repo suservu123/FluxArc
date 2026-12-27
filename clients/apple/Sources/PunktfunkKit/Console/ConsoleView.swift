@@ -191,9 +191,6 @@ public final class ConsoleMetalView: ConsolePlatformView {
             left: Float(insets.left * scale), top: Float(insets.top * scale),
             right: Float(insets.right * scale), bottom: Float(insets.bottom * scale))
         #else
-        // A Mac window has no notch, but the title bar sits over the top of the console and the
-        // tab row would touch it: inset the chrome by the bar plus a margin. The backdrop still
-        // fills the whole window.
         let scale = window?.backingScaleFactor ?? 2
         let bar = safeAreaInsets
         let margin: CGFloat = 18

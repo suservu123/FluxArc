@@ -5,10 +5,6 @@
 #[cfg(feature = "quic")]
 use crate::*;
 
-/// Temporarily hold automatic upward bitrate exploration; cuts remain active.
-///
-/// # Safety
-/// `c` is a valid connection handle.
 #[cfg(feature = "quic")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn punktfunk_connection_hold_bitrate_growth(
@@ -633,6 +629,63 @@ pub unsafe extern "C" fn punktfunk_connection_hud_drain(
         *lock_recover(&c.hud_snap) = c.inner.hud_snapshot();
         PunktfunkStatus::Ok
     })
+}
+
+#[cfg(feature = "quic")]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PunktfunkHudNumbers {
+    pub window_ms: u32,
+    pub received: u32,
+    pub bytes: u64,
+    pub lost: u32,
+    pub target_kbps: u32,
+    pub link_kbps: u32,
+    pub rtt_us: u32,
+    pub host_us: u32,
+    pub host_encode_us: u32,
+    pub net_us: u32,
+    pub host_net_us: u32,
+    pub decode_us: u32,
+    pub display_us: u32,
+    pub e2e_us: u32,
+    pub auto_rate: bool,
+}
+
+#[cfg(feature = "quic")]
+impl PunktfunkHudNumbers {
+    fn of(s: &punktfunk_core::hud::StatsSnapshot, link_kbps: u32) -> PunktfunkHudNumbers {
+        PunktfunkHudNumbers {
+            window_ms: s.window_ms,
+            received: s.received,
+            bytes: s.bytes,
+            lost: s.lost,
+            target_kbps: s.target_kbps,
+            link_kbps,
+            rtt_us: s.rtt_us.unwrap_or(0),
+            host_us: s.host.p50_us,
+            host_encode_us: s.host_encode.p50_us,
+            net_us: s.net.p50_us,
+            host_net_us: s.host_net.p50_us,
+            decode_us: s.decode.p50_us,
+            display_us: s.display.p50_us,
+            e2e_us: s.e2e.p50_us,
+            auto_rate: s.auto_rate,
+        }
+    }
+}
+
+/// The last drained window as numbers, 0 where nothing was measured.
+///
+/// # Safety
+/// `c` is a valid connection handle; `out` is writable (NULL is skipped).
+#[cfg(feature = "quic")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn punktfunk_connection_hud_numbers(
+    c: *const PunktfunkConnection,
+    out: *mut PunktfunkHudNumbers,
+) -> PunktfunkStatus {
+    conn_out!(c, out => PunktfunkHudNumbers::of(&lock_recover(&c.hud_snap), c.inner.known_link_kbps()))
 }
 
 /// The last drained window as overlay lines, `<role>\t<text>\n` each (role 0 primary, 1 detail,

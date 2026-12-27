@@ -128,6 +128,9 @@ impl PumpLoop {
                  this client stalled; unpolled small = nothing arrived, the path or the host"
             );
         }
+        if self.rx_gap.take_silent() {
+            self.feed.driver.on_silence();
+        }
         let elapsed = self.ingress_since.0.elapsed();
         if elapsed >= super::rx_gap::IngressWindow::PERIOD {
             let w = super::rx_gap::IngressWindow::between(&self.ingress_since.1, st, elapsed);

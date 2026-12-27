@@ -68,33 +68,43 @@ extension MgmtTransport {
     ) async throws -> HTTPResponse {
         // The call blocks for a dial; it must not hold a cooperative thread.
         try await onTunnelThread(host: "\(unbracketed(target.address)):\(target.streamPort)") {
-            // A tailnet host is reached through the app's own node: the tunnel's UDP goes via a
-            // loopback bridge, so the library opens without the system's Tailscale.
             let via = tunnelRoutes.endpoint(address: unbracketed(target.address), port: target.streamPort)
-            return try blocking(
-                punktfunk_mgmt_request, port: via?.port ?? target.streamPort, wait: tunnelWaitMs,
-                method, path, body: body ?? Data(), contentType, to: target, host: via?.host)
+            do {
+                return try blocking(
+                    punktfunk_mgmt_request, port: via?.port ?? target.streamPort, wait: tunnelWaitMs,
+                    method, path, body: body ?? Data(), contentType, to: target, host: via?.host)
+            } catch {
+                if case .pinMismatch? = error as? MgmtTransportError {} else if via != nil {
+                    tunnelRoutes.forget(address: unbracketed(target.address), port: target.streamPort)
+                }
+                throw error
+            }
         }
     }
 
-    /// One bridge per host's stream port, kept for the process: the tunnel keeps one connection
-    /// per host, and the bridge answers whoever sent last, so a second socket must not share it.
-    /// shortcut: a bridge outlives a node restart, so a stale one fails and the call falls back
-    /// to HTTPS; the next launch makes a fresh one.
     private static let tunnelRoutes = TunnelRoutes()
 
     private final class TunnelRoutes: @unchecked Sendable {
         private let lock = NSLock()
-        private var routes: [String: TailnetRoute] = [:]
+        private var routes = GenerationCache<TailnetRoute>()
 
         func endpoint(address: String, port: UInt16) -> (host: String, port: UInt16)? {
             guard port != 0 else { return nil }
-            let key = "\(address):\(port)"
+            #if os(macOS)
+            let generation = TailnetNode.shared.generation
+            #else
+            let generation: UInt64 = 0
+            #endif
             lock.lock(); defer { lock.unlock() }
-            if let route = routes[key] { return (route.host, route.port) }
-            guard let route = TailnetRoute.begin(host: address, port: port) else { return nil }
-            routes[key] = route
-            return (route.host, route.port)
+            let route = routes.value(for: "\(address):\(port)", generation: generation) {
+                TailnetRoute.begin(host: address, port: port)
+            }
+            return route.map { ($0.host, $0.port) }
+        }
+
+        func forget(address: String, port: UInt16) {
+            lock.lock(); defer { lock.unlock() }
+            routes.forget("\(address):\(port)")
         }
     }
 

@@ -66,6 +66,8 @@ pub(crate) struct WindowAccumulator {
     stats: Stats,
     owd_sum_ns: i128,
     owd_frames: u32,
+    owd_min_ns: i128,
+    silent: bool,
     /// First-shard delay, µs: the count, the sum, and `Σ(ordinal × sample)` —
     /// the least-squares fit needs no more than that, and none of it grows
     /// with the window.
@@ -131,6 +133,8 @@ impl WindowAccumulator {
             stats: Stats::default(),
             owd_sum_ns: 0,
             owd_frames: 0,
+            owd_min_ns: i128::MAX,
+            silent: false,
             shard_owd_count: 0,
             shard_owd_sum_us: 0,
             shard_owd_xy_us: 0,
@@ -197,6 +201,14 @@ impl WindowAccumulator {
     /// Capture → first-shard arrival for the frame stamped `pts_ns`. Frames that
     /// never complete have one of these and nothing else, so this is the delay
     /// reading a cascade cannot silence.
+    pub(crate) fn silent(&self) -> bool {
+        self.silent
+    }
+
+    pub(crate) fn on_silence(&mut self) {
+        self.silent = true;
+    }
+
     pub(crate) fn on_shard_owd(&mut self, pts_ns: u64, ns: i128) {
         self.hold(pts_ns, Delay::Shard(ns));
     }
@@ -250,6 +262,7 @@ impl WindowAccumulator {
         match delay {
             Delay::Owd(ns) => {
                 self.owd_sum_ns += ns - host_ns;
+                self.owd_min_ns = self.owd_min_ns.min(ns - host_ns);
                 self.owd_frames += 1;
             }
             Delay::Shard(ns) => {
@@ -433,6 +446,8 @@ impl WindowAccumulator {
             mid: self.positions.mid,
             tail: self.positions.tail,
             sock_drops: delta(self.sock_drops, self.sock_drops_at),
+            silent: self.silent,
+            owd_min_us: (self.owd_frames > 0).then_some((self.owd_min_ns / 1_000) as i64),
         };
         self.reset(now);
         Closed {
@@ -459,6 +474,8 @@ impl WindowAccumulator {
         self.last_report = now;
         self.owd_sum_ns = 0;
         self.owd_frames = 0;
+        self.owd_min_ns = i128::MAX;
+        self.silent = false;
         self.shard_owd_count = 0;
         self.shard_owd_sum_us = 0;
         self.shard_owd_xy_us = 0;

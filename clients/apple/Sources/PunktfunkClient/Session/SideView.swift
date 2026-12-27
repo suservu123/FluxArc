@@ -115,7 +115,7 @@ struct SideView<Shell: View>: View {
                 Text(L10n.dialApproveNoPin(host: req.host.displayName) + deviceCodeLine)
             }
             // Who is playing: shown by a connect when its host lists several profiles.
-            .sheet(item: $side.profileAsk) { ProfilePickerView(ask: $0) }
+            .sheet(item: $side.profileAsk) { ProfilePickerView(ask: $0).dsSheetGlass() }
             // The seat of the picked profile is starting; the dial follows once it is up.
             .sheet(item: $side.seatWait) { SeatWaitView(wait: $0) }
             .sheet(item: $side.unlockAsk) { UnlockPromptView(ask: $0) }
@@ -135,7 +135,7 @@ struct SideView<Shell: View>: View {
             // Standing by, the stream view stays mounted underneath: cover it, the home is clear.
             #if os(macOS)
             if model.isStandby {
-                DS.Backdrop().ignoresSafeArea()
+                DS.Backdrop(scenery: false).ignoresSafeArea()
             }
             #endif
             if owner.showsHome {
@@ -391,6 +391,10 @@ struct SideView<Shell: View>: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.22), value: model.resizing)
+                #if os(macOS)
+                .overlay(alignment: .topLeading) { LiveBadge(connection: model.connection) }
+                .modifier(PadMicButton(model: model))
+                #endif
                 // Before the first picture: what the host waits on, over the black stream.
                 .overlay {
                     if pendingFingerprint == nil, !model.resizing, let stage = model.startStage {
@@ -446,3 +450,26 @@ struct SideView<Shell: View>: View {
         #endif
     }
 }
+
+#if os(macOS)
+private struct PadMicButton: ViewModifier {
+    @ObservedObject var model: SessionModel
+    @ObservedObject private var gamepads = GamepadManager.shared
+    @StateObject private var pad = PadRawReader()
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: gamepads.active.map { ObjectIdentifier($0.controller) }, initial: true) { _, _ in
+                guard let active = gamepads.active, active.isDualSense else { return pad.stop() }
+                pad.onMute = { [weak model] in model?.toggleMicMute() }
+                pad.start(for: active.controller)
+                pad.setMuteLight(model.micMuted)
+            }
+            .onChange(of: model.micMuted, initial: true) { _, muted in
+                pad.setMuteLight(muted)
+                LiveBroadcaster.shared.muteMic(muted)
+            }
+            .onDisappear { pad.stop() }
+    }
+}
+#endif

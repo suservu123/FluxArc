@@ -58,9 +58,6 @@ pub fn panel(
     canvas.draw_rrect(rr, &sp);
 }
 
-/// The glass on a card that has no wash of its own: a faint wash lit from the top, a brighter
-/// hairline round the upper edge fading to nothing at the bottom, and a thin highlight just
-/// inside the top. The field still shows through; this only gives the pane an edge to catch.
 fn glass(canvas: &Canvas, ui: &Frame, rr: RRect, rect: Rect, k: f32) {
     let mut wash = fill(ui.fg(0.0));
     let top = ui.fg(0.085);
@@ -76,7 +73,6 @@ fn glass(canvas: &Canvas, ui: &Frame, rr: RRect, rect: Rect, k: f32) {
     canvas.draw_rrect(rr, &wash);
     let rim = rim_light(rect.top, rect.bottom, 0.5 * ui.opacity, (1.25 * k).max(1.0));
     canvas.draw_rrect(rr, &rim);
-    // The sheen: a line just inside the top edge, short of the corners.
     let inset = rr.simple_radii().x.max(1.0) * 0.7;
     let y = rect.top + (1.6 * k).max(1.5);
     let mut sheen = shaded_stroke((1.0 * k).max(1.0));

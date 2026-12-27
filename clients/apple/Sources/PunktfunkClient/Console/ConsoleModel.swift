@@ -86,11 +86,8 @@ final class ConsoleModel: ObservableObject, ConsoleViewDelegate {
     private var watching: [AnyCancellable] = []
     private var tailnetWatch: Task<Void, Never>?
 
-    /// Keeps the console's Tailscale row honest: re-pushes the settings document when the
-    /// node's state changes, and opens the sign-in page once per link the node asks for.
     private func followTailnet() {
         #if os(macOS)
-        // The Mac shell starts the node itself; the console replaces that shell, so it does too.
         TailnetModel.shared.launch()
         tailnetWatch?.cancel()
         tailnetWatch = Task { [weak self] in

@@ -100,6 +100,10 @@ pub struct WindowSample {
     /// Packets this device dropped before the session read them: its kernel socket's and its
     /// demux queue's.
     pub sock_drops: u32,
+    /// Nothing at all arrived for a while in this window, with the client listening.
+    pub silent: bool,
+    /// The least delayed frame of the window. A queue that stands delays every frame.
+    pub owd_min_us: Option<i64>,
 }
 
 impl WindowSample {
@@ -126,6 +130,8 @@ impl WindowSample {
             mid: 0,
             tail: 0,
             sock_drops: 0,
+            silent: false,
+            owd_min_us: None,
         }
     }
 }

@@ -53,7 +53,12 @@ public enum Licenses {
     /// `scripts/gen-third-party-notices.sh`).
     public static var thirdPartyNotices: String {
         let text = resource("THIRD-PARTY-NOTICES")
-        return text.isEmpty ? String(localized: L10n.aboutNoticesUnavailable) : text
+        return text.isEmpty ? String(localized: L10n.aboutNoticesUnavailable) : anime4K + text
+    }
+
+    private static var anime4K: String {
+        Bundle.module.url(forResource: "LICENSE", withExtension: "txt", subdirectory: "Anime4K")
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) }.map { $0 + "\n\n" } ?? ""
     }
 
     /// `thirdPartyNotices` pre-split into render-sized line chunks. The full notices run to

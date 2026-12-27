@@ -1,0 +1,219 @@
+# FluxArc: thiết kế hệ thống
+
+Tài liệu cho người đọc và sửa code. Code của FluxArc không có chú thích, nên lý do của những chỗ khó nằm ở đây. Sửa một phần thì sửa luôn mục của phần đó.
+
+## 1. FluxArc làm gì
+Máy chơi game (**host**) gửi hình và tiếng qua mạng. Mac nhận, giải mã, hiện lên màn hình, rồi gửi phím, chuột và tay cầm ngược lại.
+
+FluxArc được phát triển từ Punktfunk. Code có hai phần:
+
+| | Ở đâu | Có chú thích | Sửa được không |
+|---|---|---|---|
+| **Của FluxArc** | các thư mục tên `FluxArc/` | Không | Thoải mái |
+| **Của Punktfunk gốc** | mọi thư mục khác | Có, tiếng Anh | Được, nhưng sửa ít thôi: mỗi dòng sửa có thể gây xung đột khi cập nhật từ bản gốc |
+
+Muốn xem chú thích cũ của một file FluxArc: `git log --follow -p -- <file>`.
+
+## 2. Bốn lớp
+```
+PunktfunkClient   Giao diện: cửa sổ, thẻ máy, thư viện, Settings
+      ↓ gọi
+PunktfunkKit      Phần máy: kết nối, giải mã, hiện hình, tiếng, tay cầm
+      ↓ gọi
+PunktfunkShared   Kiểu dữ liệu và cài đặt dùng chung
+      ↓
+Lõi Rust          Giao thức mạng (PunktfunkCore.xcframework, code ở crates/)
+```
+Lớp trên gọi lớp dưới. Lớp dưới không biết lớp trên.
+
+## 3. Bản đồ thư mục FluxArc
+
+### Giao diện: `Sources/PunktfunkClient/FluxArc/`
+| Thư mục | Để làm gì | File nên mở trước |
+|---|---|---|
+| `Look/` | Màu, nền, kính, thanh nút dạng giọt, theme, bìa game tự chọn | `DesignSystem.swift`, `MacAppearance.swift` |
+| `Hosts/` | Nút nguồn trên thẻ máy, LAN hay Tailscale, thêm máy Moonlight | `HostQuick.swift`, `LinkBench.swift` |
+| `Library/` | Đổi ảnh bìa, cài đặt riêng từng game | `MacGameSettingsView.swift` |
+| `Stream/` | Bảng nổi trong lúc chơi, tạm dừng việc phụ khi stream | `DropPanel.swift`, `FluxBoost.swift` |
+| `Live/` | Bảng phát trực tiếp lên YouTube, Twitch… | `LivePanel.swift` |
+| `Settings/` | Các mục Settings FluxArc thêm: fps, phóng hình, cập nhật | `RefreshPicker.swift`, `UpscaleRow.swift` |
+| `Controller/` | Trang thử tay cầm, bàn phím ảo | `ControllerTestView+FluxArc.swift`, `PadKeyboard.swift` |
+| `Testing/` | Tự bấm qua app như có tay cầm, để thử giao diện | `ShotPadWalk.swift` |
+
+### Phần máy: `Sources/PunktfunkKit/FluxArc/`
+| Thư mục | Để làm gì | File nên mở trước |
+|---|---|---|
+| `ControllerNavigation/` | Dùng tay cầm đi trong app | `PadStops.swift` |
+| `ControllerHardware/` | Nói chuyện với DualSense: loa, rung, cò, Bluetooth | `PadAudio.swift`, `PadBluetooth.swift` |
+| `ControllerTest/` | Mô hình 3D và các bài thử rung, cò | `PadModel3D.swift`, `PadPartModel.swift` |
+| `Picture/` | Anime4K, phóng bìa game, đo tần số quét, nhịp hiện hình | `StageMetrics.swift` |
+| `Stream/` | Tự nối lại, gợi ý khi mạng kém, âm thanh vòm | `InstantResumeWait.swift`, `LinkHint.swift` |
+| `Tailscale/` | Tailscale chạy ngay trong app | `TailnetNode.swift` |
+| `Moonlight/` | Kết nối host Sunshine, Apollo | `MoonlightSession.swift` |
+| `Live/` | Nén và gửi hình khi phát trực tiếp | `LiveBroadcaster.swift` |
+
+### Dùng chung: `Sources/PunktfunkShared/FluxArc/`
+Cài đặt riêng từng game, chính sách mạng, mức phóng hình.
+
+### Những file gốc quan trọng
+| File | Để làm gì |
+|---|---|
+| `PunktfunkClient/PunktfunkClientApp.swift` | Điểm bắt đầu của app |
+| `PunktfunkClient/ContentView.swift` | Chọn hiện trang chính hay stream |
+| `PunktfunkClient/Home/MacShellView.swift` | Chuyển giữa trang máy và thư viện |
+| `PunktfunkClient/Home/HostCards.swift` | Thẻ máy |
+| `PunktfunkClient/Home/LibraryView.swift` | Thư viện game |
+| `PunktfunkClient/ConnectFlow.swift` | Các bước trước khi kết nối |
+| `PunktfunkClient/Session/SessionModel.swift` | Trạng thái một phiên stream và bảng thông số |
+| `PunktfunkKit/Connection/PunktfunkConnection.swift` | Cầu nối sang lõi Rust |
+| `PunktfunkKit/Video/Stage2Pipeline.swift` | Nhận, giải mã, hẹn giờ hiện khung |
+| `PunktfunkKit/Video/MetalVideoPresenter.swift` | Vẽ khung bằng GPU |
+| `PunktfunkKit/Views/StreamView.swift` | Vùng hiện stream, nhận phím và chuột |
+
+## 4. Chuyện gì xảy ra khi bấm Connect
+```
+Thẻ máy (HostCards)
+  → ConnectFlow            kiểm tra ghép đôi, mở khóa, chọn người chơi
+  → SessionModel           mở phiên, giữ trạng thái
+  → PunktfunkConnection    kết nối: LAN trực tiếp, hoặc qua TailnetNode
+  → StreamView             tạo SessionPresenter
+  → Stage2Pipeline         vòng lặp dưới đây
+```
+
+**Một khung hình:**
+```
+mạng → PunktfunkConnection → VideoDecoder (giải mã)
+     → Stage2Pipeline (chọn lúc hiện) → MetalVideoPresenter (màu, phóng hình) → màn hình
+```
+**Tiếng:** mạng → `SessionAudio` → loa. Micro đi ngược lại qua `MicUplink`.
+**Điều khiển:** `InputCapture` (phím, chuột) và `GamepadCapture` (tay cầm) → `PunktfunkConnection` → host. Rung và cò từ host về qua `GamepadFeedback`.
+
+**Host Moonlight** cũng đi đường này. `MoonlightSession` làm theo khuôn `SessionBackend`, nên phần giải mã và hiện hình không cần biết host loại nào.
+
+Bitrate của host Moonlight nằm ở `MoonlightRate.swift`. App không dò loại host: hình lên rồi thì xin đúng mức đang chạy qua `/bitrate`, thử 3 lần cách nhau 1 giây. Host trả lời thì bộ tối ưu của lõi (`abr::Driver`, gọi qua `rate.rs`) tăng giảm. Host không trả lời thì giữ một mức tới hết phiên. Mức mở đầu là phần nhỏ hơn giữa nhu cầu của hình và 70% (dây) hoặc 50% (Wi-Fi) đường mạng của Mac; ngoài mạng nhà tối đa 20 Mb/s vì lúc đó tốc độ của Mac không nói gì về đường đi. Số người dùng tự đặt thì giữ nguyên. Số lúc kết nối gồm khoảng 20% FEC còn `/bitrate` đặt thẳng encoder, nên gửi đi 4/5 và đọc về nhân 5/4. Thời gian encode và số lần xin keyframe không đưa vào bộ tối ưu.
+
+## 5. Lỗi gì thì xem ở đâu
+| Hiện tượng | Xem file | Log |
+|---|---|---|
+| Không kết nối được | `ConnectFlow`, `PunktfunkConnection` | `session`, `core` |
+| Không qua được Tailscale | `TailnetNode`, `HostRoute` | `core` |
+| Hình giật, trễ cao | `Stage2Pipeline`, `SessionPresenter`, `StageMetrics` | `present`, `stats` |
+| Màu sai, HDR sai, hình mờ | `MetalVideoPresenter`, `UpscaleQuality`, `Anime4K` | `presenter` |
+| Hình vỡ, đen | `VideoDecoder`, `StreamPump` | `video`, `pump` |
+| Mất tiếng, rè | `SessionAudio`, `AudioRing` | `audio` |
+| Nút tay cầm sai khi chơi | `GamepadCapture`, `PadProfiles` | `gamepad` |
+| Không rung, loa tay cầm im | `PadAudio`, `PadBluetooth`, `GamepadFeedback` | `pad-audio`, `pad-bluetooth` |
+| Tay cầm không tới được một nút trong app | `PadStops` | |
+| Bàn phím ảo không hiện | `PadKeyboard`, `PadPointer` | |
+| Thẻ máy sai | `HostCards`, `HostQuick` | |
+| Dải xám hoặc nền sai | `MacShellView` (`WindowBase`), `DesignSystem` | |
+| Phát trực tiếp lỗi | `LiveBroadcaster`, `RTMPPublisher` | |
+| Cập nhật lỗi | `FluxUpdates`, `updater/flux_update.py` | |
+
+**Xem log** ngay sau khi lỗi, vì macOS xóa log chi tiết khá nhanh:
+```bash
+/usr/bin/log show --last 5m --info --debug --style compact --predicate 'process == "Punktfunk" AND subsystem == "io.unom.punktfunk"'
+```
+Chỉ xem một loại: thêm `AND category == "present"`.
+
+## 6. Cách sửa một lỗi
+1. Làm lỗi xảy ra lại, đọc log.
+2. Tìm file ở bảng trên. Tìm chữ thấy trên màn hình: `grep -rn "chữ đó" Sources`.
+3. Sửa ở một chỗ, rồi build và chạy test (mục 9).
+4. Xem lại những gì đã đổi: `git diff`. Bỏ thay đổi của một file: `git checkout -- <file>`.
+5. Bản mới hỏng thì mở `FluxArc.prev.app`, là bản trước đó.
+
+## 7. Điều dễ làm hỏng
+**Hiện hình**
+- Overlay khi stream (`StreamOverlay` vẽ, `StreamReadout` giữ số, `SessionModel.measure` gom mỗi giây một lần). "Frame time" chỉ tính decode và GPU trên Mac; mạng và host nằm ở "Latency" vì không chiếm chỗ trong một khung. Decode và GPU là hai phần chạy song song, nên khi tổng dài hơn một khung thì chưa chắc là trễ; lúc đó overlay ghi thêm một dòng. Người dùng muốn Frame time là một thanh, không tách làn. Input latency đo thiết bị dùng nhiều nhất trong giây đó: Device là nửa khoảng cách giữa hai lần thiết bị gửi (chờ trung bình; bàn phím không có), Mac là từ giờ của sự kiện (`lastEventTimestamp` hoặc `NSEvent.timestamp`) tới lúc gửi, Network là nửa thời gian khứ hồi. Sóng Bluetooth và phần xử lý trên PC không đo được từ Mac nên không tính. `DrawTimer` đo riêng Draw bằng đồng hồ của GPU; phần còn lại của GPU là Upscale, gồm cả làm nét. "Too slow" chỉ hiện khi một phần dài hơn một khung. Đèn VRR là suy ra: màn hình đổi được tần số, app cho phép, và nhịp khung bám theo fps.
+- "Frame time" ghi theo fps đang hiện thật. Dòng "Limited" chỉ ra khi fps thấp hơn mức yêu cầu và các khúc dùng chung GPU cộng lại vượt thời gian một khung. PyroWave giải mã trên GPU nên cộng cả Decode; HEVC, H.264, AV1 giải mã ở khối riêng, chạy cùng lúc, nên Decode xét riêng.
+- Độ trễ và bitrate mục tiêu lấy từ lõi bằng `punktfunk_connection_hud_numbers`, không đọc ngược từ chữ. Host Moonlight không có độ trễ từ lõi nên overlay chỉ hiện phần đo được trên Mac; bitrate mục tiêu lấy từ `MoonlightRate`.
+- Số DisplayLink chỉ là nhịp app được gọi dậy, không phải tần số quét. "Screen now" lấy khoảng cách giữa các khung stream thật sự lên màn hình (`StageMetrics.screenHz`). Không dùng `NSScreen.lastDisplayUpdateTimestamp`: vẽ 120 lần mỗi giây nó báo 69, vẽ 60 lần nó báo 90.
+- macOS chỉ chạy DisplayLink ở mức 120 chia đều: 120, 60, 40, 30. Xin 75 sẽ ra 60 và mất khung.
+- Khi DisplayLink chạy chậm, giờ hiện khung vẫn phải tính theo lưới 120. Tính theo nhịp chậm thì trễ thêm tới 33 ms.
+- Đừng đổi `maximumDrawableCount` hay cách chọn nhịp khi chưa có số đo.
+
+**Tay cầm**
+- Chỉ `PadStops` quyết định ô nào chọn được. View muốn thành một ô thì thêm `.padStop(...)`, một dòng có một nút thì thêm `.padRow()`.
+- Nút còn giữ từ lúc stream phải được thả ra trước khi dùng để điều hướng.
+- Bàn phím ảo không được lấy con trỏ khỏi ô chữ. Nó chỉ mở khi dùng tay cầm.
+- Trang thử: giữ O 2 giây để bật hoặc tắt, bấm nhanh O là quay lại.
+- Trang thử rung: DualSense dùng HD rumble, tay cầm khác phát cùng kiểu rung bằng motor thường (`HapticDemo.motorSteps`). Motor ở cò Xbox chỉ hiện khi macOS báo có (`ControllerTester.hasTriggerMotors`).
+- Quay video giới thiệu bằng dữ liệu mẫu: cảnh `30-pad-walk`, lệnh `film`, `cut`, `real`, `model`, `rumble`, `buzz` trong `ShotPadWalk.swift`.
+- Rung qua Bluetooth có băng thông rất nhỏ. `PadBluetooth` chỉ để tối đa 2 gói đang gửi và không dồn gói để đuổi kịp.
+- Không yêu cầu DualSense gửi micro qua Bluetooth: macOS hiểu nhầm thành nút bấm.
+- Sóng rung vẽ theo khung của DualSense rồi dời tới báng của từng model bằng `gripTip` trong `PadPartModel`. Thêm model mới thì phải đo lại điểm này, nếu không sóng nằm lệch ra ngoài.
+- Sóng ở cò Xbox (`PadTriggerBuzz`) dùng chung hình với sóng ở báng. Tay cầm GameCube chỉ có một motor nên cả hai bên rung cùng lúc (`hasOneMotor`).
+- Đèn của sóng (`PadWaves`, `PadTriggerBuzz`) phải nằm trước mặt tay cầm. Tầm chiếu tính theo đơn vị của cả cảnh, không theo tỉ lệ của node cha, nên cảnh lớn (`PadPartScene`) cần tầm và công suất riêng.
+- Ký hiệu trên nút DualSense Edge được tách theo màu gốc của nhựa, không theo màu sau khi chiếu đèn. Tách theo màu đã chiếu thì ký hiệu mất khi đèn rọi vào.
+- Vệt vẽ trên touchpad (`PadTouchTrail`) dùng lại một số hạt cố định, không tạo thêm khi vẽ, để nhẹ GPU.
+- Ảnh động trên trang GitHub phải dưới 10 MB. Lớn hơn thì GitHub trả về dạng tệp tải xuống và ảnh không hiện.
+- Model 3D được cắt theo vị trí. Thay file model thì phải cắt lại, nếu không các nút sẽ không chuyển động.
+
+**Mạng**
+- Tailscale chạy trong app, không phải VPN của máy. Lõi kết nối tới một cổng trên chính máy Mac, `TailnetNode` chuyển tiếp ra ngoài.
+- Chỉ ghi "Direct" hay "Relay" theo báo cáo của Tailscale, không đoán từ địa chỉ.
+
+**Giao diện**
+- Nút nằm trong một nút khác sẽ không nhận được click. Nút trên thẻ máy là lớp nằm cạnh thẻ.
+- Màu hệ thống (`.green`, `.primary`) đặt trên kính sẽ bị đổi thành trắng hoặc đen. Dùng màu cụ thể như `DS.online`.
+- Kính dùng cho lớp nổi. Chuyển trang chỉ mờ dần, vì đổi cỡ cả trang kính làm khựng.
+- Bảng nổi (`DropPanel`) mở và đóng bằng Core Animation trên layer, nên vẫn mượt khi app đang dựng nội dung. Đừng làm hiệu ứng bằng cách đổi cỡ tấm kính: app phải tính lại bố cục ở mỗi khung hình.
+- Trang mới (`PageArrival`) dựng xong rồi mới bắt đầu hiện dần.
+- Phóng hình có hai loại: MetalFX (mặc định) và Anime4K. FSR 4 Lite đã gỡ (27/12/2026): FSR 2 trở lên cần dữ liệu chuyển động từ game mà stream không có, nên hình mềm hoặc răng cưa hơn MetalFX.
+- Anime4K (`Anime4K.swift`) là mạng nhỏ chạy trên GPU: bản M cho stream tới 60 fps, bản S khi cao hơn. Trọng số ở `Resources/Anime4K`, giấy phép MIT đi kèm.
+- Với HDR, Anime4K chạy thẳng trên tín hiệu PQ 10-bit. Đã đo 5 cách: PQ giống hình gốc nhất, đổi sang gamma hay HLG đều kém hơn. HDR kiểu linear (`HdrMode.linear`) vẫn dùng MetalFX.
+- Nếu Anime4K không tạo được thì app tự quay về MetalFX.
+- Làm nét (Sharpness) làm chi tiết nhỏ rung nhiều hơn khi camera trượt. Đo trên cảnh tĩnh đã nén: Anime4K 0,67, MetalFX 1,08; làm nét hết cỡ thì gấp hơn 3 lần. Vì vậy độ mạnh phải tỉ lệ với thanh trượt.
+- Không có ảnh nền cho cửa sổ và thẻ máy: người dùng muốn giao diện trơn, chỉ chọn theme (`MacTheme`). Bìa game vẫn giữ.
+- Theme ngày lễ (`Holiday`, `HolidayLook`, `HolidayWorld`) tự bật đúng ngày rồi trả lại theme đã chọn. Không lưu cuốn lịch nào: app hỏi lịch âm của macOS lúc mở và lúc qua nửa đêm. macOS 26 trở lên dùng lịch âm Việt Nam, máy cũ hơn dùng lịch Trung Quốc, năm 2030 lệch một ngày.
+- Tết có hai cảnh: `tetEve` từ 26 tháng Chạp tới 29 hoặc 30, `tet` từ mùng 1 tới mùng 6. Ngày trên tờ lịch là ngày âm thật, số ngày còn lại đếm tới mùng 1 (28 Chạp của năm chỉ có 29 là còn 2 ngày); xem thử ngoài dịp Tết thì lịch chạy lần lượt.
+- Diwali là ngày trăng non từ 17/10 tới 15/11 và ngày trước đó, tính gần đúng. Diwali được ưu tiên hơn Halloween, trừ 31/10.
+- Lễ gắn với một nước thì có cờ nước đó (`Nation`). Lễ quốc tế không gắn cờ.
+- Cảnh ngày lễ chỉ chạy khi cửa sổ đang được dùng, 30 hình mỗi giây, và đứng yên khi bật Reduce Motion, để không tốn máy lúc stream.
+- Bìa game tự chọn được phóng nét bằng MetalFX một lần khi chọn rồi lưu lại, nên lúc hiện không tốn thêm.
+
+**Cập nhật và phát hành**
+- `flux_update.py` lấy phần khác biệt của FluxArc rồi áp lên bản gốc mới. Chỉ phần đã commit mới được tính.
+- Giữ mã app `io.unom.punktfunk.clone` và chữ ký "FluxArc Local Signing". Đổi là mất ghép đôi và đăng nhập.
+- Có Moonlight (GPL-3.0) thì phải đăng mã nguồn của đúng bản phát hành đó.
+- Trang test tay cầm: nút rung và cò chỉ hiện khi đang test (`PadTestReveal`). Vị trí luôn giữ chỗ sẵn để model 3D không bị nhảy.
+- Resume không dựng lại màn hình stream: view vẫn nằm dưới trang chủ. Vì vậy `SessionModel.exitBackground` phải tự nạp lại lựa chọn riêng của game (`MacGameOverrides.applyLive`). Chỉ các giá trị trong `LiveSettings` được đổi giữa phiên; thêm mục mới vào đó thì thêm vào nhóm trên của `MacGameSettingsView`. Cài đặt chung được chốt lúc Connect, không được đọc lại từ UserDefaults khi đang stream.
+
+- Trang thông tin PC (`Hosts/HostPanel.swift`) là khung thả `DropPanel` như Settings, không phải cửa sổ riêng: mở từ cửa sổ toàn màn hình thì cửa sổ riêng cũng thành toàn màn hình, và nút O gửi Esc làm macOS thoát toàn màn hình.
+- Nút O gửi Esc khi không có gì để quay lại. Ở trang chủ toàn màn hình thì `MacShellView` chặn nó, trừ lúc đang kết nối hoặc đánh thức PC vì lúc đó Esc là hủy.
+
+## 8. Cài đặt lưu ở đâu
+Trong UserDefaults của app. Tên bắt đầu bằng `fluxarc.` hoặc `clone.` là của FluxArc.
+
+| Tên | Là gì |
+|---|---|
+| `clone.theme`, `clone.accent` | Giao diện, màu nhấn |
+| `fluxarc.holidayAuto` | Tự áp theme theo ngày lễ, mặc định bật |
+| `fluxarc.holiday` | Theme lễ chọn tay, giữ quanh năm: `None` hoặc tên một lễ |
+| `fluxarc.boost` | Tạm dừng việc phụ khi stream |
+| `fluxarc.sharpness` | Độ nét khi phóng hình, mặc định 0% để chi tiết nhỏ bớt rung |
+| `clone.instantResume` | Tự nối lại |
+
+Xem tất cả: `defaults read io.unom.punktfunk.clone`. Bìa game tự chọn nằm trong `HostArt/` ở thư mục Application Support.
+
+## 9. Build, test, cài
+```bash
+cd clients/apple
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer; unset SDKROOT
+swift build --build-tests
+swift test --skip-build
+```
+Hai test đã biết là lỗi: `VrPanelTests.testEveryGreyStepOfTheVideoKeepsItsOwnCode`, và `CommandChordTests.testAHungMainThreadGivesTheSystemShortcutsBack` khi Mac đang khóa.
+
+Commit trước, rồi tạo và cài app. Tắt stream trước khi cài:
+```bash
+/usr/bin/python3 ~/STREAMAC/updater/manual_build.py
+/usr/bin/python3 ~/STREAMAC/updater/manual_install.py
+```
+
+## 10. Đặt file mới ở đâu
+- Thứ người dùng nhìn thấy: `PunktfunkClient/FluxArc/<chức năng>/`.
+- Thứ chạy bên dưới, không có giao diện: `PunktfunkKit/FluxArc/<chức năng>/`.
+- Mỗi file một việc, tên file là tên thứ chính bên trong.
+- Có tính toán hay điều kiện khó thì thêm một test ở `Tests/PunktfunkKitTests/`.

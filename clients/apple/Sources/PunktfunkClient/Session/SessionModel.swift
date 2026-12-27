@@ -131,7 +131,6 @@ final class SessionModel: ObservableObject {
     /// Teardowns still running off-main. Closing the last window quits the app under them.
     private static let closing = DispatchGroup()
 
-    /// App quit: leave each live session, so the host keeps it for a return, before the process goes.
     static func quitAll() {
         for conn in liveConnections.values {
             conn.close()
@@ -160,12 +159,10 @@ final class SessionModel: ObservableObject {
     /// The console's own launch hold is up, as the console reports it: the console stays over
     /// the stream it dialled, and the stream takes no input, until the console lets go.
     @Published var consoleHold = false { didSet { maskInput() } }
-    /// A launch hold or standby hides the stream, so core keeps every input off the host.
     private func maskInput() {
         connection?.setInputMasked(launchHold != nil || consoleHold || isStandby)
     }
 
-    /// The Mac's standby: the user left the stream, the connection stays up and the home shows.
     var isStandby: Bool {
         #if os(macOS)
         isBackgrounded
@@ -174,14 +171,12 @@ final class SessionModel: ObservableObject {
         #endif
     }
 
-    /// What "Disconnect" does. On a Mac it stands a streaming session by, as Moonlight keeps a game
-    /// for a return. One press can arrive twice (the captured chord and the menu's shortcut), so a
-    /// session already standing by stays there; only the standby bar or End stream lets go.
     func leave() {
         #if os(macOS)
         if phase == .streaming {
             guard !isStandby else { return }
             sessionLog.info("standby: the connection stays up")
+            if let connection { LiveBroadcaster.shared.stop(if: connection) }
             enterBackground(timeoutMinutes: 30)
             maskInput()
             audio?.setOutputMuted(true)
@@ -223,7 +218,11 @@ final class SessionModel: ObservableObject {
     /// A window dials or streams `hostID`.
     static func isStreaming(_ hostID: StoredHost.ID) -> Bool { activeHosts.values.contains(hostID) }
 
-    /// Some window dials or streams a host. Background probing stands down while this is true.
+    private static var activeTitles: [ObjectIdentifier: String] = [:]
+    static func isStreaming(_ hostID: StoredHost.ID, title: String) -> Bool {
+        activeTitles.contains { $0.value == title && activeHosts[$0.key] == hostID }
+    }
+
     static var anyStreaming: Bool { !activeHosts.isEmpty }
 
     /// One connect's arguments, kept so a lost session or a waking host can dial them again,
@@ -243,7 +242,6 @@ final class SessionModel: ObservableObject {
         var autoWake = false
         /// When that host first refused; nil until it has.
         var wakeSince: ContinuousClock.Instant?
-        /// The mode the lost session ran at; a loss redial asks for exactly that.
         var mode: (width: UInt32, height: UInt32, hz: UInt32)?
     }
     /// The last connect's arguments.
@@ -261,7 +259,9 @@ final class SessionModel: ObservableObject {
     /// just connected to the host's desktop. Kept because where the client should go when the
     /// session ends depends on where it came FROM: a title launched out of the library belongs back
     /// in that library when its game exits, not on the host-selection screen.
-    private var launchedTitleID: String?
+    private var launchedTitleID: String? {
+        didSet { Self.activeTitles[ObjectIdentifier(self)] = launchedTitleID }
+    }
     /// WHICH library shelf that title was launched from — a host's own, or one of its pinned
     /// host+preset cards (§5.2a). The host alone would not answer it: a pinned card's shelf
     /// launches with that card's preset, so returning to the host's default shelf would quietly
@@ -324,15 +324,16 @@ final class SessionModel: ObservableObject {
     /// Its p50 over the last window, for `hudFacts`.
     private var queueP50Ms: Double?
     #if os(macOS)
-    @Published private(set) var trends: [StreamSample] = []
+    @Published private(set) var readout: StreamReadout?
+    private var measured = StreamReadout()
+    private var macLoad = MacLoad()
+    private var targets: [Double] = []
     private var sampleAt: TimeInterval = 0
     private var latencyWindow: StageMetrics.Window?
     private var gpuWindow: String?
     private var gpuWarning: String?
-    /// Why the picture is struggling, said over the stream (`LinkHint`).
     @Published private(set) var linkHint: String?
     private var linkHintGate = LinkHint()
-    private var cadenceWindow: String?
     #endif
     /// The side this session plays on (`Side`): it plays with the controllers the window puts
     /// there.
@@ -523,8 +524,6 @@ final class SessionModel: ObservableObject {
                  wakeSince: ContinuousClock.Instant? = nil,
                  /// The redial budget a redial carries on; nil starts a new one.
                  budget: RedialBudget? = nil,
-                 /// A loss redial's lost mode. A gamescope host keeps its session, and the game
-                 /// in it, only for the same mode; any other restarts Game Mode.
                  resume: (width: UInt32, height: UInt32, hz: UInt32)? = nil,
                  /// A wake redial's launch hold, still up from the dial it repeats. nil raises
                  /// the launch's own from `LaunchedEntry`.
@@ -598,7 +597,7 @@ final class SessionModel: ObservableObject {
         let nativeMilliHz = native.hz * 1000
         #endif
         let refreshMilliHz = effective.streamRefreshMilliHz(nativeMilliHz: nativeMilliHz)
-        let mode = resume ?? overrides?.fit(
+        var mode = resume ?? overrides?.fit(
             own, native: native, codecMax: RenderScale.maxDimension(codec: effective.codec)) ?? own
         let view = effective.streamView(native: native, mode: mode)
         let pin = host.pinnedSHA256
@@ -796,6 +795,49 @@ final class SessionModel: ObservableObject {
     /// streams at once; an unpinned one advertising `pair=optional` gets the TOFU prompt over the
     /// live, blurred stream (rule 3a); any other is closed and refused (rule 3b), and the caller
     /// routes it to pairing.
+    #if os(macOS)
+    func connectMoonlight(to moonlight: MoonlightHost, app: MoonlightApp, effective: EffectiveSettings) {
+        guard phase == .idle else { return }
+        connectSeq += 1
+        let attempt = connectSeq
+        let host = StoredHost(name: "\(app.name) · \(moonlight.address)", address: moonlight.address)
+        lastDial = nil
+        redial = nil
+        phase = .connecting
+        activeHost = host
+        launchedTitleID = nil
+        launchedShelf = nil
+        launchHold = nil
+        errorMessage = nil
+        settings = effective
+        hostOverrides = false
+        statsVerbosity = StatsVerbosity(rawValue: effective.statsVerbosity) ?? .normal
+        let mode = effective.streamMode(native: NativeDisplay.mode)
+        Task.detached(priority: .userInitiated) {
+            let result = Result {
+                try PunktfunkConnection(
+                    moonlight: moonlight, app: app, width: mode.width, height: mode.height,
+                    refreshHz: mode.hz, bitrateKbps: UInt32(clamping: effective.bitrateKbps),
+                    hevc: effective.codec != "h264", settings: effective)
+            }
+            await MainActor.run { [weak self] in
+                guard let self, self.connectSeq == attempt, self.phase == .connecting else {
+                    if case let .success(conn) = result { Task.detached { conn.close() } }
+                    return
+                }
+                switch result {
+                case let .success(conn):
+                    self.adopt(conn, host: host, trusted: true, allowTofu: false)
+                case let .failure(error):
+                    self.phase = .idle
+                    self.activeHost = nil
+                    self.errorMessage = error.localizedDescription
+                }
+            }
+        }
+    }
+    #endif
+
     private func adopt(
         _ conn: PunktfunkConnection, host: StoredHost, trusted: Bool, allowTofu: Bool
     ) {
@@ -872,6 +914,9 @@ final class SessionModel: ObservableObject {
     /// withhold the concealed frames until it lands (it auto-arms on the resumed frame-index gap).
     func exitBackground() {
         guard isBackgrounded else { return }
+        #if os(macOS)
+        applyGameSettings()
+        #endif
         isBackgrounded = false
         sessionLog.info("standby: resumed")
         backgroundDeadline = nil
@@ -887,6 +932,16 @@ final class SessionModel: ObservableObject {
             conn.requestKeyframe()
         }
     }
+
+    #if os(macOS)
+    private func applyGameSettings() {
+        guard let host = activeHost, let title = launchedTitleID, let connection else { return }
+        MacGameOverrides.load(hostID: host.id, gameID: title).applyLive(to: &settings)
+        lastDial?.effective = settings
+        connection.apply(live: settings.live)
+        gamepadCapture?.reloadTuning()
+    }
+    #endif
 
     // MARK: - Microphone mute (in-stream, remembered)
 
@@ -1156,6 +1211,9 @@ final class SessionModel: ObservableObject {
             #endif
             redial = nil
         }
+        #if os(macOS)
+        if let connection { LiveBroadcaster.shared.stop(if: connection) }
+        #endif
         if connection != nil {
             let line = "disconnect \(activeHost?.displayName ?? "-") deliberate=\(deliberate) phase=\(phase)"
             sessionLog.info("\(line, privacy: .public)")
@@ -1231,17 +1289,11 @@ final class SessionModel: ObservableObject {
             launchHold = hold
             if let plan = lastDial { redialWhileWaking(plan, after: wait) }
         case .lossRedial(let pin):
-            #if os(macOS)
-            StreamNotifications.connectionLost()
-            #endif
             guard var plan = lastDial else { return }
             plan.host.pinnedSHA256 = pin
             if ran.width > 0 { plan.mode = (ran.width, ran.height, ran.refreshHz) }
             redialAfterLoss(plan)
         case .message(let message):
-            #if os(macOS)
-            if message == .lost { StreamNotifications.connectionLost() }
-            #endif
             errorMessage = message.text(host: name)
         case .library:
             returnToLibrary = shelf
@@ -1469,7 +1521,6 @@ final class SessionModel: ObservableObject {
             let boost = FluxBoost(bridge: conn.usesTailnetBridge)
             resources.add(boost, stop: boost.stop)
         }
-        // Automatic probes the link itself early in a stream; keep its number for the host card.
         if let host = activeHost?.id {
             let watch = Task { @MainActor [weak conn] in
                 for _ in 0..<30 {
@@ -1627,13 +1678,14 @@ final class SessionModel: ObservableObject {
         queueP50Ms = nil
         #if os(macOS)
         _ = meter.drain()
-        trends = []
+        readout = nil
+        measured = StreamReadout()
+        targets = []
         latencyWindow = nil
         linkHintGate = LinkHint()
         linkHint = nil
         gpuWindow = nil
         gpuWarning = nil
-        cadenceWindow = nil
         sampleAt = ProcessInfo.processInfo.systemUptime
         #endif
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -1690,32 +1742,8 @@ final class SessionModel: ObservableObject {
                 let gpu = conn.drainGPU()
                 self.gpuWindow = gpu?.summary()
                 self.gpuWarning = gpu?.warning()
-                self.cadenceWindow = self.latencyWindow.flatMap { window -> String? in
-                    guard window.ticks > 0 || window.shown > 0 else { return nil }
-                    var parts = [String(format: "Presented %.0f fps", Double(window.shown) / elapsed)]
-                    if window.ticks > 0 {
-                        parts.append(String(format: "DisplayLink %.0f/s", Double(window.ticks) / elapsed))
-                    }
-                    if let panel = window.panel, panel.maxHz > 0 {
-                        parts.append(panel.isAdaptive
-                            ? String(format: "Panel %.0f–%.0f Hz", panel.minHz, panel.maxHz)
-                            : String(format: "Panel %.0f Hz", panel.maxHz))
-                    }
-                    let hint = conn.settings.allowVRR ? (conn.settings.flexibleLink ? "On" : "Auto") : "Off"
-                    if window.ticks > 0 { parts.append("VRR request " + hint) }
-                    if self.statsVerbosity == .detailed, let screen = self.streamWindow?.screen {
-                        parts.append(String(format: "EDR %.2f× / %.2f×",
-                            screen.maximumExtendedDynamicRangeColorComponentValue,
-                            screen.maximumPotentialExtendedDynamicRangeColorComponentValue))
-                    }
-                    return parts.joined(separator: " · ")
-                }
-                if self.statsVerbosity == .detailed {
-                    let next = StreamSample(mbps: Double(bytes) * 8 / elapsed / 1_000_000,
-                                            interval: frames > 0 ? 1000 * elapsed / Double(frames) : nil,
-                                            queue: self.queueP50Ms)
-                    self.trends = Array(self.trends.suffix(29)) + [next]
-                } else if !self.trends.isEmpty { self.trends = [] }
+                self.measured = self.measure(conn, gpu: gpu, boost: boost, elapsed: elapsed,
+                                             frames: Int(frames), bytes: Int(bytes))
                 #endif
                 self.renderHud()
                 // The window in the unified log, once a second while frames flow: the Advanced
@@ -1726,6 +1754,13 @@ final class SessionModel: ObservableObject {
                     #if os(macOS)
                     if let boost { text += " | " + boost.summary + " · " + self.routeName(conn) }
                     if let gpu = self.gpuWindow { text += " | " + gpu }
+                    if let input = self.measured.input {
+                        text += " | " + input.source.rawValue
+                            + String(format: " every %.1f ms · in Mac %.1f ms", input.reportMs, input.macMs)
+                    }
+                    if let hz = self.measured.screenHz {
+                        text += String(format: " | Screen now %.0f Hz · VRR ", hz) + "\(self.measured.sync)"
+                    }
                     if let warning = self.gpuWarning { text += " | " + warning }
                     #endif
                     statsLog.info("\(text, privacy: .public)")
@@ -1739,6 +1774,69 @@ final class SessionModel: ObservableObject {
     }
 
     #if os(macOS)
+    private func measure(
+        _ conn: PunktfunkConnection, gpu: GPUWindow?, boost: FluxBoost?, elapsed: Double, frames: Int, bytes: Int
+    ) -> StreamReadout {
+        var r = StreamReadout()
+        let mode = conn.currentMode()
+        let size = picture ?? (mode.width, mode.height)
+        let window = latencyWindow
+        r.fps = Double(window.map(\.shown).flatMap { $0 > 0 ? $0 : nil } ?? frames) / elapsed
+        r.streamHz = Double(mode.refreshHz)
+        (r.width, r.height) = (Int(size.0), Int(size.1))
+        if let large = gpu?.enlarged { (r.scaledWidth, r.scaledHeight) = (large.width, large.height) }
+        r.isHDR = conn.isHDR
+        r.mbps = Double(bytes) * 8 / elapsed / 1_000_000
+        if let n = conn.hudNumbers() {
+            (r.targetMbps, r.linkMbps, r.stages) = (n.targetMbps, n.linkMbps, n.stages)
+            targets = Array(targets.suffix(3)) + [n.targetMbps]
+            r.rate = StreamReadout.rate(targets: targets, automatic: n.automatic)
+            (r.input, r.rttMs) = (conn.drainInput() ?? measured.input, n.rttMs)
+            r.lowLatency = conn.stages.lowLatency
+        } else {
+            let rate = conn.moonlightRate ?? (0, false)
+            r.targetMbps = Double(rate.kbps) / 1000
+            targets = Array(targets.suffix(3)) + [r.targetMbps]
+            r.rate = StreamReadout.rate(targets: targets, automatic: rate.automatic)
+            (r.stages.decode, r.stages.display) = (window?.decode ?? 0, window?.display ?? 0)
+        }
+        r.thermal = ProcessInfo.processInfo.thermalState
+        r.screenHz = window?.screenHz
+        r.sync = StreamReadout.sync(allowed: conn.settings.allowVRR, panel: window?.panel,
+                                    screenHz: r.screenHz, fps: r.fps)
+        if let w = window, w.admittedFrames + w.lostFrames > 0 {
+            r.lostPercent = 100 * Double(w.lostFrames) / Double(w.admittedFrames + w.lostFrames)
+        }
+        r.gpuMs = gpu?.meanMs ?? 0
+        r.upscaleMs = gpu?.scalingMs ?? 0
+        if statsVerbosity == .detailed {
+            r.cpu = macLoad.cpu()
+            r.gpu = MacLoad.gpu()
+        }
+        r.bitDepth = Int(conn.bitDepth)
+        r.decodesOnGPU = conn.videoCodec == .pyrowave
+        r.codec = switch conn.videoCodec {
+        case .h264: "H.264"
+        case .hevc: "HEVC"
+        case .av1: "AV1"
+        case .pyrowave: "PyroWave"
+        }
+        r.facts = [
+            [routeName(conn), settings.competitive ? "Competitive" : nil]
+                .compactMap { $0 }.joined(separator: " · "),
+            [r.isScaled ? gpu?.algorithm : nil,
+             window?.jitterMs.map { String(format: "Jitter %.1f ms", $0) },
+             queueP50Ms.map { String(format: "Queue %.1f ms", $0) },
+             r.isHDR ? streamWindow?.screen.map {
+                 String(format: "EDR %.1f×", $0.maximumExtendedDynamicRangeColorComponentValue)
+             } : nil].compactMap { $0 }.joined(separator: " · "),
+        ].filter { !$0.isEmpty }
+        r.warnings = [boost?.warning, gpuWarning].compactMap { $0 }
+        r.fpsTrace = StreamReadout.trace(measured.fpsTrace, adding: r.fps)
+        r.hzTrace = r.screenHz.map { StreamReadout.trace(measured.hzTrace, adding: $0) } ?? measured.hzTrace
+        return r
+    }
+
     private func routeName(_ conn: PunktfunkConnection) -> String {
         guard conn.usesTailnetBridge else {
             return activeHost.map { HostRoute.of($0.address) == .lan } == true ? "LAN address" : "System network"
@@ -1760,45 +1858,13 @@ final class SessionModel: ObservableObject {
             return
         }
         let advanced = UserDefaults.standard.bool(forKey: DefaultsKey.advancedStats)
-        var lines = overlayLines(conn, tier: statsVerbosity, advanced: advanced)
         #if os(macOS)
-        if let first = lines.first, first.text.contains("@") {
-            lines[0] = .init(role: first.role, text: "Stream " + first.text)
-        }
-        if let cadenceWindow, !lines.isEmpty {
-            let text = statsVerbosity == .compact
-                ? String(cadenceWindow.prefix { $0 != "·" }) : cadenceWindow
-            lines.insert(.init(role: .detail, text: text), at: 1)
-        }
-        let gpu = gpuWindow
-        if statsVerbosity == .normal || statsVerbosity == .detailed {
-            let route = routeName(conn)
-            if let boost: FluxBoost = resources.part(), statsVerbosity == .detailed || boost.alert {
-                lines.append(.init(role: boost.alert ? .warn : .muted, text: boost.summary))
-            }
-            let rate = conn.wantsDecodeLatency() ? "Adaptive" : nil
-            let competitive = settings.competitive ? "Competitive" : nil
-            lines.append(.init(role: .muted, text: [route, rate, competitive].compactMap { $0 }.joined(separator: " · ")))
-            if let gpu { lines.append(.init(role: .detail, text: gpu)) }
-            if let gpuWarning { lines.append(.init(role: .warn, text: gpuWarning)) }
-            if let w = latencyWindow, w.admittedFrames > 0 {
-                let lost = 100 * Double(w.lostFrames) / Double(w.admittedFrames + w.lostFrames)
-                let jitter = w.jitterMs.map { String(format: "%.1f ms", $0) } ?? "—"
-                let alert = lost >= 1 || (w.jitterMs ?? 0) >= 12 || (queueP50Ms ?? 0) >= 30
-                if statsVerbosity == .detailed || alert {
-                    let queue = queueP50Ms.map { String(format: "%.1f ms", $0) } ?? "—"
-                    let line = String(format: "Frame loss %.1f%%", lost)
-                        + " · Jitter (p95−p50) " + jitter + " · Queue " + queue
-                    lines.append(.init(role: alert ? .warn : .muted, text: line))
-                }
-            }
-            if statsVerbosity == .detailed, let w = latencyWindow {
-                func ms(_ value: Double?) -> String { value.map { String(format: "%.2f ms", $0) } ?? "—" }
-                let path = w.network == nil ? "Host + net" : "Network est."
-                lines.append(.init(role: .muted, text: "P50 · \(path) \(ms(w.network ?? w.combined)) · Decode \(ms(w.decode))"))
-                lines.append(.init(role: .muted, text: "Decode → display \(ms(w.display))"))
-            }
-        }
+        let shown = statsVerbosity == .off ? nil : measured
+        if shown != readout { readout = shown }
+        let lines = advanced && statsVerbosity == .detailed
+            ? overlayLines(conn, tier: .detailed, advanced: true) : []
+        #else
+        let lines = overlayLines(conn, tier: statsVerbosity, advanced: advanced)
         #endif
         if lines != hudLines { hudLines = lines } // an unchanged overlay must not re-render
     }

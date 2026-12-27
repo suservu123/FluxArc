@@ -13,6 +13,7 @@ public final class ControllerTester: ObservableObject {
     private let renderer = RumbleRenderer()
     private weak var controller: GCController?
     private var poweredMotion: GCMotion?
+    private var claimed: [(GCControllerElement, GCControllerElement.SystemGestureState)] = []
 
     /// The rumble backend now in use — "DualSense HID · USB/Bluetooth", "CoreHaptics", or "—" —
     /// for the test panel to display so it's obvious which path a given pad takes.
@@ -25,13 +26,22 @@ public final class ControllerTester: ObservableObject {
 
     public init() {}
 
+    public var hasTriggerMotors: Bool {
+        let places = controller?.haptics?.supportedLocalities ?? []
+        return places.contains(.leftTrigger) && places.contains(.rightTrigger)
+    }
+
     /// Aim the feedback at a controller (nil releases it). Idempotent — safe to call on every
     /// active-controller change.
     public func target(_ c: GCController?) {
         guard c !== controller else { return }
         releaseSensors()
+        releaseButtons()
         controller = c
-        // A DualSense reports no rotation until its IMU is switched on.
+        for element in c?.physicalInputProfile.elements.values.map({ $0 }) ?? [] {
+            claimed.append((element, element.preferredSystemGestureState))
+            element.preferredSystemGestureState = .disabled
+        }
         if let motion = c?.motion, motion.sensorsRequireManualActivation, !motion.sensorsActive {
             motion.sensorsActive = true
             poweredMotion = motion
@@ -48,22 +58,42 @@ public final class ControllerTester: ObservableObject {
 
     /// Drive both motors at 0...1 amplitudes — low = left/heavy, high = right/light — mapped to
     /// the 0...0xFFFF wire range the session carries, through the real `RumbleRenderer`.
-    public func rumble(low: Float, high: Float) {
+    public func rumble(low: Float, high: Float, leftTrigger: Float = 0, rightTrigger: Float = 0) {
         func u16(_ v: Float) -> UInt16 { UInt16((min(max(v, 0), 1) * 65535).rounded()) }
-        renderer.apply(low: u16(low), high: u16(high))
+        renderer.apply(
+            low: u16(low), high: u16(high), leftTrigger: u16(leftTrigger), rightTrigger: u16(rightTrigger))
     }
 
     /// Replay an adaptive-trigger effect on a DualSense via the real `DualSenseTriggerEffect`
     /// renderer. `right == false` → L2, `true` → R2. No-op on a non-DualSense pad.
     public func applyTrigger(_ effect: DualSenseTriggerEffect, right: Bool) {
         guard let ds = controller?.extendedGamepad as? GCDualSenseGamepad else { return }
+        #if os(macOS)
+        DualSenseHID.sendTrigger(effect, right: right, at: location)
+        #else
         effect.apply(to: right ? ds.rightTrigger : ds.leftTrigger)
+        #endif
     }
+
+    #if os(macOS)
+    private var location: UInt32? { controller.flatMap(DualSenseHID.locationID(for:)) }
+
+    public func applyAutoTrigger(right: Bool) {
+        guard controller?.extendedGamepad is GCDualSenseGamepad else { return }
+        DualSenseHID.sendTrigger(block: DualSenseHID.autoTriggerBlock, right: right, at: location)
+    }
+    #endif
 
     public func resetTriggers() {
         guard let ds = controller?.extendedGamepad as? GCDualSenseGamepad else { return }
+        #if os(macOS)
+        let location = location
+        DualSenseHID.sendTrigger(.off, right: false, at: location)
+        DualSenseHID.sendTrigger(.off, right: true, at: location)
+        #else
         ds.leftTrigger.setModeOff()
         ds.rightTrigger.setModeOff()
+        #endif
     }
 
     /// Lightbar colour (DualSense / DualShock 4); nil turns it off. No-op without a light.
@@ -83,11 +113,15 @@ public final class ControllerTester: ObservableObject {
         setLight(nil)
         renderer.retarget(nil) // async teardown: stops the motors + drops the controller ref
         releaseSensors()
+        releaseButtons()
         controller = nil
     }
 
-    /// Power down only what this panel powered up, and never under a running stream (its
-    /// capture holds the handler).
+    private func releaseButtons() {
+        for (element, state) in claimed { element.preferredSystemGestureState = state }
+        claimed = []
+    }
+
     private func releaseSensors() {
         if let motion = poweredMotion, motion.valueChangedHandler == nil {
             motion.sensorsActive = false

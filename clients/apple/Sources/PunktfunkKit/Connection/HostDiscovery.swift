@@ -145,8 +145,6 @@ public final class HostDiscovery: ObservableObject {
     private static let passive = NSHashTable<HostDiscovery>.weakObjects()
     private static var quiet = false
 
-    /// Only suspend passive home browsing. Explicit refresh and wake-on-connect
-    /// must still work when a second window is opened.
     public static func setQuiet(_ enabled: Bool) {
         guard quiet != enabled else { return }
         quiet = enabled

@@ -9,8 +9,6 @@ import os
 
 private let intakeLog = ClientLog(category: "video")
 
-/// Retry a lost recovery request only while withheld video is silent.
-/// Each timeout is 100 ms. The core still arbitrates the shared request window.
 struct AnchorRetry {
     private var remaining = 0
     mutating func note(waiting: Bool) { remaining = waiting ? 2 : 0 }

@@ -225,9 +225,16 @@ struct ProfilePickerView: View {
         }
         .padding(32)
         #if os(macOS)
-        .frame(minWidth: 460, minHeight: 320)
+        .frame(minWidth: 460, minHeight: picks ? 420 : 200)
         #endif
     }
+
+    #if os(macOS)
+    private var picks: Bool {
+        if case .choose = ask.content { return true }
+        return false
+    }
+    #endif
 
     private var cancelTitle: LocalizedStringResource {
         if case .choose(let rows, _, _) = ask.content, !rows.isEmpty { return L10n.commonCancel }

@@ -38,8 +38,6 @@ public enum GamepadUIEnvironment {
         mode: String,
         holdsStream: Bool
     ) -> Bool {
-        // The clone drops the controller interface on the Mac: a plugged-in pad no longer takes
-        // the window over. The code stays so updates from upstream still merge.
         #if os(macOS)
         return false
         #else

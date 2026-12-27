@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds a FluxArc release into release/: FluxArc.zip and appcast.xml, ready for a GitHub release.
-# Needs Xcode, Rust, TailscaleCore.xcframework (tailscale/build.sh) and the Sparkle key in the
+# Needs Xcode, Rust, TailscaleCore.xcframework (tailscale/build.sh), MoonlightCore.xcframework
+# (scripts/build-moonlight.sh) and the Sparkle key in the
 # Keychain (account "fluxarc"). SIGN_ID names a codesign identity; "-" signs ad hoc.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -46,7 +47,7 @@ done
 
 # A shipped binary carries the notices of what is linked into it.
 notices="$(find "$app/Contents/Resources" -name THIRD-PARTY-NOTICES.txt)"
-{ cat tailscale/NOTICES.txt; printf '\n\n==== Sparkle ====\n\n'; cat "$cache/xcode/SourcePackages/checkouts/Sparkle/LICENSE"; } >> "$notices"
+{ cat tailscale/NOTICES.txt moonlight-NOTICES.txt; printf '\n\n==== Sparkle ====\n\n'; cat "$cache/xcode/SourcePackages/checkouts/Sparkle/LICENSE"; } >> "$notices"
 
 # Inside out; only the app itself gets the app's entitlements.
 sparkle="$app/Contents/Frameworks/Sparkle.framework"

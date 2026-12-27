@@ -33,7 +33,6 @@ public func osIconName(for chain: String?) -> String? {
     osIconTokens(chain).lazy.compactMap { osIconNames[$0] }.first
 }
 
-/// Each mark's own colour, for the glow of its tile.
 private let osIconColors: [String: UInt32] = [
     "windows": 0x00ADEF, "apple": 0x9AA0AA, "linux": 0xD99414, "steam": 0x1A5C96,
     "ubuntu": 0xE95420, "fedora": 0x3C6EB4, "arch": 0x1793D1, "debian": 0xA80030,
@@ -41,7 +40,6 @@ private let osIconColors: [String: UInt32] = [
     "nobara": 0x9AA0AA, "omarchy": 0x3F9B6F,
 ]
 
-/// The full-colour mark `osIconImage` picks and its colour, or nil where it picks none.
 public func osIconColorMark(for chain: String?) -> (image: Image, tint: Color)? {
     guard let token = osIconTokens(chain).first(where: { osIconNames[$0] != nil }),
         let rgb = osIconColors[token]

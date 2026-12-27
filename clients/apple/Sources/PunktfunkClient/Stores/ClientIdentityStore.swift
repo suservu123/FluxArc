@@ -66,7 +66,6 @@ final class ClientIdentityStore: @unchecked Sendable {
         case .absent:
             break // genuine first run — mint below
         case .corrupt:
-            // Never replace a durable pairing on a decode error.
             throw IdentityError.unreadable
         case .denied(let status):
             throw IdentityError.keychain(status)
@@ -125,8 +124,6 @@ final class ClientIdentityStore: @unchecked Sendable {
     private func query(dataProtection: Bool) -> [String: Any] {
         var q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            // Per bundle id: a fork's identity must not collide with (or be denied by the ACL of)
-            // the item the stock app keeps under the same service name.
             kSecAttrService as String: Bundle.main.bundleIdentifier ?? "io.unom.punktfunk",
             kSecAttrAccount as String: account,
         ]

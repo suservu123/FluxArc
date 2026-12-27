@@ -9,6 +9,10 @@ struct AddHostSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let onSave: (StoredHost) -> Void
+    #if os(macOS)
+    var onMoonlight: (String) -> Void = { _ in }
+    @State private var moonlight = false
+    #endif
 
     @State private var name = ""
     @State private var address = ""
@@ -39,10 +43,8 @@ struct AddHostSheet: View {
     private static let margin: CGFloat = 16
     #endif
 
-    /// Port (Mac), Wake-on-LAN address and clipboard sharing.
     @ViewBuilder private var extraRows: some View {
         #if os(macOS)
-        // The port is almost always the default, so on the Mac it sits here with the rest.
         TextField(
             String(localized: L10n.hostsFieldPort), text: $port,
             prompt: Text(verbatim: String(HostFormDraft.defaultPort)))
@@ -152,11 +154,17 @@ struct AddHostSheet: View {
             Form {
                 #if os(macOS)
                 TailnetSection(name: $name, address: $address)
+                Picker(selection: $moonlight) {
+                    Text(verbatim: "FluxArc").tag(false)
+                    Text(verbatim: "Moonlight (Sunshine, Apollo)").tag(true)
+                } label: { Text(verbatim: "Host type") }
                 #endif
-                TextField(
-                    String(localized: L10n.hostsFieldName), text: $name,
-                    prompt: Text(L10n.hostsFieldNamePlaceholder))
-                    .accessibilityLabel(L10n.hostsFieldName)
+                if showsHostRows {
+                    TextField(
+                        String(localized: L10n.hostsFieldName), text: $name,
+                        prompt: Text(L10n.hostsFieldNamePlaceholder))
+                        .accessibilityLabel(L10n.hostsFieldName)
+                }
                 TextField(
                     String(localized: L10n.hostsFieldAddress), text: $address,
                     prompt: Text(L10n.hostsFieldAddressPlaceholder))
@@ -175,12 +183,7 @@ struct AddHostSheet: View {
                     .keyboardType(.numberPad)
                     #endif
                 #endif
-                #if os(macOS)
-                // Rarely needed: tucked away so the form stays four short rows.
-                DisclosureGroup("More options") { extraRows }
-                #else
-                extraRows
-                #endif
+                if showsHostRows { extraRows }
             }
             #if !os(tvOS)
             .formStyle(.grouped).dsFormBackdrop()
@@ -247,7 +250,23 @@ struct AddHostSheet: View {
         #endif
     }
 
+    private var showsHostRows: Bool {
+        #if os(macOS)
+        !moonlight
+        #else
+        true
+        #endif
+    }
+
     private func save() {
+        #if os(macOS)
+        if moonlight {
+            let new = address.trimmingCharacters(in: .whitespaces)
+            MoonlightHosts.add(new)
+            onMoonlight(new)
+            return dismiss()
+        }
+        #endif
         var host = StoredHost(name: "", address: "")
         draft.apply(to: &host)
         host.macAddresses = HostFormDraft.parseMacs(mac)

@@ -117,11 +117,14 @@ enum ShotScenes {
         // The Mac's host window, as a card's ⓘ opens it, some of its sections, and the Library's
         // Customize popover.
         scenes += [
+            ShotScene(name: "30-pad-walk", orientation: .landscape, colorScheme: .dark) {
+                AnyView(ShotPadShell())
+            },
             ShotScene(name: "16b-host-window", orientation: .natural, colorScheme: .dark) {
-                AnyView(MacHostWindow(hostID: ShotMock.battlestationID, store: ShotMock.pageStore))
+                AnyView(MacHostPage(hostID: ShotMock.battlestationID, store: ShotMock.pageStore))
             },
             ShotScene(name: "16e-host-window-presets", orientation: .natural, colorScheme: .dark) {
-                AnyView(MacHostWindow(
+                AnyView(MacHostPage(
                     hostID: ShotMock.battlestationID, store: ShotMock.pageStore, section: .presets))
             },
             ShotScene(name: "15e-customize-mac", orientation: .natural, colorScheme: .dark) {
@@ -130,12 +133,12 @@ enum ShotScenes {
                     .background(.regularMaterial, in: .rect(cornerRadius: 12)))
             },
             ShotScene(name: "16c-host-window-connection", orientation: .natural, colorScheme: .dark) {
-                AnyView(MacHostWindow(
+                AnyView(MacHostPage(
                     hostID: ShotMock.battlestationID, store: ShotMock.pageStore,
                     section: .connection))
             },
             ShotScene(name: "16d-host-window-speed-test", orientation: .natural, colorScheme: .dark) {
-                AnyView(MacHostWindow(
+                AnyView(MacHostPage(
                     hostID: ShotMock.battlestationID, store: ShotMock.pageStore,
                     section: .speedTest))
             },

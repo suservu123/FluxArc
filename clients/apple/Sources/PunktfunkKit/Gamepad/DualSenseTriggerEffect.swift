@@ -188,7 +188,6 @@ extension DualSenseTriggerEffect {
 }
 
 extension DualSenseTriggerEffect {
-    /// The same effect with every strength and amplitude multiplied by `k`; 0 is no effect.
     public func scaled(_ k: Float) -> DualSenseTriggerEffect {
         if k == 1 { return self }
         if k <= 0 { return .off }

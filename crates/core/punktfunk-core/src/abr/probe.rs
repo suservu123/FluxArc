@@ -24,6 +24,10 @@ const PROBE_MS: u32 = 800;
 /// Wait after video flows before bursting. The first frames are the encoder's
 /// IDR and the decoder's bring-up; a burst on top of them measures neither.
 const PROBE_DELAY: Duration = Duration::from_secs(2);
+/// A burst in the middle of a session: over [`LINK_FLOOR_KBPS`](super::link::LINK_FLOOR_KBPS),
+/// so a link that keeps up reads as measured, and short, so the picture pays one hitch.
+const REMEASURE_KBPS: u32 = 1_000_000;
+const REMEASURE_MS: u32 = 100;
 /// Queue and QUIC loss recovery sit between the host's "complete" and our
 /// receipt. A result later than this is not about the burst.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
@@ -658,6 +662,8 @@ pub(crate) struct CapacityProbe {
     /// A PyroWave or explicit H.26x ramp: it climbs past the session's rate,
     /// and no burst follows it beside video. A cut-short ramp must not arm one.
     pinned: bool,
+    can_burst: bool,
+    burst_ms: u32,
 }
 
 impl CapacityProbe {
@@ -690,6 +696,8 @@ impl CapacityProbe {
             frames_at_start: 0,
             no_evidence: !armed,
             pinned: false,
+            can_burst: armed,
+            burst_ms: PROBE_MS,
         }
     }
 
@@ -718,6 +726,8 @@ impl CapacityProbe {
             frames_at_start: 0,
             no_evidence: !armed,
             pinned: true,
+            can_burst: false,
+            burst_ms: PROBE_MS,
         }
     }
 
@@ -785,10 +795,10 @@ impl CapacityProbe {
         self.result_by = Some(now + PROBE_TIMEOUT);
         tracing::info!(
             target_kbps = self.target_kbps,
-            duration_ms = PROBE_MS,
-            "adaptive bitrate: startup link-capacity probe"
+            duration_ms = self.burst_ms,
+            "adaptive bitrate: link-capacity probe"
         );
-        Some((self.target_kbps, PROBE_MS))
+        Some((self.target_kbps, self.burst_ms))
     }
 
     /// One ramp step per call: the first, or the next once the last drained.
@@ -903,6 +913,24 @@ impl CapacityProbe {
     }
 
     /// The legacy burst is armed and has not fired yet.
+    /// Ask the link again beside live video. `false` = a measurement is under way, or this
+    /// session runs none.
+    pub(crate) fn remeasure(&mut self, now: Instant) -> bool {
+        let busy =
+            self.ramping() || self.active || self.fire_at.is_some() || self.result_by.is_some();
+        if !self.can_burst || busy {
+            return false;
+        }
+        (self.target_kbps, self.burst_ms) = (REMEASURE_KBPS, REMEASURE_MS);
+        self.fire_at = Some(now);
+        true
+    }
+
+    /// The burst that ended was one [`Self::remeasure`] asked for.
+    pub(crate) fn remeasured(&self) -> bool {
+        self.burst_ms == REMEASURE_MS
+    }
+
     pub(crate) fn burst_armed(&self) -> bool {
         self.fire_at.is_some()
     }

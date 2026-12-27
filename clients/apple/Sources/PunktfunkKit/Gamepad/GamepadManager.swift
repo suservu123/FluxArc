@@ -442,6 +442,7 @@ public final class GamepadManager: ObservableObject {
         if kind == .xbox360, extended != nil, let named = padKind(name: c.vendorName ?? "") {
             kind = named
         }
+        kind = edgeByName(kind, name: c.vendorName ?? "")
         return DiscoveredController(
             id: id,
             name: c.vendorName ?? c.productCategory,
@@ -460,6 +461,12 @@ public final class GamepadManager: ObservableObject {
             batteryLevel: c.battery.flatMap { $0.batteryLevel >= 0 ? $0.batteryLevel : nil },
             isCharging: c.battery?.batteryState == .charging,
             controller: c)
+    }
+
+    nonisolated static func edgeByName(
+        _ kind: PunktfunkConnection.GamepadType, name: String
+    ) -> PunktfunkConnection.GamepadType {
+        kind == .dualSense && name.lowercased().contains("edge") ? .dualSenseEdge : kind
     }
 
     /// Resolve a physical controller's matching virtual-pad type from its GameController

@@ -15,10 +15,9 @@ https://github.com/user-attachments/assets/4af4f78d-e4c9-4a5b-92bb-da7316474464
 </div>
 
 > [!NOTE]
-> Pictures and video show the **next build**, with sample hosts and games.
-> Features marked `next build` are in that build and not in the download yet.
+> Pictures and video use sample hosts and games.
 
-## Every controller, tested before you play `next build`
+## Every controller, tested before you play
 
 <img src="fluxarc/controllers.webp" width="900" alt="DualSense Edge, Xbox Elite 2 and Steam Controller models turning while each rumble motor runs">
 
@@ -36,7 +35,7 @@ Hold **○ / B** for 2 seconds in **Settings → Controllers** and the 3D model 
 
 Covers from Steam, Heroic, GOG and emulators in one library. Pick up a running game, or give one game its own resolution, codec and bitrate.
 
-## Use it all from the couch `next build`
+## Use it all from the couch
 
 <img src="fluxarc/keyboard.png" width="900" alt="On-screen keyboard opened from a controller">
 
@@ -48,7 +47,7 @@ Move through every screen with the controller. Need to type? A keyboard appears 
 
 The PC sends a smaller picture and your Mac enlarges it for Retina with **MetalFX**, Apple's own upscaler. It works in SDR and HDR, follows your stream's frame rate, and has a sharpness slider.
 
-Prefer more detail? Choose **Anime4K** `next build`. It came out closer to the original in our test and uses more of the GPU.
+Prefer more detail? Choose **Anime4K**. It came out closer to the original in our test and uses more of the GPU.
 
 Turn on **Upscaling** in Settings → Display.
 
@@ -66,7 +65,19 @@ The two look alike at normal size. Up close, the wires are smoother with Anime4K
 
 A 4K recording was reduced to 1920×1080, then enlarged to 3840×2160 with the same MetalFX and Anime4K code FluxArc uses. In three frames, Anime4K was 1.3 to 1.8 dB closer to the original. It comes from a recorded video, not from a live stream.
 
-You also choose the resolution, codec and, in the next build, any refresh rate you type.
+You also choose the resolution, codec and any refresh rate you type.
+
+## See where the time goes
+
+<img src="fluxarc/overlay.png" width="900" alt="Stream overlay in several sizes, with frame time, on-screen latency and input latency split into parts">
+
+The overlay splits **frame time**, **on-screen latency** and **input latency** into their parts, so you can tell the PC, the network and the Mac apart. Numbers shown are samples.
+
+## A look for every season
+
+<img src="fluxarc/holidays.webp" width="900" alt="Animated holiday themes: Tết, Songkran, Hùng Kings, Diwali, Day of the Dead, Thanksgiving and Mid-Autumn">
+
+Pick a plain theme, or let FluxArc change into an animated one when a holiday comes: Tết with a lunar countdown, New Year, Halloween, Christmas and more. You can turn it off in Settings.
 
 ## Everything else
 
@@ -74,9 +85,9 @@ You also choose the resolution, codec and, in the next build, any refresh rate y
 |---|---|
 | **Your PCs at a glance** | Online or asleep, LAN or Tailscale, link speed. Wake, sleep and shut down from the card. |
 | **Tailscale built in** | Sign in inside the app and play away from home. It only affects FluxArc. |
-| **Go Live** `next build` | Send the game, camera and mic to several platforms at once. |
-| **Moonlight hosts** `next build` | Add Sunshine and GameStream PCs next to Punktfunk ones. Early support. |
-| **Your background** `next build` | Any picture: fill, fit or stretch. Small ones are enlarged with MetalFX. |
+| **Go Live** | Send the game, camera and mic to several platforms at once. |
+| **Moonlight hosts** | Add Sunshine and GameStream PCs next to Punktfunk ones. Automatic bitrate adapts on hosts that allow it. Early support. |
+| **Steadier Auto bitrate** | Holds its rate through quiet scenes and short network pauses, and measures the link again when it loses the figure. |
 | **Steadier on bad Wi-Fi** | One lost packet no longer drops the Tailscale path, and reconnecting keeps your game open. |
 
 ## Install
@@ -93,6 +104,7 @@ Later versions install from **Settings → About → Check for Updates**.
 ```bash
 git clone https://github.com/suservu123/FluxArc && cd FluxArc
 clients/apple/tailscale/build.sh
+scripts/build-moonlight.sh   # needs cmake and openssl@3 from Homebrew
 MAC_TARGETS=aarch64-apple-darwin scripts/build-xcframework.sh
 open clients/apple/Punktfunk.xcodeproj
 ```
@@ -102,7 +114,7 @@ open clients/apple/Punktfunk.xcodeproj
 ## Good to know
 
 - Early software, tried on one Mac. Not affiliated with or supported by the Punktfunk project: report FluxArc problems here.
-- Same licences as Punktfunk ([MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE)). Also uses [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause) and [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
+- Same licences as Punktfunk ([MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE)). Also uses [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause), [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c) (GPL-3.0, so the app as a whole is distributed under GPL-3.0) and [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
 - Music: made for this page.
 - Game footage and its sound: [Back 4 Blood - Game Awards Gameplay Demo](https://commons.wikimedia.org/wiki/File:Back_4_Blood_-_Game_Awards_Gameplay_Demo.webm) by the Back 4 Blood channel, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Shortened, reduced, upscaled, with a divider and labels added. Back 4 Blood belongs to its owners, who are not connected with FluxArc.
 - 3D models shown, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and split into moving parts: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) by AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) by umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) by Ranguel.

@@ -269,7 +269,7 @@ public final class GamepadFeedback {
             if pad == 0 { deviceRumble?.apply(low: 0, high: 0) }
             return
         }
-        let k = Self.strength(DefaultsKey.padRumbleStrength)
+        let k = strength(connection.settings.rumbleStrength, DefaultsKey.padRumbleStrength)
         func s(_ v: UInt16) -> UInt16 { UInt16(min(Float(v) * k, 65535)) }
         let (low, high) = (s(low), s(high))
         renderer.apply(low: low, high: high, leftTrigger: s(leftTrigger), rightTrigger: s(rightTrigger))
@@ -297,6 +297,10 @@ public final class GamepadFeedback {
     /// Controller rumble is switched off in Settings; an unset key is on.
     private static var rumbleOff: Bool {
         UserDefaults.standard.object(forKey: DefaultsKey.padRumble) as? Bool == false
+    }
+
+    private func strength(_ own: Double?, _ key: String) -> Float {
+        own.map { Float(min(max($0, 0), 1.5)) } ?? Self.strength(key)
     }
 
     private static func strength(_ key: String) -> Float {
@@ -368,7 +372,7 @@ public final class GamepadFeedback {
             let parsed = DualSenseTriggerEffect.parse(effect)
             slot.lastTrigger[Int(which)] = parsed
             if !withRouting({ silenced }), let trigger = adaptiveTrigger(slot.controller, which) {
-                parsed.scaled(Self.strength(DefaultsKey.padTriggerStrength)).apply(to: trigger)
+                parsed.scaled(strength(connection.settings.triggerStrength, DefaultsKey.padTriggerStrength)).apply(to: trigger)
             }
         case .hidRaw:
             // Routed on the drain thread (`render`) straight to the registered sink — a raw
@@ -393,7 +397,7 @@ public final class GamepadFeedback {
         for which in 0..<2 {
             if let effect = slot.lastTrigger[which],
                let trigger = adaptiveTrigger(slot.controller, UInt8(which)) {
-                effect.scaled(Self.strength(DefaultsKey.padTriggerStrength)).apply(to: trigger)
+                effect.scaled(strength(connection.settings.triggerStrength, DefaultsKey.padTriggerStrength)).apply(to: trigger)
             }
         }
     }

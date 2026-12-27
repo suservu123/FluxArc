@@ -9,8 +9,6 @@ public enum LibraryShelf {
     /// One headed block of posters.
     public typealias Section = (label: String, games: [GameEntry])
 
-    /// The launchers at the head of the first group of games, so one grid shows both. Unchanged
-    /// when there are no launchers or no games to join them to.
     public static func joined(launchers: [GameEntry], to games: [Section]) -> [Section] {
         guard !launchers.isEmpty, var first = games.first else { return games }
         first.games.insert(contentsOf: launchers, at: 0)
@@ -345,5 +343,12 @@ public extension LibraryGroupBy {
         case "store": self = .store
         default: return nil
         }
+    }
+}
+
+extension LibraryShelf {
+    public static func blockingGame(_ running: [String: RunningGame], opening id: String) -> String? {
+        running.filter { $0.key != id && !$0.key.hasPrefix("host:") && $0.value.isUp && $0.value.endable == true }
+            .keys.min()
     }
 }

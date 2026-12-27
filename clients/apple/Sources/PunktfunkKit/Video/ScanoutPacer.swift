@@ -5,8 +5,6 @@
 import Foundation
 import QuartzCore
 
-/// Tracks only composited presents with a valid display-link slot. A dropped
-/// drawable has no presentation timestamp. Network gaps never count as misses.
 struct AdaptiveSubmission {
     private(set) var stabilizing = false
     private var history: UInt64 = 0
@@ -91,7 +89,6 @@ final class ScanoutPacer: @unchecked Sendable {
         lock.withLock { submission.stabilizing }
     }
 
-    /// Ignore late callbacks from the previous policy and hidden-window drops.
     func noteSlot(dropped: Bool, stabilized: Bool, now: CFTimeInterval) -> Bool? {
         lock.withLock {
             guard visible, current == .composited, stabilized == submission.stabilizing else { return nil }

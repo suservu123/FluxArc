@@ -105,7 +105,7 @@ struct PadLayoutEditor: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            .glassBackground(RoundedRectangle(cornerRadius: 16))
             if let c = selected.flatMap({ id in controls.first { $0.id == id } }) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
@@ -129,7 +129,7 @@ struct PadLayoutEditor: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .frame(width: 320)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                .glassBackground(RoundedRectangle(cornerRadius: 16))
             } else {
                 Text(L10n.padLayoutHint)
                     .font(.caption)

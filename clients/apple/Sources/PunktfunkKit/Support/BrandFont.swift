@@ -46,6 +46,10 @@ public enum BrandFont {
     /// Force registration before the first `Font.custom` lookup. Cheap to call repeatedly.
     public static func registerIfNeeded() { _ = registered }
 
+    static func macSize(_ size: CGFloat) -> CGFloat {
+        [11, 12, 13, 15, 17, 22, 28, 34, 48].min { abs($0 - size) < abs($1 - size) } ?? size
+    }
+
     fileprivate static func sansFace(_ weight: Weight) -> String {
         switch weight {
         case .regular: return "Geist-Regular"
@@ -59,20 +63,39 @@ public enum BrandFont {
 // Color.brand lives in PunktfunkShared/BrandColor.swift (re-exported here): the widget
 // extension links Shared alone and must render the same purple.
 
+private extension BrandFont.Weight {
+    var system: Font.Weight {
+        switch self {
+        case .regular: .regular
+        case .medium: .medium
+        case .semibold: .semibold
+        case .bold: .bold
+        }
+    }
+}
+
 public extension Font {
     /// Geist Sans at an explicit point size, scaling with Dynamic Type relative to `textStyle`.
     static func geist(
         _ size: CGFloat, _ weight: BrandFont.Weight = .regular,
         relativeTo textStyle: TextStyle = .body
     ) -> Font {
+        #if os(macOS)
+        return .system(size: BrandFont.macSize(size), weight: weight.system)
+        #else
         BrandFont.registerIfNeeded()
         return .custom(BrandFont.sansFace(weight), size: size, relativeTo: textStyle)
+        #endif
     }
 
     /// Geist Sans at a FIXED point size that does not scale with Dynamic Type — for glyphs pinned
     /// inside a fixed-size container (e.g. the monogram tile), where a scaled letter would overflow.
     static func geistFixed(_ size: CGFloat, _ weight: BrandFont.Weight = .regular) -> Font {
+        #if os(macOS)
+        return .system(size: size, weight: weight.system)
+        #else
         BrandFont.registerIfNeeded()
         return .custom(BrandFont.sansFace(weight), fixedSize: size)
+        #endif
     }
 }

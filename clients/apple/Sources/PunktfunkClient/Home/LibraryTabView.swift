@@ -375,10 +375,10 @@ private struct ShelfFilter: View {
                     .lineLimit(1)
             }
             .font(.geist(13, .semibold, relativeTo: .subheadline))
-            .foregroundStyle(on ? Color.white : Color.primary)
+            .foregroundStyle(Color.white.opacity(on ? 1 : 0.8))
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(Capsule().fill(on ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.regularMaterial)))
+            .background(Capsule().fill(on ? Color.brand : .clear)).glassBackground(Capsule())
             .overlay { if !on { Capsule().strokeBorder(.quaternary, lineWidth: 1) } }
             #if os(iOS)
             .frame(minHeight: 44)
@@ -387,6 +387,7 @@ private struct ShelfFilter: View {
             #endif
         }
         .buttonStyle(.plain)
+        .padStop(radius: 14)
         #if os(visionOS)
         // Inside the chip: the system's larger platter is cut by the row's scroll view.
         .cardHover(Capsule())

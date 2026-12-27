@@ -100,7 +100,6 @@ struct ConnectFlow {
         fromLibrary: Bool = false, profile: ProfileChoice = .ask(), fromLink: Bool = false
     ) {
         guard life.isOpen, life.asking == nil else { return }
-        // A session standing by: the same host and no other title goes back to it.
         if model.isStandby {
             if model.activeHost?.id == host.id, launchID == nil || launchID == "host:gamemode" {
                 return model.exitBackground()
@@ -408,8 +407,14 @@ struct ConnectFlow {
             // THE resolution point (design §4.4): the globals plus this connect's preset, once,
             // here, then the host's overrides for the game. The model latches the result for the
             // whole session, so nothing downstream can apply a preset to half of it.
+            #if os(macOS)
+            let display = NSScreen.current?.displayUUID
+            #else
+            let display: String? = nil
+            #endif
             var effective = EffectiveSettings.resolve(
-                host: host, selection: preset, launch: launchID, catalog: presets.catalog)
+                host: host, selection: preset, launch: launchID, catalog: presets.catalog,
+                display: display)
             if let hdr = overrides?.hdr { effective.hdrEnabled = hdr }
             if let pad = overrides?.gamepad.flatMap(PunktfunkConnection.GamepadType.init(name:)) {
                 effective.gamepadType = Int(pad.rawValue)
@@ -419,12 +424,13 @@ struct ConnectFlow {
             let defaults = UserDefaults.standard
             let network = defaults.string(forKey: "clone.networkPolicy").flatMap(NetworkPolicy.init(rawValue:)) ?? .inherited
             network.apply(to: &effective, tailnet: HostRoute.of(host.address) == .tailnet)
+            effective.inheritedLive = effective.live
             let local = MacGameOverrides.apply(to: &effective, hostID: host.id, gameID: launchID)
             if local.resolution != nil {
                 overrides?.lines = nil
-                effective.upscaleQuality = .off
+                if local.upscale == nil { effective.upscaleQuality = .off }
             }
-            if defaults.bool(forKey: "clone.competitive") { effective.prioritizeInput() }
+            if local.competitive ?? defaults.bool(forKey: "clone.competitive") { effective.prioritizeInput() }
             #endif
             model.connect(
                 to: host,

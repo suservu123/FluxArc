@@ -50,7 +50,7 @@ pub use sample::{DelayTrend, WindowActivity, WindowSample, WINDOW};
 pub use shape::Shape;
 pub use verdict::{shows_head_loss, shows_loss_shape, Reason};
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Judged windows that engage or clear Automatic PyroWave's floor verdict:
 /// 4 × 750 ms = 3 s, long enough that one cut's landing is not a weak network.
@@ -223,6 +223,14 @@ impl WindowRecord {
     }
 }
 
+/// Bursts a link gets while nothing measures it.
+const REMEASURE_TRIES: u32 = 3;
+/// On a narrow link the burst would stand in the queue for seconds.
+const REMEASURE_FROM_KBPS: u32 = 40_000;
+const REMEASURE_EVERY: Duration = Duration::from_secs(60);
+/// The wait after a burst that met a pause of the air.
+const REMEASURE_PAUSED: Duration = Duration::from_secs(3);
+
 /// Automatic bitrate, whole: the window the embedder feeds, the controller
 /// that judges it, and the startup capacity probe.
 pub struct Driver {
@@ -257,6 +265,10 @@ pub struct Driver {
     link_sent: u32,
     /// The controller's wall as last read; only a change moves `L`.
     seen_wall: Option<u32>,
+    /// The link's figure was lost, the bursts asked for since, and when the next may go.
+    figure_lost: bool,
+    remeasures: u32,
+    remeasure_at: Option<Instant>,
     shape: shape::ShapeState,
     /// Consecutive windows of tail loss with no frame lost.
     tail_run: u8,
@@ -270,7 +282,8 @@ pub struct Driver {
 
 impl Driver {
     #[cfg(feature = "quic")]
-    pub(crate) fn hold_bitrate_growth(&mut self, now: Instant) {
+    /// No climb for the next two seconds: the player's own link readings are unsteady.
+    pub fn hold_bitrate_growth(&mut self, now: Instant) {
         self.abr.growth_hold_until = Some(now + std::time::Duration::from_secs(2));
     }
 
@@ -335,6 +348,9 @@ impl Driver {
             link: link::LinkRate::default(),
             link_sent: 0,
             seen_wall: None,
+            figure_lost: false,
+            remeasures: 0,
+            remeasure_at: None,
             shape: shape::ShapeState::default(),
             tail_run: 0,
             fixed_kbps,
@@ -391,6 +407,11 @@ impl Driver {
     /// Capture → received for the AU stamped `pts_ns`, ns.
     pub fn on_owd(&mut self, pts_ns: u64, ns: i128) {
         self.window.on_owd(pts_ns, ns);
+    }
+
+    /// The wire went silent while the client listened, and datagrams arrive again.
+    pub fn on_silence(&mut self) {
+        self.window.on_silence();
     }
 
     /// Capture → first-shard arrival for the frame stamped `pts_ns`, ns, clock
@@ -586,7 +607,35 @@ impl Driver {
     /// The host's end-of-burst report. A ramp step is still draining when it
     /// lands, so the ramp folds every re-presentation in until the bytes stop.
     pub fn on_probe_result(&mut self, r: ProbeReport, now: Instant) {
-        match self.probe.on_result(r, now) {
+        // A pause of the air inside the burst reads as a slow link.
+        let paused = self.window.silent() && !self.link.wired();
+        let measured = match self.probe.on_result(r, now) {
+            probe::Measured::Ceiling { .. } if paused && self.remeasures < REMEASURE_TRIES => {
+                self.figure_lost = true;
+                self.remeasure_at = Some(now + REMEASURE_PAUSED);
+                probe::Measured::Declined
+            }
+            // Mid-session the controller knows its own limits: the burst names the link alone,
+            // and one that reads near the stream's own rate met the stream, not the link.
+            probe::Measured::Ceiling {
+                ceiling_kbps,
+                wall_kbps,
+            } if self.probe.remeasured() => {
+                let kbps = (u64::from(ceiling_kbps) * 10 / 7) as u32;
+                if kbps / 2 >= self.abr.current_kbps {
+                    self.link.ramped(
+                        match wall_kbps {
+                            Some(delivered_kbps) => probe::Ramped::Wall { delivered_kbps },
+                            None => probe::Ramped::NoWall { proven_kbps: kbps },
+                        },
+                        true,
+                    );
+                }
+                probe::Measured::Declined
+            }
+            m => m,
+        };
+        match measured {
             probe::Measured::NotOurs => return,
             probe::Measured::Declined => {}
             probe::Measured::Ceiling {
@@ -732,6 +781,31 @@ impl Driver {
         probe::wall_ceiling_kbps(delivered_kbps)
     }
 
+    /// A link nothing measures any more is asked again: the wall went because the stream
+    /// outgrew it, or a pause of the air spoiled the burst. A link never measured is left
+    /// alone, since a burst costs the picture a hitch.
+    fn remeasure(&mut self, now: Instant) {
+        if self.link.wired() || self.link.source() != LinkSource::Floor {
+            self.figure_lost = false;
+            self.remeasures = 0;
+            return;
+        }
+        let waits = self.remeasure_at.is_some_and(|at| now < at);
+        let narrow = self.abr.current_kbps < REMEASURE_FROM_KBPS;
+        if !self.figure_lost
+            || narrow
+            || self.video_aus == 0
+            || waits
+            || self.remeasures >= REMEASURE_TRIES
+        {
+            return;
+        }
+        if self.probe.remeasure(now) {
+            self.remeasures += 1;
+            self.remeasure_at = Some(now + REMEASURE_EVERY);
+        }
+    }
+
     /// Everything the session owes right now. Called every embedder
     /// iteration; the report window closes inside it, on its own cadence.
     pub fn tick(&mut self, now: Instant) -> Tick {
@@ -760,6 +834,7 @@ impl Driver {
                 actions.push(Action::SetBitrate(kbps));
             }
         }
+        self.remeasure(now);
         if !self.window.due(now, self.probe.active()) {
             self.tell_link(&mut actions);
             return Tick {
@@ -901,7 +976,10 @@ impl Driver {
             match (self.seen_wall, wall) {
                 (Some(was), Some(k)) if k > was => self.link.lifted(k),
                 (_, Some(k)) => self.link.wall(k),
-                (_, None) => self.link.dropped_cap(),
+                (_, None) => {
+                    self.link.dropped_cap();
+                    self.figure_lost = true;
+                }
             }
             self.seen_wall = wall;
         }
@@ -1611,6 +1689,61 @@ mod tests {
             (running.abr.ceiling_kbps, running.abr.link_wall_kbps()),
             (20_000, None)
         );
+    }
+
+    /// The user's session, 2026-12-27: the stream outgrew the 66 Mbps its first burst read,
+    /// and the overlay said "not measured" from there on.
+    #[test]
+    fn a_lost_figure_is_measured_again_and_moves_no_rate() {
+        let base = Instant::now();
+        let at = |ms| base + Duration::from_millis(ms);
+        let burst = |t: &Tick| {
+            t.actions.iter().any(|a| {
+                matches!(
+                    a,
+                    Action::Probe {
+                        target_kbps: 1_000_000,
+                        duration_ms: 100,
+                        ..
+                    }
+                )
+            })
+        };
+        let mut d = Driver::new(quiet_config(), base);
+        d.probe = probe::CapacityProbe::new(true, true, None, 50_000, false, base);
+        d.probe.on_dropped();
+        d.probe.take_ramped(base, true);
+        d.video_aus = 1;
+        assert!(
+            !burst(&d.tick(at(10))),
+            "a link never measured is left alone"
+        );
+        d.figure_lost = true;
+        d.abr.current_kbps = 20_000;
+        d.tick(at(12));
+        assert!(!burst(&d.tick(at(15))), "a narrow link is left alone");
+        d.abr.current_kbps = 100_000;
+        d.tick(at(20));
+        assert!(burst(&d.tick(at(30))), "a lost figure is asked for");
+        let report = stretched_step(1_000_000, 100, 400_000);
+        let (rate, ceiling) = (d.target_kbps(), d.abr.ceiling_kbps);
+        d.window.on_silence();
+        d.on_probe_result(report, at(400));
+        assert_eq!(
+            d.link().1,
+            LinkSource::Floor,
+            "a paused burst names nothing"
+        );
+        d.tick(at(1_000));
+        assert!(!burst(&d.tick(at(1_100))));
+        d.window = window::WindowAccumulator::new(0, false, at(3_300));
+        d.tick(at(3_500));
+        assert!(burst(&d.tick(at(3_510))), "the spoiled burst is repeated");
+        d.on_probe_result(report, at(3_900));
+        assert_eq!(d.link().1, LinkSource::Measured);
+        assert!(d.link().0.abs_diff(400_000) < 15_000, "{:?}", d.link());
+        assert_eq!((d.target_kbps(), d.abr.ceiling_kbps), (rate, ceiling));
+        assert!(!burst(&d.tick(at(70_000))), "measured, so asked no more");
     }
 
     /// Fixed under PyroWave is the player's quality for the whole session: a wall under the

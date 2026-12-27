@@ -31,8 +31,6 @@ public enum DefaultsKey {
     /// before encoding (`RenderScale`). Clamped even + to the codec's max dimension at connect.
     /// Applies to the fixed mode and the match-window path.
     public static let renderScale = "punktfunk.renderScale"
-    /// macOS upscale preset (`UpscaleQuality` raw value, default "off"): the host streams
-    /// `output ÷ factor` and the presenter upscales it back to the output with MetalFX.
     public static let upscaleQuality = "punktfunk.upscaleQuality"
     /// How a frame whose shape differs from the view fills it: a `VideoFit` raw value, `"fit"`
     /// (default, bars), `"crop"` or `"stretch"`. The cross-client `video_fit` key.
@@ -319,8 +317,6 @@ public enum DefaultsKey {
     /// settings rows hide it when the switch is off. Anything unrecognized reads as
     /// `"connected"`. A device preference, never part of a stream preset.
     public static let gamepadUIMode = "punktfunk.gamepadUIMode"
-    /// Stick dead zone, whole percent as text ("0" is off). Applied to both sticks before the
-    /// value goes on the wire; see `GamepadCapture.stickDeadZone`.
     public static let stickDeadZone = "punktfunk.stickDeadZone"
     /// The console's backdrop palette — the cross-client `ui_palette` key, an id from the
     /// console's own table (`ConsoleBridge.palettes`). A device preference, never part of a
@@ -332,7 +328,6 @@ public enum DefaultsKey {
     /// `GamepadFeedback` reads it per command, so a change lands mid-stream. A device
     /// preference, never part of a stream preset.
     public static let padRumble = "punktfunk.padRumble"
-    /// Multipliers (Double, unset = 1) on what the game asks of the motors and triggers.
     public static let padRumbleStrength = "punktfunk.padRumbleStrength"
     public static let padTriggerStrength = "punktfunk.padTriggerStrength"
     /// The cross-client `keep_awake` key. On (default), a stream holds the screen awake for as

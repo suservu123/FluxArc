@@ -43,7 +43,7 @@ extension SettingsView {
 
     @ViewBuilder var resolutionSection: some View {
         Section(L10n.prefsGroupResolution) {
-            #if os(iOS) || os(visionOS) || os(macOS)
+            #if os(iOS) || os(visionOS)
             // Match window follows the window, renegotiating the host mode on a resize; off, the
             // mode below. Its marker sits under the size control: the toggle, width and height
             // are one override.
@@ -62,6 +62,7 @@ extension SettingsView {
             #elseif os(macOS)
             macResolutionRows
             UpscaleRow()
+            DisplayProfileRows()
             LowLatencyRow()
 
             #elseif os(tvOS)
@@ -121,7 +122,7 @@ extension SettingsView {
                 .foregroundStyle(on ? Color.white : Color.primary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(Capsule().fill(on ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.regularMaterial)))
+                .background(Capsule().fill(on ? Color.brand : .clear)).glassBackground(Capsule())
                 .overlay { if !on { Capsule().strokeBorder(.quaternary, lineWidth: 1) } }
                 #if os(iOS)
                 .frame(minWidth: 44, minHeight: 44)
@@ -215,17 +216,11 @@ extension SettingsView {
             .settingBadge("ruler", .teal)
         }
         described(L10n.playerRefreshHzHint, field: "refresh_hz") {
-            Picker(L10n.playerRefreshHz, selection: scoped(SettingsFields.refreshHz)) {
-                ForEach(refreshChoices, id: \.self) { rate in
-                    Text(SettingsOptions.refreshLabel(rate)).tag(rate)
-                }
-            }
+            let rate = scoped(SettingsFields.refreshHz)
+            RefreshPicker(
+                title: String(localized: L10n.playerRefreshHz),
+                hz: Binding(get: { rate.wrappedValue }, set: { rate.wrappedValue = $0 ?? 0 }))
         }
-        LabeledContent("Display mode") {
-            displayModeControl
-        }
-        .padding(.vertical, 5)
-        .settingBadge("display.and.arrow.down", .teal)
     }
     #endif
 
@@ -1396,7 +1391,7 @@ extension SettingsView {
                           icon: SettingIcon(symbol: "headphones", tint: .indigo)) {
                     Toggle("Spatial audio for headphones", isOn: $headphoneSpatial)
                 }
-                described(L10n.playerSpeakerDeviceHint) {
+                described(L10n.playerSpeakerDeviceHint, icon: SettingIcon(symbol: "hifispeaker.fill", tint: .blue)) {
                     Picker(L10n.playerSpeakerDevice, selection: $speakerUID) {
                         Text(L10n.playerSpeakerDeviceSystem).tag("")
                         ForEach(outputDevices) { device in
@@ -1437,6 +1432,7 @@ extension SettingsView {
                     }
                 }
                 .disabled(!effective.micEnabled)
+                .settingBadge("mic.fill", .red)
                 // Multi-channel interfaces only: the mic sits on ONE discrete input, so let the
                 // user pick it. Auto sums every channel (a lone hot mic still passes at full
                 // level).
@@ -1566,16 +1562,20 @@ extension SettingsView {
             }
             if sc2TypeChosen { sc2CaptureRows }
             if !inPresetScope {
-                described(L10n.playerPadRumbleHint) {
+                described(L10n.playerPadRumbleHint, icon: SettingIcon(symbol: "waveform", tint: .green)) {
                     Toggle(L10n.playerPadRumble, isOn: $padRumble)
                         .disabled(!effective.gamepadForwarding)
                 }
                 #if !os(tvOS)
-                PadStrengthRow(title: "Rumble strength", value: $padRumbleStrength, range: 0.25...1.5)
-                    .disabled(!padRumble || !effective.gamepadForwarding)
+                described("", icon: SettingIcon(symbol: "dial.medium.fill", tint: .green)) {
+                    PadStrengthRow(title: "Rumble strength", value: $padRumbleStrength, range: 0.25...1.5)
+                        .disabled(!padRumble || !effective.gamepadForwarding)
+                }
                 if gamepads.controllers.contains(where: \.hasAdaptiveTriggers) {
-                    PadStrengthRow(title: "Trigger strength", value: $padTriggerStrength, range: 0...1.5)
-                        .disabled(!effective.gamepadForwarding)
+                    described("", icon: SettingIcon(symbol: "dial.medium.fill", tint: .green)) {
+                        PadStrengthRow(title: "Trigger strength", value: $padTriggerStrength, range: 0...1.5)
+                            .disabled(!effective.gamepadForwarding)
+                    }
                 }
                 #endif
             }
@@ -1646,7 +1646,7 @@ extension SettingsView {
             if !inPresetScope {
                 Button(L10n.applePadtestOpen) { showControllerTest = true }
                     .disabled(gamepads.active == nil)
-                    .sheet(isPresented: $showControllerTest) { ControllerTestView() }
+                    .sheet(isPresented: $showControllerTest) { ControllerTestView().dsSheetGlass() }
             }
             #endif
         } header: {
@@ -1791,9 +1791,7 @@ private struct WrapLayout: Layout {
 #endif
 
 #if os(macOS)
-/// Only refresh the readout, never the entire settings form.
 private struct MacHDRReadout: View {
-    // Apple Support 108052 (model IDs) and 111901 (16-inch 2021 display specs).
     private static let knownPanel: Bool = {
         var size = 0
         guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 0 else { return false }

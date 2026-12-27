@@ -138,7 +138,6 @@ struct LibraryView: View {
     @State private var pickingCover = false
     @State private var coverError = false
 
-    /// A game's own cover is kept like a host's background, under an id made from both.
     private func coverKey(_ game: GameEntry) -> UUID {
         let d = Array(SHA256.hash(data: Data("cover/\(host.id.uuidString)/\(game.id)".utf8)))
         return UUID(uuid: (d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7],
@@ -152,6 +151,7 @@ struct LibraryView: View {
     /// The title End Game is asking about, and what the host said when it refused.
     @State private var endingGame: GameEntry?
     @State private var endGameNotice: String?
+    @State private var switching: (running: GameEntry, id: String, frameID: String?)?
     /// The title Remove Download is asking about.
     @State private var removingGame: GameEntry?
     /// The shelf went behind a full-screen details page (tvOS) or the hidden titles with its
@@ -262,6 +262,17 @@ struct LibraryView: View {
             } message: { _ in
                 Text(L10n.libRemoveConfirmBody)
             }
+            .confirmationDialog(
+                switching.map { "\($0.running.title) is still running" } ?? "",
+                isPresented: Binding(get: { switching != nil }, set: { if !$0 { switching = nil } }),
+                titleVisibility: .visible,
+                presenting: switching
+            ) { next in
+                Button("End it and open", role: .destructive) { endAndOpen(next) }
+                Button("Open anyway") { open(next.id, frameID: next.frameID) }
+            } message: { _ in
+                Text("Unsaved progress in it is lost if you end it.")
+            }
             .alert(
                 endGameNotice ?? "",
                 isPresented: Binding(get: { endGameNotice != nil }, set: { if !$0 { endGameNotice = nil } })
@@ -290,15 +301,22 @@ struct LibraryView: View {
             }
     }
 
+    @ViewBuilder private var shelfHead: some View {
+        #if os(macOS)
+        HStack(spacing: 0) {
+            if let tabHeader { tabHeader } else { Spacer(minLength: 0) }
+            if !isSearch {
+                HostStatusStrip(
+                    host: host, isOnline: store.probedOnline.contains(host.id), named: tabHeader == nil)
+            }
+        }
+        #else
+        tabHeader
+        #endif
+    }
+
     var body: some View {
         prompted
-            #if os(macOS)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if !isSearch {
-                    HostStatusStrip(host: host, isOnline: store.probedOnline.contains(host.id))
-                }
-            }
-            #endif
             // In the tab, `LibraryTabView` draws the title, toolbar and search over every shelf.
             .modifier(LibraryTitle(title: inTab ? nil : L10n.libTitleHost(host: shelfTitle)))
             .toolbar {
@@ -334,7 +352,7 @@ struct LibraryView: View {
             // A TV's sheet is a narrow card; the details want the screen.
             .fullScreenCover(item: $detailGame, onDismiss: runAfterDetails) { detailSheet($0) }
             #else
-            .sheet(item: $detailGame, onDismiss: runAfterDetails) { detailSheet($0) }
+            .sheet(item: $detailGame, onDismiss: runAfterDetails) { detailSheet($0).dsSheetGlass() }
             #if os(macOS)
             .fileImporter(isPresented: $pickingCover, allowedContentTypes: [.image]) { result in
                 guard case .success(let url) = result, let game = coverGame else { return }
@@ -346,7 +364,7 @@ struct LibraryView: View {
             }
             .alert("Couldn’t update the cover", isPresented: $coverError) { Button("OK") {} }
             .sheet(item: $settingsGame) { game in
-                MacGameSettingsView(host: host, game: game)
+                MacGameSettingsView(host: host, game: game).dsSecondaryButton().dsSheetGlass()
             }
             #endif
             #endif
@@ -434,8 +452,23 @@ struct LibraryView: View {
         } else if inTab {
             tabBody
         } else if shelf.loading && shelf.games.isEmpty {
+            #if os(macOS)
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: gridMetrics.spacing) {
+                    ForEach(0..<12, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: GameCard.coverRadius, style: .continuous)
+                            .fill(.quaternary)
+                            .aspectRatio(2.0 / 3.0, contentMode: .fit)
+                    }
+                }
+                .padding()
+            }
+            .scrollDisabled(true)
+            .accessibilityLabel(Text(L10n.libLoading))
+            #else
             ProgressView(String(localized: L10n.libLoading))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #endif
         } else if let errorText = shelf.errorText, shelf.games.isEmpty {
             errorState(errorText)
         } else if shelf.games.isEmpty {
@@ -564,7 +597,7 @@ struct LibraryView: View {
                         #if os(tvOS)
                         tvActions
                         #endif
-                        tabHeader
+                        shelfHead
                         #if os(tvOS)
                         staleNote
                         #endif
@@ -635,7 +668,7 @@ struct LibraryView: View {
             keyNavigation(sections: results, proxy: proxy) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
-                        tabHeader
+                        shelfHead
                         if query.isEmpty {
                             if !found.recent.isEmpty {
                                 row(LibrarySection.recent.label) {
@@ -1407,6 +1440,28 @@ struct LibraryView: View {
     /// `frameID` names the pressed tile's rect when a title shows more than once; otherwise the
     /// entry's own id.
     private func launch(_ id: String, frameID: String? = nil) {
+        if onLaunch != nil, id != LibraryCollation.desktopID,
+           let other = LibraryShelf.blockingGame(shelf.running, opening: id),
+           let game = shelf.games.first(where: { $0.id == other }) {
+            switching = (game, id, frameID)
+            return
+        }
+        open(id, frameID: frameID)
+    }
+
+    private func endAndOpen(_ next: (running: GameEntry, id: String, frameID: String?)) {
+        let (model, host) = (self.model, self.host)
+        Task {
+            if let notice = await model.endGame(next.running, on: host) {
+                endGameNotice = notice
+                return
+            }
+            try? await Task.sleep(for: .seconds(2))
+            open(next.id, frameID: next.frameID)
+        }
+    }
+
+    private func open(_ id: String, frameID: String?) {
         guard let onLaunch else { return }
         // The desktop tile is the host, not one of its titles: it connects with no launch id, and
         // there is no position to remember for something that is not in the catalog.
@@ -1455,6 +1510,11 @@ enum ShotLibraryPhase {
 /// is from. The art walks the candidate URLs (portrait → header → hero) and finally a text
 /// placeholder.
 struct GameCard: View {
+    #if os(macOS)
+    @State private var coverHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    #endif
     @State private var padChosen = false
     let game: GameEntry
     let artLoader: (any LibraryArtSource)?
@@ -1477,7 +1537,6 @@ struct GameCard: View {
     var artRound = 0
     /// The cover's opacity: a hidden title's is dimmed, its words are not.
     var posterOpacity = 1.0
-    /// Where a cover the player picked is kept (macOS); it is drawn over the host's art.
     var coverKey: UUID? = nil
 
     #if os(tvOS)
@@ -1553,12 +1612,20 @@ struct GameCard: View {
         return game.tileMeta(stat: caption)
     }
 
+    private var tintsWindow: Bool {
+        #if os(macOS)
+        coverHovered || padChosen
+        #else
+        false
+        #endif
+    }
+
     /// The cover at `posterOpacity`, hidden from VoiceOver, with the cursor ring and the badges
     /// over it at full strength.
     private var poster: some View {
         PosterImage(
             candidates: game.art.posterCandidates, title: game.title, loader: artLoader,
-            icon: game.iconToken, frameID: frameID ?? game.id, round: artRound)
+            icon: game.iconToken, frameID: frameID ?? game.id, round: artRound, tintsWindow: tintsWindow)
             .aspectRatio(2.0 / 3.0, contentMode: .fit)
             .frame(maxWidth: .infinity)
             #if os(macOS)
@@ -1572,9 +1639,12 @@ struct GameCard: View {
             .clipShape(RoundedRectangle(cornerRadius: Self.coverRadius, style: .continuous))
             .opacity(posterOpacity)
             .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
-            // The D-pad's choice looks like a mouse over the cover.
+            #if os(macOS)
+            .onHover { coverHovered = $0 }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: coverHovered)
+            #endif
             .brightness(padChosen ? 0.06 : 0)
-            .padStop(radius: Self.coverRadius) { padChosen = $0 }
+            .padStop(radius: Self.coverRadius, id: frameID ?? game.id) { padChosen = $0 }
             .accessibilityHidden(true)
             .overlay {
                 if selected {
@@ -1709,20 +1779,21 @@ private struct PosterButtonStyle: ButtonStyle {
 #endif
 
 #if os(macOS)
-/// What the library knows about its host: up or down, the route and its speed, and Settings.
 private struct HostStatusStrip: View {
     let host: StoredHost
     let isOnline: Bool
+    let named: Bool
 
     var body: some View {
         HStack(spacing: 10) {
-            if let mark = osIconColorMark(for: host.osChain) {
-                mark.image.resizable().scaledToFit().frame(width: 20, height: 20)
-                    .saturation(isOnline ? 1 : 0).opacity(isOnline ? 1 : 0.4)
+            if named {
+                if let mark = osIconColorMark(for: host.osChain) {
+                    mark.image.resizable().scaledToFit().frame(width: 20, height: 20)
+                        .saturation(isOnline ? 1 : 0).opacity(isOnline ? 1 : 0.4)
+                }
+                Text(host.displayName).fontWeight(.semibold)
             }
-            Text(host.displayName).fontWeight(.semibold)
-            Circle().fill(isOnline ? Color.mint : .gray).frame(width: 7, height: 7)
-                .shadow(color: isOnline ? .mint : .clear, radius: 4)
+            Circle().fill(isOnline ? DS.online : .gray).frame(width: 7, height: 7)
             Text(isOnline ? "Online" : "Offline").foregroundStyle(.secondary)
             HostRouteChip(host: host, isOnline: isOnline, busy: false, size: 11)
             if isOnline, let ms = LinkBench.shared.probeTime(host) {
@@ -1731,13 +1802,14 @@ private struct HostStatusStrip: View {
                     .help("Last host handshake, including connection setup")
             }
             SettingsLink { Image(systemName: "gearshape.fill") }
-                .buttonStyle(.plain).help("Settings")
+                .buttonStyle(.plain).help("Settings").padStop(radius: 8)
         }
         .font(.callout)
         .padding(.horizontal, 14).padding(.vertical, 7)
+        .fixedSize()
+        .foregroundStyle(.white)
         .glassBackground(Capsule())
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal).padding(.vertical, 6)
+        .padding(.horizontal)
         .animation(.smooth, value: isOnline)
     }
 }

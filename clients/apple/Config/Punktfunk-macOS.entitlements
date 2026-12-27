@@ -31,6 +31,8 @@
 	<!-- Microphone uplink: SessionAudio installs an AVAudioEngine input tap → Opus → host
 	     virtual mic. TCC blocks AVAudioEngine input under the sandbox without this even with
 	     NSMicrophoneUsageDescription present. -->
+	<key>com.apple.security.device.camera</key>
+	<true/>
 	<key>com.apple.security.device.audio-input</key>
 	<true/>
 

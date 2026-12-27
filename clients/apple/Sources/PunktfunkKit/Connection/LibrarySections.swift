@@ -73,7 +73,6 @@ public struct LibrarySectionLayout: Equatable, Sendable {
         self.entries = entries
     }
 
-    /// Keep customization, keyboard navigation and the visible rows in the same order.
     public var forHostLibrary: Self {
         #if os(macOS)
         var result = self

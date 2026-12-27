@@ -219,6 +219,12 @@ final class SessionPresenter {
         #endif
     }
 
+    nonisolated static func linkHz(stream: Float, panel: PanelInfo) -> Float {
+        let top = Float(panel.maxHz.rounded())
+        guard panel.isAdaptive, panel.granularity > 0, stream > 0, stream < top else { return stream }
+        return top / (top / stream + 0.001).rounded(.down)
+    }
+
     #if os(visionOS)
     /// The curved screen while a volume shows the picture.
     private(set) var curve: CurveTarget?
@@ -287,6 +293,7 @@ final class SessionPresenter {
     /// The window, scene and display around the layer, for the wedge line. Main thread.
     var surfaceState: (() -> String)?
     private var wedgePolicy = WedgePolicy()
+    private var liveSettings: NSObjectProtocol?
 
     /// Start the resolved presenter for `connection`.
     ///
@@ -315,6 +322,11 @@ final class SessionPresenter {
         self.baseLayer = baseLayer
         self.adaptiveSync = adaptiveSync
         builtAdaptive = adaptiveSync()
+        liveSettings = NotificationCenter.default.addObserver(
+            forName: PunktfunkConnection.liveSettingsChanged, object: connection, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.restartPresentation() }
+        }
         restart = { [weak self] layer in
             guard let self else { return }
             start(
@@ -446,7 +458,7 @@ final class SessionPresenter {
         stage2?.setFrameRateHint(hz: exact > 0 ? Float(exact) / 1000 : Float(hz))
         guard let link = stage2Link else { return }
         let range = Self.frameRateRange(
-            hz: Float(hz), allowVRR: connection?.settings.allowVRR ?? true,
+            hz: Self.linkHz(stream: Float(hz), panel: panel), allowVRR: connection?.settings.allowVRR ?? true,
             flexible: connection?.settings.flexibleLink ?? false)
         if link.preferredFrameRateRange != range { link.preferredFrameRateRange = range }
         #if os(macOS)
@@ -535,13 +547,16 @@ final class SessionPresenter {
         metalLayer.contentsScale = contentsScale
         metalLayer.frame = snapped
         CATransaction.commit()
-        // Hand the resulting pixel size to the render thread (it must not read layer geometry
-        // cross-thread) — this is what the presenter sizes its drawable to. Uses the SNAPPED size so
-        // the drawable's texel count equals the on-screen device-pixel count exactly (1 texel ↔ 1
-        // device pixel).
-        stage2?.setDrawableTarget(CGSize(
-            width: (snapped.width * scale).rounded(),
-            height: (snapped.height * scale).rounded()))
+        var drawable = CGSize(width: (snapped.width * scale).rounded(),
+                              height: (snapped.height * scale).rounded())
+        #if os(macOS)
+        if drawable.width > 0, drawable.height > 0, let frame = aspect,
+           let size = connection.settings.fixedUpscaleOutput(
+               decodedWidth: Int(frame.width), decodedHeight: Int(frame.height)) {
+            drawable = CGSize(width: Int(size.width), height: Int(size.height))
+        }
+        #endif
+        stage2?.setDrawableTarget(drawable)
         #if os(tvOS)
         // Push the display's live EDR headroom alongside: > 1 means the TV is composited in an
         // HDR mode (the session's AVDisplayManager request landed — see StreamViewIOS), and HDR
@@ -635,6 +650,8 @@ final class SessionPresenter {
     /// the stage-2 layer + link. Does not close the connection — that stays with whoever owns it.
     /// Idempotent.
     func stop() {
+        if let liveSettings { NotificationCenter.default.removeObserver(liveSettings) }
+        liveSettings = nil
         restart = nil
         baseLayer = nil
         contentSize = nil // a new session re-derives it from its first frame

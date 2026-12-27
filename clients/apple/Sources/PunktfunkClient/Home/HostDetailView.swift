@@ -73,7 +73,13 @@ struct HostDetailView: View {
                     header(host, status)
                     Button(action: a.connect) {
                         Label(L10n.commonConnect, systemImage: "play.fill")
+                            #if os(macOS)
+                            .font(.geist(15, .semibold)).frame(maxWidth: .infinity)
+                            #endif
                     }
+                    #if os(macOS)
+                    .glassProminentButtonStyle().controlSize(.extraLarge)
+                    #endif
                     if let startVr = a.startVr {
                         Button(action: startVr) {
                             Label(L10n.appleVrStart, systemImage: "view.3d")

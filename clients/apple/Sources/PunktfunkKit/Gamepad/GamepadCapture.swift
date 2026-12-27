@@ -68,6 +68,7 @@ public final class GamepadCapture {
         /// protocol, so emulating one gives those up by construction (rumble + lightbar remain).
         let pref: PunktfunkConnection.GamepadType
         var tuning: PadProfile?
+        var controllerID = ""
         var buttons: UInt32 = 0
         var axes: [Int32] = [0, 0, 0, 0, 0, 0]
         var fingerActive: [Bool] = [false, false]
@@ -575,6 +576,19 @@ public final class GamepadCapture {
         watched.removeAll()
     }
 
+    private func tuning(for controllerID: String) -> PadProfile? {
+        UserDefaults.standard.data(forKey: PadProfiles.defaultsKey).flatMap {
+            PadProfiles(data: $0).resolve(controllerID: controllerID, gameID: gameID)
+        }
+    }
+
+    public func reloadTuning() {
+        for slot in slots {
+            flush(slot)
+            slot.tuning = tuning(for: slot.controllerID)
+        }
+    }
+
     /// Open one forwarded controller on its number's wire index: declare its kind (GamepadArrival,
     /// with the placed mark, before any input), wake the host pad, then attach its handlers and
     /// send its initial state unless the capture is parked. A held index is resumed as the kind
@@ -586,15 +600,14 @@ public final class GamepadCapture {
         let slot = Slot(controller: dc.controller, pad: pad,
                         pref: held.resume(pad, detected: declaredKind(for: dc)),
                         engine: Shortcuts.Engine(padBindings, device: .pad))
-        // Freeze the mapping through release/flush, even if settings change mid-press.
-        if let data = UserDefaults.standard.data(forKey: PadProfiles.defaultsKey) {
-            slot.tuning = PadProfiles(data: data).resolve(controllerID: dc.id, gameID: gameID)
-        }
+        slot.controllerID = dc.id
+        slot.tuning = tuning(for: dc.id)
         slots.append(slot)
         // Declare the pad's KIND before any input: the host builds its virtual device from this,
         // not the handshake default. Then wake the host pad, which exists from its first event.
         #if os(macOS)
-        if dc.controller.physicalInputProfile is GCDualSenseGamepad, PadAudioPlayer.outputDevice() != nil {
+        if dc.controller.physicalInputProfile is GCDualSenseGamepad,
+           PadAudioPlayer.outputDevice() != nil || PadAudioPlayer.bluetoothReady {
             connection.setPadAudio(pad: UInt8(truncatingIfNeeded: pad))
         }
         #endif
@@ -738,6 +751,11 @@ public final class GamepadCapture {
         for (i, v) in newAxes.enumerated() where v != slot.axes[i] {
             wire?.send(.gamepadAxis(UInt32(i), value: v, pad: slot.pad))
             slot.axes[i] = v
+        }
+        // Under a quarter of its travel a stick may only be drifting, which is nobody playing.
+        if slot.physical != 0 || newAxes.prefix(4).contains(where: { abs($0) > 8_192 })
+            || newAxes.dropFirst(4).contains(where: { $0 > 32 }) {
+            connection.noteInput(.controller, event: g.lastEventTimestamp)
         }
     }
 
@@ -887,14 +905,10 @@ public final class GamepadCapture {
         return Int((deg + 30) / 60) % 6
     }
 
-    /// The player's stick dead zone as a fraction (0 = off). A worn or drifting stick rests off
-    /// centre; this removes that rest value without shrinking the range.
     nonisolated static var stickDeadZone: Float {
         Float(UserDefaults.standard.string(forKey: DefaultsKey.stickDeadZone) ?? "0").map { $0 / 100 } ?? 0
     }
 
-    /// A radial dead zone with rescaling: inside `dz` the stick reads 0, outside it the
-    /// remaining travel is stretched back to the full 0...1, so there is no jump at the edge.
     nonisolated static func deadZoned(_ x: Float, _ y: Float, _ dz: Float) -> (Float, Float) {
         guard dz > 0 else { return (x, y) }
         let m = hypot(x, y)

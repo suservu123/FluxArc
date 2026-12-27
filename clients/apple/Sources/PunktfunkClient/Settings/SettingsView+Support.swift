@@ -86,8 +86,6 @@ extension SettingsView {
             .focused($tvCaption, equals: SettingsCaption(text: caption, overridden: overridden))
         #else
         #if os(macOS)
-        // The title is 13 pt; a caption of the same size made every page a wall of text. Smaller
-        // and dimmer, the row reads as "control, then a footnote".
         let captionSize: CGFloat = 11.5
         let captionStyle = HierarchicalShapeStyle.secondary
         let rowGap: CGFloat = 4
@@ -102,7 +100,11 @@ extension SettingsView {
         let badge = icon ?? SettingIcon.forFields(fields)
         #endif
         let row = VStack(alignment: .leading, spacing: rowGap) {
+            #if os(macOS)
+            content().frame(minHeight: 22).padRow()
+            #else
             content()
+            #endif
             if !caption.isEmpty {
                 Text(caption)
                     .font(.geist(captionSize, relativeTo: .footnote))
@@ -118,7 +120,7 @@ extension SettingsView {
         .padding(.vertical, rowPad)
         #if os(macOS)
         return HStack(alignment: .top, spacing: 13) {
-            SettingIconBadge(icon: badge).padding(.top, 1)
+            SettingIconBadge(icon: badge).padding(.top, 2)
             row
         }
         #else
@@ -251,14 +253,8 @@ extension SettingsView {
         }
     }
 
-    /// Fill the mode fields from the screen this app is on. On a Mac that is the PANEL, never the
-    /// framebuffer a scaled mode renders into — see `SettingsOptions.macDisplayModes`.
+    #if !os(macOS)
     func fillFromMainScreen() {
-        #if os(macOS)
-        guard let panel = SettingsOptions.macDisplayModes().first else { return }
-        applyDisplayMode(panel)
-        customMode = false
-        #else
         let native = NativeDisplay.mode
         setResolution(width: native.width, height: native.height)
         scoped(SettingsFields.refreshHz).wrappedValue = native.hz
@@ -266,35 +262,6 @@ extension SettingsView {
         // The native mode is the "This device" wheel row, so leave Custom mode if it was on.
         customMode = false
         #endif
-        #endif
-    }
-
-    #if os(macOS)
-    /// Write one of `SettingsOptions.macDisplayModes()` into the mode fields, at the screen's top
-    /// rate.
-    func applyDisplayMode(_ mode: (kind: SettingsOptions.ModeKind, w: Int, h: Int)) {
-        customMode = false
-        setResolution(width: mode.w, height: mode.h)
-        scoped(SettingsFields.refreshHz).wrappedValue = NSScreen.main?.maximumFramesPerSecond ?? 60
-    }
-
-    /// "Use this display's mode" — a menu on a Mac with a camera housing, where the panel and the
-    /// area a full-screen stream can show whole are different sizes and only the viewer knows which
-    /// they want. Every other Mac has one answer and keeps the plain button.
-    @ViewBuilder var displayModeControl: some View {
-        let modes = SettingsOptions.macDisplayModes()
-        if modes.count > 1 {
-            Menu(L10n.appleUseDisplayMode) {
-                ForEach(modes, id: \.kind) { mode in
-                    Button(SettingsOptions.modeLabel(mode.kind, w: mode.w, h: mode.h)) {
-                        applyDisplayMode(mode)
-                    }
-                }
-            }
-            .fixedSize()
-        } else {
-            Button(L10n.appleUseDisplayMode) { fillFromMainScreen() }
-        }
     }
     #endif
 }

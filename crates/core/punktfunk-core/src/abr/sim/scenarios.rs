@@ -3237,36 +3237,54 @@ mod tests {
     }
 
     /// Content that slows without going still is not the link falling short.
-    /// A burst inside a frame-rate dip, or inside a menu that fills a fifth of
-    /// each frame, costs the blind ×0.7 step a burst costs anywhere, not a cut
-    /// to what the slowed content delivered. Neither marks a wall: the dip is
-    /// not short, and the menu's window is starved, which marks nothing.
+    /// A burst inside a frame-rate dip costs the blind ×0.7 step a burst costs
+    /// anywhere, not a cut to what the slowed content delivered, and marks no
+    /// wall. Inside a menu that fills a fifth of each frame it costs nothing:
+    /// a cut would not make those frames smaller.
     #[test]
     fn content_that_slows_is_not_short_of_offered() {
-        for (sc, marks) in [(wifi_fps_dip(), false), (wifi_menu_fill(), false)] {
-            let r = run(&with_ramp(sc));
-            let cut = r.cuts()[0];
+        let menu = run(&with_ramp(wifi_menu_fill()));
+        assert!(menu.cuts().is_empty(), "the menu took a cut");
+        let r = run(&with_ramp(wifi_fps_dip()));
+        let cut = r.cuts()[0];
+        assert!(
+            cut.t_ms > 40_000,
+            "the burst's cut, not one at {} ms",
+            cut.t_ms
+        );
+        let at = cut.cut_from_kbps.unwrap();
+        let next = r.windows[0]
+            .iter()
+            .find(|w| w.t_ms > cut.t_ms)
+            .expect("a window after the cut");
+        assert_eq!(
+            next.rate_kbps,
+            at * 7 / 10,
+            "the blind step at {} ms",
+            cut.t_ms
+        );
+        let before = r.windows[0]
+            .iter()
+            .find(|w| w.t_ms + 750 >= cut.t_ms)
+            .unwrap();
+        assert_eq!(cut.link_mark_kbps, before.link_mark_kbps);
+    }
+
+    /// The user's Wi-Fi, 2026-12-27: a quarter second of silence every three, on a link that
+    /// carries 400 Mbps. Every pause read as a queue took the rate from 155 Mbps to 2.
+    #[test]
+    fn air_pauses_do_not_take_the_rate_down() {
+        for stall_ms in [150, 250, 400] {
+            let mut s = wifi_good();
+            s.link.stall_every_ms = 3_000;
+            s.link.stall_ms = stall_ms;
+            let r = run(&with_ramp(s));
+            let last = r.windows[0].last().unwrap().rate_kbps;
             assert!(
-                cut.t_ms > 40_000,
-                "the burst's cut, not one at {} ms",
-                cut.t_ms
+                last > 60_000,
+                "{stall_ms} ms pauses: {} cuts, ends at {last} kbps",
+                r.cuts().len()
             );
-            let at = cut.cut_from_kbps.unwrap();
-            let next = r.windows[0]
-                .iter()
-                .find(|w| w.t_ms > cut.t_ms)
-                .expect("a window after the cut");
-            assert_eq!(
-                next.rate_kbps,
-                at * 7 / 10,
-                "the blind step at {} ms",
-                cut.t_ms
-            );
-            let before = r.windows[0]
-                .iter()
-                .find(|w| w.t_ms + 750 >= cut.t_ms)
-                .unwrap();
-            assert_eq!(cut.link_mark_kbps != before.link_mark_kbps, marks);
         }
     }
 

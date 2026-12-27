@@ -24,7 +24,6 @@ struct PunktfunkClientApp: App {
         // Before anything touches the core, so its first lines (identity load, the first connect's
         // transport setup) land in the log ring "Send logs to host" uploads.
         #if os(macOS)
-        // Smooth automatic increases without capping high-bandwidth codecs.
         setenv("FLUXARC_SMOOTH_ABR", "1", 0)
         #endif
         CoreLog.install()
@@ -36,11 +35,7 @@ struct PunktfunkClientApp: App {
         Self.warmAtLaunch()
         #if os(macOS)
         if SparkleUpdates.check == nil { FluxUpdates.shared.launch() }
-        #if DEBUG
-        if !ScreenshotMode.isActive { StreamNotifications.launch() }
-        #else
-        StreamNotifications.launch()
-        #endif
+        UserDefaults.standard.removeObject(forKey: DefaultsKey.matchWindow)
         #endif
     }
 
@@ -64,7 +59,7 @@ struct PunktfunkClientApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Punktfunk", id: Self.mainSceneID) {
+        WindowGroup("FluxArc", id: Self.mainSceneID) {
             // Pin the whole app's tint to the brand purple explicitly — the asset-catalog accent
             // resolution is environment/timing-sensitive and can fall back to system blue. Wraps the
             // screenshot harness too, so captured screens are on-brand.
@@ -126,16 +121,6 @@ struct PunktfunkClientApp: App {
         .defaultWorldScaling(.dynamic)
         #endif
         #if os(macOS)
-        // A host's page, one window per host.
-        WindowGroup("Host", id: MacHostWindow.sceneID, for: StoredHost.ID.self) { $hostID in
-            if let hostID {
-                MacHostWindow(hostID: hostID, store: .shared)
-                    .dsWindowBackdrop()
-                    .modifier(MacTint())
-                    .preferredColorScheme(.dark)
-            }
-        }
-        .defaultSize(width: 720, height: 540)
         Settings {
             // A separate scene: tint and font do not cross scene boundaries, so both are applied
             // again here. Without them the window falls back to the asset accent and system type.

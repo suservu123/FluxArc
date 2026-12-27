@@ -1548,7 +1548,6 @@ impl BitrateController {
             self.ceiling_ask_kbps = ceiling_target;
             return self.request(ceiling_target, w.now);
         }
-        // A client jitter alert never blocks a cut or an enforced ceiling.
         if self.growth_hold_until.is_some_and(|until| w.now < until) {
             self.clean_windows = 0;
             return None;
@@ -4013,5 +4012,66 @@ mod tests {
                 .collect();
             assert_eq!(asks.first().copied(), ask, "{decode_us} µs, shed {backlog}");
         }
+    }
+
+    /// A 120 Hz session settled at 40 Mbit/s, then `windows` of (delay ms, decode ms,
+    /// wire kbps, frames, lost frames). Every ask it made, acked as it came.
+    fn asks_after_40_mbps(windows: &[(i64, i64, u32, u32, u64)]) -> Vec<u32> {
+        let mut c = BitrateController::new(40_000, None);
+        c.set_frame_budget(120);
+        let start = Instant::now();
+        let window = |t: u32, &(owd, decode, kbps, frames, dropped): &(i64, i64, u32, u32, u64)| {
+            WindowSample {
+                owd_mean_us: Some(owd * 1_000),
+                delay: Some(crate::abr::DelayTrend {
+                    samples: frames,
+                    ..trend(owd * 1_000, 0)
+                }),
+                decode_mean_us: Some(decode * 1_000),
+                decoded: frames,
+                actual_kbps: kbps,
+                activity: WindowActivity::Active(frames),
+                dropped,
+                ..WindowSample::at(ticks(start, t))
+            }
+        };
+        for t in 0..8 {
+            assert_eq!(c.on_window(&window(t, &(7, 7, 12_000, 60, 0))), None);
+        }
+        let mut asks = Vec::new();
+        for (t, w) in windows.iter().enumerate() {
+            if let Some(kbps) = c.on_window(&window(8 + t as u32, w)) {
+                asks.push(kbps);
+                c.on_ack(kbps, None);
+            }
+        }
+        asks
+    }
+
+    /// The field log: a still desktop over Wi-Fi sends 3 to 5 Mbit/s of a 40 Mbit/s target
+    /// while delay and decode time wander. It was cut eight times, to 2 Mbit/s.
+    #[test]
+    fn wandering_delay_on_tiny_frames_keeps_the_rate() {
+        let calm: Vec<_> = [47, 39, 42, 7, 43, 41, 50, 6, 40, 45]
+            .into_iter()
+            .cycle()
+            .take(40)
+            .map(|owd| (owd, if owd > 10 { 18 } else { 8 }, 4_500, 48, 0))
+            .collect();
+        assert_eq!(asks_after_40_mbps(&calm), Vec::<u32>::new());
+    }
+
+    /// The same delay under frames that fill the rate is a queue, and so is one that keeps
+    /// growing under tiny frames. Lost frames in a row are answered whatever the size.
+    #[test]
+    fn a_real_queue_is_cut_whatever_the_frame_size() {
+        let full = [(47, 8, 38_000, 90, 0); 3];
+        assert_eq!(asks_after_40_mbps(&full).first(), Some(&28_000));
+        let few_but_full = [(47, 8, 16_000, 40, 0); 3];
+        assert!(!asks_after_40_mbps(&few_but_full).is_empty());
+        let growing: Vec<_> = (1..7).map(|i| (7 + 40 * i, 8, 4_500, 48, 0)).collect();
+        assert!(!asks_after_40_mbps(&growing).is_empty());
+        let losing = [(47, 8, 4_500, 48, 3); 3];
+        assert!(!asks_after_40_mbps(&losing).is_empty());
     }
 }

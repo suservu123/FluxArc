@@ -26,6 +26,9 @@ struct SettingsView: View {
     /// which one it is drawing in.
     @Environment(\.colorScheme) var colorScheme
     #if os(macOS)
+    @Environment(\.inDropPanel) private var inDropPanel
+    #endif
+    #if os(macOS)
     @State private var macTab: MacTab = .general
     #endif
     @AppStorage(DefaultsKey.streamWidth) var width = SettingDefault.streamWidth
@@ -238,7 +241,6 @@ struct SettingsView: View {
     private enum MacTab: Hashable {
         case general, display, input, audio, controllers, tailscale, about
 
-        /// Roughly where this tab sits across the window, for the page to grow out of.
         var barPosition: CGFloat {
             let all: [MacTab] = [.general, .display, .input, .audio, .controllers, .tailscale, .about]
             return 0.09 + 0.82 * CGFloat(all.firstIndex(of: self) ?? 0) / CGFloat(all.count - 1)
@@ -246,9 +248,20 @@ struct SettingsView: View {
     }
 
     private var macBody: some View {
-        macTabs
-            .frame(width: 550, height: 580)
-            .background(PopFromClick())
+        let large = gamepads.uiPadConnected
+        let screen = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1440, height: 900)
+        let size = CGSize(
+            width: large ? min(820, screen.width - 40) : 550,
+            height: large ? min(860, screen.height - 60) : 580)
+        return Group {
+            if inDropPanel {
+                macTabs
+            } else {
+                macTabs
+                    .frame(width: size.width, height: size.height)
+                    .background(PopFromClick())
+            }
+        }
     }
 
     private var macTabs: some View {
@@ -269,7 +282,6 @@ struct SettingsView: View {
                 selection: $macTab, compact: true)
             macPage
                 .id(macTab)
-                // The old page goes at once: two pages cross-fading is what read as a delay.
                 .transition(.asymmetric(
                     insertion: .opacity.combined(with: .scale(
                         scale: 0.94, anchor: UnitPoint(x: macTab.barPosition, y: 0))),
@@ -284,9 +296,9 @@ struct SettingsView: View {
             Form {
                 AppearanceSection()
                 StreamPolicySection()
-                StreamNotificationSection()
                 sessionSection
                 overlaySection
+                LiveSettingsSection()
                 resetSection
             }
             .formStyle(.grouped).dsFormBackdrop()
@@ -319,10 +331,9 @@ struct SettingsView: View {
             }
         case .controllers:
             Form {
+                Section("Test") { ControllerTestView(embedded: true) }
                 controllersSection
                 PadProfilesView()
-                // The pad's live readout, rumble and adaptive-trigger tests live with the pad.
-                Section("Test") { ControllerTestView(embedded: true) }
             }
             .formStyle(.grouped).dsFormBackdrop()
             .onAppear {

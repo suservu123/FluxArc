@@ -101,7 +101,6 @@ final class WindowSides: ObservableObject {
     private static let windows = NSMapTable<NSWindow, WindowSides>.weakToWeakObjects()
     private weak var hostWindow: NSWindow?
 
-    /// Prefer the frontmost live session, even when Settings is on another display.
     static var displayForSettings: NSScreen? {
         var fallback: NSScreen?
         for window in NSApp.orderedWindows where window.isVisible {

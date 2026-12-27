@@ -24,7 +24,6 @@ final class FluxPolicyTests: XCTestCase {
     }
 
     func testBudgetRecoversWithoutChangingStreamSize() {
-        // Removed presets saved by an older build keep their 2× stream.
         XCTAssertEqual(UpscaleQuality(rawValue: "smart"), .performance)
         XCTAssertEqual(UpscaleQuality(rawValue: "vsr"), .performance)
     }

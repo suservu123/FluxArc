@@ -84,8 +84,6 @@ func monogram(_ name: String) -> String {
     }
 }
 
-/// The OS mark in a glass tile: lit while the host answers, grey and dim while it doesn't. It
-/// wobbles like a drop, then a sheen crosses it, when it appears, wakes or is hovered.
 private struct OsTile: View {
     let mark: Image
     let tint: Color
@@ -142,7 +140,6 @@ private struct OsTile: View {
     }
 }
 
-/// The host tile with a letter (or a single-colour mark), for a host whose OS we can't name.
 private func letterTile(
     _ letter: String, osChain: String?, m: CardMetrics, connecting: Bool, state: HostTileState
 ) -> some View {
@@ -452,60 +449,96 @@ struct HostCardView: View {
 
     #if os(macOS)
     @State private var hover = false
-    @State private var picker = false
-    @State private var artError = false
+    @State private var chosen = false
     @State private var cardCenter = CGPoint.zero
     @Environment(\.libraryLaunchPoint) private var launchPoint
     @Environment(\.accessibilityReduceMotion) private var reduced
-    private var glow: Color { isConnecting ? .orange : isOnline ? .mint : .white.opacity(0.5) }
+    private var lit: Bool { hover || chosen }
 
     private func macLabel(_ status: HostStatus, _ tile: HostTileState, _ m: CardMetrics) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 8) {
-                Circle().fill(glow).frame(width: 7, height: 7).shadow(color: glow, radius: 4)
-                HostStatusLine(status: status, size: 12, detail: actions.screens?.cardLine(under: actions.screenPreset))
-                Spacer(minLength: 0)
-                if isOnline, let ms = LinkBench.shared.probeTime(host) {
-                    Label("Probe \(ms) ms", systemImage: "waveform.path.ecg")
-                        .font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.82))
-                        .help("Last host handshake, including connection setup")
-                }
-                if isDefaultHost { DefaultHostStar(size: 12) }
-            }.padding(.trailing, 30)
-            HStack(spacing: 10) {
-                monogramTile(monogram(host.displayName), osChain: host.osChain, m: m, connecting: isConnecting, state: tile, hover: hover)
+        let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                monogramTile(monogram(host.displayName), osChain: host.osChain, m: m, connecting: isConnecting, state: tile, hover: lit)
                     .overlay(alignment: .topTrailing) {
                         if let pick = host.pickedProfile {
                             ProfileAvatar(name: pick.displayName, size: 18, picture: pick.avatar, host: host)
                                 .offset(x: 4, y: -4)
                         }
                     }
-                Text(host.displayName).font(.system(size: 21, weight: .bold, design: .rounded))
-                    .lineLimit(1).minimumScaleFactor(0.75)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(host.displayName).font(.geist(17, .semibold)).lineLimit(1)
+                        if isDefaultHost { DefaultHostStar(size: 12) }
+                    }
+                    HStack(spacing: 6) {
+                        Circle().fill(isConnecting ? Color(red: 1, green: 0.62, blue: 0.04) : isOnline ? DS.online : .white.opacity(0.35))
+                            .frame(width: 7, height: 7)
+                        HostStatusLine(status: status, size: 13, detail: actions.screens?.cardLine(under: actions.screenPreset))
+                    }
+                }
                 Spacer(minLength: 0)
             }
-            HStack(spacing: 6) {
-                HostRouteChip(host: host, isOnline: isOnline, busy: isBusy, size: 11)
-                if !hover, let preset = shownPreset {
-                    PresetChip(preset: preset, size: 10, prominent: pinnedPreset != nil)
+            .padding(.trailing, 24)
+            HStack(spacing: 8) {
+                if !lit {
+                    HostRouteChip(host: host, isOnline: isOnline, busy: isBusy, size: 11)
+                    if isOnline, let ms = LinkBench.shared.probeTime(host) {
+                        Text("\(ms) ms").font(.geist(11)).monospacedDigit().foregroundStyle(.secondary)
+                            .help("Last host handshake, including connection setup")
+                    }
+                    Spacer(minLength: 0)
+                    if let preset = shownPreset {
+                        PresetChip(preset: preset, size: 11, prominent: pinnedPreset != nil)
+                    }
                 }
-                Spacer(minLength: 0)
-                if !hover {
-                    Image(systemName: actions.browseLibrary == nil ? "arrow.up.right" : "square.grid.2x2.fill")
-                        .foregroundStyle(.white.opacity(0.7))
-                }
-            }.frame(height: 26).padding(.trailing, hover ? 86 : 0)
+            }
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
         }
+        .foregroundStyle(.white)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { HostSky(id: host.id, hover: hover) }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(
-            LinearGradient(colors: [.white.opacity(0.32), glow.opacity(hover ? 0.88 : 0.18)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
-        .shadow(color: glow.opacity(hover ? 0.18 : 0.03), radius: 10, y: 3)
-        .contentShape(RoundedRectangle(cornerRadius: 18))
+        .opacity(tile == .asleep && !lit ? 0.6 : 1)
+        .background { HostSky(id: host.id, hover: lit).clipShape(shape) }
+        .modifier(HostGlass(shape: shape))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(.white.opacity(lit ? 0.3 : 0.1), lineWidth: 0.5))
+        .shadow(color: .black.opacity(lit ? 0.35 : 0.15), radius: lit ? 16 : 6, y: lit ? 8 : 3)
+        .contentShape(shape)
     }
+
+    private var macControls: some View {
+        VStack {
+            HStack {
+                Spacer()
+                if chosen && !hover {
+                    Label("Menu", systemImage: buttonGlyph(\.buttonX, fallback: "ellipsis.circle"))
+                        .font(.geist(12, .medium)).foregroundStyle(.white.opacity(0.75))
+                        .frame(height: 28)
+                } else if let showDetails = actions.showDetails {
+                    Button(action: showDetails) {
+                        Image(systemName: "info.circle").font(.system(size: 16))
+                            .frame(width: 28, height: 28).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).foregroundStyle(.white.opacity(0.75))
+                    .accessibilityLabel(L10n.hostcardDetailsA11y(host: host.displayName))
+                    .help(L10n.hostcardDetailsHint)
+                }
+            }
+            Spacer(minLength: 0)
+            SplitDrops {
+                if pinnedPreset == nil { HostPowerPill(actions: actions) }
+            } trailing: {
+                Button(action: actions.connect) {
+                    Label(L10n.commonConnect, systemImage: "play.fill").font(.geist(12, .semibold))
+                }
+                .glassProminentButtonStyle().disabled(isBusy)
+            }
+        }
+        .padding(12)
+    }
+
+    private static let corner: CGFloat = 18
     #endif
 
     /// The preset this card announces: a pinned card's own, else the host's binding.
@@ -515,9 +548,6 @@ struct HostCardView: View {
         }
     }
 
-    /// A tap on a Mac card opens the host's library, as Moonlight's host does; a host that
-    /// cannot browse (asleep, not paired) falls back to connecting. The iPhone, iPad and TV
-    /// keep connecting.
     private var primaryTap: () -> Void {
         #if os(macOS)
         return {
@@ -631,16 +661,7 @@ struct HostCardView: View {
             #if !os(tvOS)
             // A sibling of the card, not part of its label: a button inside a button never
             // receives the tap. tvOS reaches the page from the context menu instead.
-            #if os(macOS)
-            if pinnedPreset == nil {
-                HostPowerPill(actions: actions).padding(.trailing, 12).offset(y: 12)
-            }
-            if hover && !isBusy {
-                Button(action: actions.connect) {
-                    Label("Connect", systemImage: "play.fill").font(.system(size: 11, weight: .semibold))
-                }.dsSecondaryButton().padding(.trailing, 12).offset(y: 44)
-            }
-            #endif
+            #if !os(macOS)
             if let showDetails = actions.showDetails {
                 Button(action: showDetails) {
                     Image(systemName: "info.circle")
@@ -655,27 +676,17 @@ struct HostCardView: View {
                 #endif
                 .padding(.trailing, 4)
                 .accessibilityLabel(L10n.hostcardDetailsA11y(host: host.displayName))
-                #if os(macOS)
-                .offset(y: -44)
-                .help(L10n.hostcardDetailsHint)
-                #endif
             }
+            #endif
             #endif
         }
         #if os(macOS)
+        .padStop(radius: Self.corner, id: pinnedPreset.map { "\(host.id)|\($0.id)" } ?? host.id.uuidString) { chosen = $0 }
+        .overlay { if lit && !isBusy { macControls.transition(.opacity) } }
         .onHover { hover = $0 }
-        .padStop(radius: CardMetrics.current.radius) { hover = $0 }
-        .offset(y: hover && !reduced ? -2 : 0)
-        .animation(reduced ? nil : DS.motion, value: hover)
-        .fileImporter(isPresented: $picker, allowedContentTypes: [.image]) { result in
-            guard case .success(let url) = result else { return }
-            Task {
-                do { try await HostWallpapers.shared.choose(host.id, url: url) }
-                catch { artError = true }
-            }
-        }
-        .alert("Couldn’t update the background", isPresented: $artError) { Button("OK") {} }
-        .help("\(host.address):\(String(host.port))")
+        .onChange(of: lit) { if lit { Ambience.shared.color = HostSky.hue(host.id) } }
+        .offset(y: lit && !reduced ? -2 : 0)
+        .animation(reduced ? nil : DS.motion, value: lit)
         #endif
     }
 
@@ -699,15 +710,6 @@ struct HostCardView: View {
     /// The daily acts (design/apple-touch-ui-overhaul.md §2.3). Setup, diagnostics, power and
     /// removal live on the host page. A pinned card offers only its shortcut's acts.
     @ViewBuilder private var menuItems: some View {
-        #if os(macOS)
-        Button("Choose Background…", systemImage: "photo") { picker = true }
-        if HostWallpapers.shared.image(host.id) != nil {
-            Button("Reset Background", systemImage: "arrow.counterclockwise") {
-                do { try HostWallpapers.shared.remove(host.id) } catch { artError = true }
-            }
-        }
-        Divider()
-        #endif
         if let resume = actions.resume {
             Button(
                 L10n.libResumeTitle(title: resume.title), systemImage: "play.fill",
@@ -915,12 +917,18 @@ struct DiscoveredCardView: View {
     }
 }
 
-/// Saved hosts get the design-system card; a discovered (dashed) one stays a plain outline.
 private struct CardSurface: ViewModifier {
+    let radius: CGFloat
     let dashed: Bool
     let hovered: Bool
     func body(content: Content) -> some View {
-        if dashed { content } else { content.dsCard(hovered: hovered) }
+        if dashed {
+            #if os(macOS)
+            content.foregroundStyle(.white).glassBackground(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            #else
+            content
+            #endif
+        } else { content.dsCard(hovered: hovered) }
     }
 }
 
@@ -946,7 +954,7 @@ private struct HostCardPanel: ViewModifier {
                         style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 }
             }
-            .modifier(CardSurface(dashed: dashed, hovered: hovered))
+            .modifier(CardSurface(radius: radius, dashed: dashed, hovered: hovered))
             #if os(macOS)
             .onHover { hovered = $0 }
             .padStop(radius: CardMetrics.current.radius) { hovered = $0 }
@@ -957,6 +965,38 @@ private struct HostCardPanel: ViewModifier {
 }
 
 #if os(macOS)
+private struct SplitDrops<Leading: View, Trailing: View>: View {
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let trailing: Trailing
+    @State private var apart = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Group {
+            if #available(macOS 26, *) {
+                GlassEffectContainer(spacing: 24) { row }
+            } else {
+                row
+            }
+        }
+        .onAppear { withAnimation(.smooth(duration: 0.38)) { apart = true } }
+    }
+
+    private var row: some View {
+        HStack(spacing: 8) {
+            leading.frame(maxWidth: .infinity, alignment: apart || reduceMotion ? .leading : .trailing)
+            trailing
+        }
+    }
+}
+
+private struct HostGlass<S: Shape>: ViewModifier {
+    let shape: S
+    func body(content: Content) -> some View {
+        content.glassBackground(shape)
+    }
+}
+
 private struct HostLaunchStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduced
 

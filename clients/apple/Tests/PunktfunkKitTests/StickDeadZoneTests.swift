@@ -19,7 +19,7 @@ final class StickDeadZoneTests: XCTestCase {
     }
 
     func testJustOutsideStartsNearZeroAndKeepsDirection() {
-        let (x, y) = GamepadCapture.deadZoned(0.11, 0.11, 0.1)  // |v| = 0.156
+        let (x, y) = GamepadCapture.deadZoned(0.11, 0.11, 0.1)
         XCTAssertGreaterThan(x, 0); XCTAssertEqual(x, y, accuracy: 1e-6)
         XCTAssertLessThan(hypot(x, y), 0.07)
     }

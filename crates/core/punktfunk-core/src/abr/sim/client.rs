@@ -305,6 +305,7 @@ pub(super) struct Client {
     probe_done: Option<ProbeDone>,
     pub(super) windows: Vec<WindowRec>,
     pub(super) owd_samples: Vec<u32>,
+    last_rx_ms: u64,
     /// Every bring-up ramp step: when it went out and what it asked for.
     pub(super) ramp_asks: Vec<(u64, u32)>,
     /// When the ramp stopped, and what it came to.
@@ -389,6 +390,7 @@ impl Client {
             probe_done: None,
             windows: Vec::new(),
             owd_samples: Vec::new(),
+            last_rx_ms: 0,
             ramp_asks: Vec::new(),
             ramp_done: None,
             set_asks: Vec::new(),
@@ -467,6 +469,9 @@ impl Client {
     /// The first bytes of a frame are its first shard, which the reassembler
     /// times from capture whatever becomes of the rest, in the clock the pump reads it with.
     pub(super) fn deliver(&mut self, frame: u32, bytes: u64, now_ms: u64) -> Option<u32> {
+        if now_ms - std::mem::replace(&mut self.last_rx_ms, now_ms) >= 100 {
+            self.abr.on_silence();
+        }
         let f = self.flight.iter_mut().find(|f| f.id == frame)?;
         let first = !std::mem::replace(&mut f.seen, true);
         let capture_us = f.capture_us;

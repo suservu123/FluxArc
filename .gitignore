@@ -55,3 +55,4 @@ __pycache__/
 
 # Editor state; the VS Code Swift extension regenerates launch.json
 .vscode/
+clients/apple/MoonlightCore.xcframework/

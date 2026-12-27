@@ -282,7 +282,7 @@ final class ScreenWindows {
     /// The window hides while the app is inactive, so it never covers another app.
     private func open(_ index: UInt8, on display: NSScreen) {
         let window = Self.coverWindow(display.frame)
-        window.title = "Punktfunk · \(Int(index) + 1)"
+        window.title = "FluxArc · \(Int(index) + 1)"
         window.hidesOnDeactivate = true
         window.acceptsMouseMovedEvents = true
         let view = ScreenStreamView(screen: index)

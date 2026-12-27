@@ -19,7 +19,7 @@ struct AboutView: View {
     private enum Destination {
         static let docs = URL(string: "https://docs.punktfunk.unom.io")!
         static let community = URL(string: "https://discord.gg/wzEGg9y45z")!
-        static let source = URL(string: "https://git.unom.io/unom/punktfunk")!
+        static let source = URL(string: "https://github.com/suservu123/FluxArc")!
     }
 
     #if !os(tvOS)

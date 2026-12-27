@@ -42,7 +42,6 @@ struct HomeView: View {
     let wake: (StoredHost) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(macOS)
-    @Environment(\.openWindow) private var openWindow
     /// The first headset this Mac sees, and a VR stream's start and end, change a card's menu.
     @ObservedObject private var vr = VrStreamDriver.shared
     #else
@@ -88,10 +87,16 @@ struct HomeView: View {
     @AppStorage(CouchMode.key) private var couch = false
     #endif
 
+    #if os(macOS)
+    @AppStorage(MoonlightHosts.key) private var moonlightSaved = ""
+    @State private var moonlightOpen: String?
+    @State private var moonlightAdded: String?
+    #endif
+
     var body: some View {
         NavigationStack {
             Group {
-                if store.hosts.isEmpty && discoveredUnsaved.isEmpty {
+                if store.hosts.isEmpty && discoveredUnsaved.isEmpty && moonlightHosts.isEmpty {
                     #if os(tvOS)
                     emptyState // no pull-to-refresh on a remote; the action row carries Refresh
                     #else
@@ -121,7 +126,7 @@ struct HomeView: View {
                             }
                             .padding()
                             #if os(macOS)
-                            .id(couch) // the cards re-read their sizes
+                            .id(couch)
                             #endif
                             // Cards slide to their new place when a sort, a group or a host's
                             // reachability reorders them.
@@ -134,6 +139,9 @@ struct HomeView: View {
                             .focusSection()
                             #endif
                         }
+                        #if os(macOS)
+                        if !moonlightHosts.isEmpty { moonlightSection }
+                        #endif
                         if !discoveredUnsaved.isEmpty {
                             discoveredSection
                         }
@@ -172,7 +180,7 @@ struct HomeView: View {
             #endif
             // The host page, from a card's ⓘ or its menu (design/apple-touch-ui-overhaul.md
             // §2.4), and the speed test pushed from it. The Mac opens both in the host's own
-            // window (`MacHostWindow`).
+            // panel (`HostPanel`).
             #if !os(macOS)
             .navigationDestination(item: $detailTarget) { id in
                 #if os(tvOS)
@@ -232,7 +240,6 @@ struct HomeView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     DropBar {
-                        TailnetToolbarButton().dropItem("tailnet")
                         if showsArrangeMenu {
                             arrangeMenu
                                 .menuStyle(.button).menuIndicator(.hidden)
@@ -241,19 +248,26 @@ struct HomeView: View {
                         }
                         refreshButton.help(L10n.hostsRescanHint).dropItem("refresh")
                         addHostButton.help(L10n.hostsAddTileHint).dropItem("add")
-                        SettingsLink {
+                        Button { SettingsPanel.shared.toggle() } label: {
                             Label(L10n.hostsOpenSettings, systemImage: "gearshape")
                         }
                         .help(L10n.appleHostsSettingsHint)
                         .dropItem("settings")
                     }
                 }
+                if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
+                ToolbarItem(placement: .primaryAction) {
+                    DropBar {
+                        TailnetToolbarButton().dropItem("tailnet")
+                        StreamQuickMenu().menuStyle(.button).menuIndicator(.hidden).dropItem("stream")
+                    }
+                }
                 if #available(macOS 26, *) {
-                    ToolbarSpacer(.fixed, placement: .primaryAction)
-                    ToolbarItem(placement: .primaryAction) { StreamQuickBar() }
+                    ToolbarSpacer(.flexible, placement: .primaryAction)
+                    ToolbarItem(placement: .primaryAction) { LiveToolbarButton() }
                         .sharedBackgroundVisibility(.hidden)
                 } else {
-                    ToolbarItem(placement: .primaryAction) { StreamQuickBar() }
+                    ToolbarItem(placement: .primaryAction) { LiveToolbarButton() }
                 }
                 #endif
             }
@@ -316,11 +330,24 @@ struct HomeView: View {
         .frame(minWidth: 480, minHeight: 360)
         #endif
         .tvPushSlide()
-        .sheet(item: $profileSwitch.ask) { ProfilePickerView(ask: $0) }
+        .sheet(item: $profileSwitch.ask) { ProfilePickerView(ask: $0).dsSheetGlass() }
         #if !os(tvOS)
+        #if os(macOS)
+        .sheet(isPresented: $showAddHost, onDismiss: { moonlightOpen = moonlightAdded; moonlightAdded = nil }) {
+            AddHostSheet(onSave: { addTyped($0) }, onMoonlight: { moonlightAdded = $0 })
+        }
+        .sheet(isPresented: Binding(get: { moonlightOpen != nil }, set: { if !$0 { moonlightOpen = nil } })) {
+            if let moonlightOpen {
+                MoonlightSheet(host: moonlightOpen) { host, app in
+                    model.connectMoonlight(to: host, app: app, effective: EffectiveSettings(defaults: .standard))
+                }
+            }
+        }
+        #else
         .sheet(isPresented: $showAddHost) {
             AddHostSheet { addTyped($0) }
         }
+        #endif
         #if os(iOS) || os(visionOS)
         // The iPad's host page, laid out like the Mac's host window.
         .sheet(item: $sectionsHost, onDismiss: runHandOff) { host in
@@ -417,11 +444,11 @@ struct HomeView: View {
             ).startingVr(host))
     }
 
-    /// The host page: its own window on the Mac, a sheet of sections on the iPad, pushed on the
+    /// The host page: a panel over the window on the Mac, a sheet of sections on the iPad, pushed on the
     /// iPhone and Apple TV.
     private func showDetails(_ host: StoredHost) {
         #if os(macOS)
-        openWindow(id: MacHostWindow.sceneID, value: host.id)
+        HostPanel.shared.toggle(host, store: store)
         #elseif os(iOS) || os(visionOS)
         if sizeClass == .regular { sectionsHost = host } else { detailTarget = host.id }
         #else
@@ -457,6 +484,22 @@ struct HomeView: View {
     private func runHostAction(_ action: HostAction, on host: StoredHost) {
         Task { hostActionResult = await hostPower.invoke(action, on: host) }
     }
+
+    #if os(macOS)
+    private var moonlightHosts: [String] { MoonlightHosts.list(moonlightSaved) }
+
+    private var moonlightSection: some View {
+        LazyVGrid(columns: gridColumns, spacing: gridSpacing) {
+            ForEach(moonlightHosts, id: \.self) { address in
+                MoonlightCard(address: address) { moonlightOpen = address }.disabled(model.isBusy)
+            }
+        }
+        .padding([.horizontal, .bottom])
+        .padding(.top, store.hosts.isEmpty ? 16 : 0)
+    }
+    #else
+    private var moonlightHosts: [String] { [] }
+    #endif
 
     /// The "On this network" header and the discovered hosts under it, on the saved grid's margins.
     private var discoveredSection: some View {

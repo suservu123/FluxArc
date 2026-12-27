@@ -81,6 +81,10 @@ enum AudioDrain {
                     }
                     ring.noteAvOffset(av.offsetMS)
                 }
+                #if os(macOS)
+                LiveBroadcaster.shared.audio(
+                    pcm.samples, channels: pcm.channels, rate: rateHz, from: ObjectIdentifier(connection))
+                #endif
                 if let base = pcm.samples.baseAddress {
                     write(base, pcm.samples.count)
                 }

@@ -20,9 +20,11 @@
 // close, the pull methods throw `.closed` and the threads unwind on their own.
 
 import Foundation
+import os
 import Network
 import PunktfunkCore
 import PunktfunkShared
+import QuartzCore
 
 struct ScaleStatus: Sendable {
     var iw = 0, ih = 0, ow = 0, oh = 0
@@ -33,14 +35,24 @@ struct ScaleStatus: Sendable {
 
 public struct GPUWindow: Sendable {
     var sum = 0.0, count = 0, scaled = 0
+    var scaling = 0.0
     var latest = ScaleStatus()
     var fallback: String?
-    mutating func record(_ seconds: Double, status: ScaleStatus) {
+    mutating func record(_ seconds: Double, drawing: Double? = nil, status: ScaleStatus) {
         sum += seconds
+        if let drawing { scaling += max(0, seconds - drawing) }
         count += 1
         latest = status
         if status.algorithm == "MetalFX" { scaled += 1 }
         if let reason = status.reason { fallback = reason }
+    }
+    public var algorithm: String { latest.algorithm }
+    public var meanMs: Double { 1000 * sum / Double(max(1, count)) }
+    public var scalingMs: Double { 1000 * scaling / Double(max(1, count)) }
+    public var enlarged: (width: Int, height: Int)? {
+        let s = latest
+        guard s.algorithm.hasPrefix("MetalFX") || s.algorithm.hasPrefix("Anime4K"), s.ow > s.iw else { return nil }
+        return (s.ow, s.oh)
     }
     public func summary() -> String {
         let s = latest
@@ -51,7 +63,7 @@ public struct GPUWindow: Sendable {
     }
     public func warning() -> String? {
         guard let fallback else { return nil }
-        return "MetalFX skipped · " + fallback + (scaled == 0 ? "" : " · some frames")
+        return "Upscaling skipped · " + fallback + (scaled == 0 ? "" : " · some frames")
     }
 }
 
@@ -493,13 +505,33 @@ public final class PunktfunkConnection: @unchecked Sendable {
     }()
 
     private var handle: OpaquePointer?
-    /// The bridge into the tailnet this connection dials through, if any; closed with it.
+    private var backend: SessionBackend?
+    public var isMoonlight: Bool { backend != nil }
     public let stages = StageMetrics()
     public var usesTailnetBridge: Bool { tailnetRoute != nil }
     private let gpuLock = NSLock()
     private var gpuSamples = GPUWindow()
-    func recordGPU(_ seconds: Double, status: ScaleStatus) {
-        gpuLock.withLock { gpuSamples.record(seconds, status: status) }
+    private let inputLock = NSLock()
+    private var inputDelay = InputDelay()
+    private var padClockLogged = false
+    private let padClockLog = Logger(subsystem: "io.unom.punktfunk", category: "input")
+    func noteInput(_ device: InputDelay.Device, event: Double) {
+        let sent = CACurrentMediaTime()
+        let event = InputDelay.aligned(event, now: sent, clocks: [
+            Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9,
+            Date().timeIntervalSince1970, Date().timeIntervalSinceReferenceDate,
+        ])
+        inputLock.withLock {
+            if device == .controller, !padClockLogged {
+                padClockLogged = true
+                padClockLog.info("controller clock: event \(event, privacy: .public) now \(sent, privacy: .public)")
+            }
+            inputDelay.note(device, event: event, sent: sent)
+        }
+    }
+    public func drainInput() -> InputDelay.Reading? { inputLock.withLock { inputDelay.drain() } }
+    func recordGPU(_ seconds: Double, drawing: Double?, status: ScaleStatus) {
+        gpuLock.withLock { gpuSamples.record(seconds, drawing: drawing, status: status) }
     }
     public func drainGPU() -> GPUWindow? {
         gpuLock.withLock {
@@ -557,7 +589,20 @@ public final class PunktfunkConnection: @unchecked Sendable {
 
     /// What this session resolved at connect: the kit-side readers (presenter, input, the
     /// match-window follower) read these, never the globals, so two windows keep their own.
-    public let settings: EffectiveSettings
+    public var settings: EffectiveSettings { sessionSettings.withLock { $0 } }
+    private let sessionSettings: OSAllocatedUnfairLock<EffectiveSettings>
+    public static let liveSettingsChanged = Notification.Name("fluxarc.liveSettingsChanged")
+
+    /// Take a game's live choices mid-session. The picture rebuilds when one it draws with changed.
+    @MainActor public func apply(live: LiveSettings) {
+        let old = sessionSettings.withLock { settings in
+            defer { settings.live = live }
+            return settings.live
+        }
+        guard (old.upscaler, old.sharpness, old.allowVRR) != (live.upscaler, live.sharpness, live.allowVRR)
+        else { return }
+        NotificationCenter.default.post(name: Self.liveSettingsChanged, object: self)
+    }
     /// The caller opens a window per screen: the session may show more than one picture.
     public let showsScreens: Bool
     /// The view the connect asked for beside its mode; nil shows the mode itself.
@@ -1220,7 +1265,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// ``hostSupportsClipboard`` before offering the toggle).
     public var canUseClipboard: Bool { accessGrants & Self.grantClipboard != 0 }
     /// The session's grants allow mic injection — hide the mic UI without it.
-    public var canUseMic: Bool { accessGrants & Self.grantMic != 0 }
+    public var canUseMic: Bool { backend == nil && accessGrants & Self.grantMic != 0 }
 
     /// What controller mouse does with a pad: `touchpad` keeps it in the game and moves the
     /// pointer with its touchpads; `full` makes the whole pad a mouse.
@@ -1441,7 +1486,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
         onPending: (@Sendable () -> Void)? = nil
     ) throws {
         defer { unlock?.secret.wipe() }
-        self.settings = settings
+        sessionSettings = OSAllocatedUnfairLock(initialState: settings)
         self.showsScreens = showsScreens
         self.connectView = view
         _ = Self.abiVersionGate // version-equality guard — fail loudly before the first C call
@@ -1682,6 +1727,32 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// The device's network path changed. The core re-picks the socket's source address and
     /// shows the host where this device now is, so a roam heals within a round trip instead of
     /// a keep-alive. Silently dropped after close.
+    #if os(macOS)
+    public init(
+        moonlight host: MoonlightHost, app: MoonlightApp, width: UInt32, height: UInt32,
+        refreshHz: UInt32, bitrateKbps: UInt32, hevc: Bool, settings: EffectiveSettings
+    ) throws {
+        let session = try MoonlightSession.start(
+            host: host, app: app, width: Int(width), height: Int(height), fps: Int(refreshHz),
+            bitrateKbps: Int(bitrateKbps), hevc: hevc)
+        backend = session
+        handle = nil
+        tailnetRoute = nil
+        accessUnitMemory = nil
+        sessionSettings = OSAllocatedUnfairLock(initialState: settings)
+        showsScreens = false
+        connectView = nil
+        pqPin = nil
+        vrEyeSize = nil
+        self.width = width
+        self.height = height
+        self.refreshHz = refreshHz
+        refreshMilliHz = refreshHz * 1000
+        resolvedBitrateKbps = UInt32(clamping: session.rate.kbps)
+        openedCodec = session.codecByte
+    }
+    #endif
+
     public func pathChanged() {
         withLiveHandle(or: ()) { h in
             _ = punktfunk_connection_path_changed(h)
@@ -1872,6 +1943,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// sends one ask per 100 ms window. Fire-and-forget; the keyframe is the only ack.
     /// Silently dropped after close.
     public func requestKeyframe() {
+        backend?.requestKeyframe()
         withLiveHandle(or: ()) { h in
             _ = punktfunk_connection_request_keyframe(h)
         }
@@ -1961,6 +2033,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// decode limit instead of climbing to the network link ceiling and choking the decoder. Cheap;
     /// silently dropped after close. Only worth calling when `wantsDecodeLatency()` is true.
     public func reportDecodeUs(_ us: UInt32) {
+        if let backend { return backend.reportDecode(us: us) }
         withLiveHandle(or: ()) { h in
             _ = punktfunk_connection_report_decode_us(h, us)
         }
@@ -2074,6 +2147,10 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// The last drained window as overlay lines at `tier`, in the Advanced vocabulary when
     /// `advanced`. Empty after close.
     public func hudLines(tier: StatsVerbosity, advanced: Bool, facts: HudFacts) -> [HudLine] {
+        if let backend {
+            let lines = backend.hudLines()
+            return tier == .off ? [] : tier == .compact ? Array(lines.prefix(1)) : lines
+        }
         return withLiveHandle(or: []) { h in
             // The C ABI's tier numbers, 0 off to 3 detailed.
             let index: UInt32 = switch tier {
@@ -2110,7 +2187,32 @@ public final class PunktfunkConnection: @unchecked Sendable {
     }
 
     #if os(macOS)
+    public struct HudNumbers: Sendable {
+        public let targetMbps, linkMbps: Double
+        public let automatic: Bool
+        public let stages: StreamReadout.Stages
+        public let rttMs: Double
+    }
+
+    public func hudNumbers() -> HudNumbers? {
+        guard backend == nil else { return nil }
+        return withLiveHandle(or: nil) { h in
+            var n = PunktfunkHudNumbers()
+            guard punktfunk_connection_hud_numbers(h, &n) == statusOK else { return nil }
+            func ms(_ us: UInt32) -> Double { Double(us) / 1000 }
+            var stages = StreamReadout.Stages()
+            (stages.host, stages.encode, stages.network) = (ms(n.host_us), ms(n.host_encode_us), ms(n.net_us))
+            (stages.hostAndNetwork, stages.decode) = (ms(n.host_net_us), ms(n.decode_us))
+            (stages.display, stages.total) = (ms(n.display_us), ms(n.e2e_us))
+            return HudNumbers(targetMbps: Double(n.target_kbps) / 1000, linkMbps: Double(n.link_kbps) / 1000,
+                              automatic: n.auto_rate, stages: stages, rttMs: ms(n.rtt_us))
+        }
+    }
+
+    public var moonlightRate: (kbps: Int, automatic: Bool)? { backend?.rate }
+
     public func holdBitrateGrowth() {
+        if let backend { return backend.holdBitrateGrowth() }
         withLiveHandle(or: ()) { _ = punktfunk_connection_hold_bitrate_growth($0) }
     }
     #endif
@@ -2119,6 +2221,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// controller is armed (Automatic bitrate, non-PyroWave). Query once — constant for the session
     /// — and skip the per-frame decode measurement entirely when it's false. False after close.
     public func wantsDecodeLatency() -> Bool {
+        if let backend { return backend.wantsDecodeLatency }
         return withLiveHandle(or: false) { h in
             var out = false
             _ = punktfunk_connection_wants_decode_latency(h, &out)
@@ -2147,6 +2250,10 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// Pull the next access unit; nil on timeout, throws `.closed` once the session ended.
     /// Call from a single pump thread.
     public func nextAU(timeoutMs: UInt32 = 100) throws -> AccessUnit? {
+        if let backend {
+            guard !backend.isEnded else { throw PunktfunkClientError.closed }
+            return backend.nextVideo(timeoutMs: timeoutMs)
+        }
         var frame = PunktfunkFrame()
         return try poll(pumpLock) { h in
             punktfunk_connection_next_au(h, &frame, timeoutMs)
@@ -2247,7 +2354,6 @@ public final class PunktfunkConnection: @unchecked Sendable {
         }
     }
 
-    /// The next controller-audio Opus frame; nil when none arrived in time, throws once closed.
     func nextPadAudio(timeoutMs: UInt32) throws -> (kind: UInt8, data: [UInt8])? {
         var kind: UInt8 = 0
         var data = [UInt8](repeating: 0, count: 1500)
@@ -2297,6 +2403,14 @@ public final class PunktfunkConnection: @unchecked Sendable {
     public func withNextAudioPcm(
         timeoutMs: UInt32 = 100, _ play: (AudioPCM) -> Void
     ) throws -> Bool {
+        if let backend {
+            guard !backend.isEnded else { throw PunktfunkClientError.closed }
+            guard let pcm = backend.nextAudio(timeoutMs: timeoutMs) else { return false }
+            pcm.samples.withUnsafeBufferPointer {
+                play(AudioPCM(samples: $0, frameCount: pcm.frames, channels: 2, ptsNs: 0, seq: 0))
+            }
+            return true
+        }
         var out = PunktfunkAudioPcm()
         return try poll(audioLock) { h in
             punktfunk_connection_next_audio_pcm(h, &out, timeoutMs)
@@ -2373,6 +2487,12 @@ public final class PunktfunkConnection: @unchecked Sendable {
             backstopMs: UInt32
         )?
     {
+        if let backend {
+            guard !backend.isEnded else { throw PunktfunkClientError.closed }
+            return backend.nextRumble(timeoutMs: timeoutMs).map {
+                ($0.pad, $0.low, $0.high, $0.leftTrigger, $0.rightTrigger, 0)
+            }
+        }
         var pad: UInt16 = 0, low: UInt16 = 0, high: UInt16 = 0, backstop: UInt32 = 0
         var lt: UInt16 = 0, rt: UInt16 = 0
         return try poll(feedbackLock) { h in
@@ -2414,6 +2534,10 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// `nextRumbleCommand`. Only a pad whose virtual device takes output writes (a PlayStation,
     /// Nintendo or Steam pad, as the host builds it) sends any: poll with a short timeout.
     public func nextHidOutput(timeoutMs: UInt32 = 0) throws -> HidOutputEvent? {
+        if let backend {
+            guard !backend.isEnded else { throw PunktfunkClientError.closed }
+            return backend.nextHidOutput(timeoutMs: timeoutMs)
+        }
         var out = PunktfunkHidOutput()
         return try poll(feedbackLock) { h in
             punktfunk_connection_next_hidout(h, &out, timeoutMs)
@@ -2483,7 +2607,6 @@ public final class PunktfunkConnection: @unchecked Sendable {
     public static let clientCapKeepHostAudio: UInt8 = UInt8(PUNKTFUNK_CLIENT_CAP_KEEP_HOST_AUDIO)
     /// `clientCaps` bit: this client draws the host cursor locally.
     public static let clientCapCursor = UInt8(PUNKTFUNK_CLIENT_CAP_CURSOR)
-    /// `clientCaps` bit: send controller audio for the pads that declare it.
     public static let clientCapPadAudio = UInt8(PUNKTFUNK_CLIENT_CAP_PAD_AUDIO)
 
     /// The `codec` SETTING (a `DefaultsKey.codec` / preset-overlay string) as a soft-preference
@@ -2641,6 +2764,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// silently dropped after close. The core drops an event whose class the live grants
     /// refuse, so no caller re-checks after a mid-session grant edit.
     public func send(_ event: PunktfunkInputEvent) {
+        if let backend { return backend.send(event) }
         var ev = event
         withLiveHandle(or: ()) { h in
             _ = punktfunk_connection_send_input(h, &ev)
@@ -2707,6 +2831,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// Close the connection and free the handle. Safe from any thread, idempotent; waits
     /// for in-flight pulls (≤ their timeouts) before tearing down.
     public func close() {
+        backend?.close()
         tailnetRoute?.close()
         pathMonitor.cancel()
         abiLock.lock()
@@ -2802,6 +2927,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// Non-blocking enqueue (same discipline as `send`); pointless on non-DualSense
     /// sessions — the host ignores it there.
     public func sendTouchpad(pad: UInt8 = 0, finger: UInt8, active: Bool, x: UInt16, y: UInt16) {
+        if let backend { return backend.sendTouchpad(pad: pad, finger: finger, active: active, x: x, y: y) }
         // Rich pad input rides the GAMEPAD grant (it IS controller input) — same gate as `send`.
         withLiveHandle(or: ()) { h in
             guard granted(Self.grantGamepad, handle: h) else { return }
@@ -2823,6 +2949,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
         pad: UInt8 = 0,
         gyro: (Int16, Int16, Int16), accel: (Int16, Int16, Int16)
     ) {
+        if let backend { return backend.sendMotion(pad: pad, gyro: gyro, accel: accel) }
         // Motion is controller input too — same GAMEPAD gate as `sendTouchpad`.
         withLiveHandle(or: ()) { h in
             guard granted(Self.grantGamepad, handle: h) else { return }
@@ -3337,7 +3464,11 @@ public final class PunktfunkConnection: @unchecked Sendable {
     private func poll<T>(
         _ lock: NSLock, _ call: (OpaquePointer) -> Int32, decode: () -> T?
     ) throws -> T? {
-        try withLiveHandle(holding: lock, or: .failure(.closed)) { h -> Result<T?, PunktfunkClientError> in
+        if let backend {
+            guard !backend.isEnded else { throw PunktfunkClientError.closed }
+            return nil
+        }
+        return try withLiveHandle(holding: lock, or: .failure(.closed)) { h -> Result<T?, PunktfunkClientError> in
             let rc = call(h)
             switch rc {
             case statusOK: return .success(decode())

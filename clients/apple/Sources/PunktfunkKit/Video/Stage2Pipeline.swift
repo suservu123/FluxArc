@@ -317,7 +317,6 @@ struct PresentPolicy: Equatable {
     /// Over `adaptiveSlot`: one present in flight, issued at once, while the layer scans out
     /// Direct (`ScanoutPacer`).
     var directGate = false
-    // Coalesce to one frame per slot, but let the compositor take it as soon as the GPU finishes.
     var earlySubmit = false
 
     static func resolve(
@@ -1659,6 +1658,9 @@ public final class Stage2Pipeline {
     #if os(macOS)
     #endif
     private let decoder: VideoDecoder
+    #if os(macOS)
+    private let liveSource: LiveSource
+    #endif
     private let decodedSink: DecodedVideoSink?
     /// Takes every decoded frame in place of the pipeline's own presenter (`init`'s `onReady`).
     private let onReady: (@Sendable (ReadyFrame) -> Void)?
@@ -1788,8 +1790,17 @@ public final class Stage2Pipeline {
         self.debugStats = debugStats
         #if os(macOS)
         #endif
+        #if os(macOS)
+        let liveSource = LiveSource()
+        self.liveSource = liveSource
+        #endif
         self.decoder = VideoDecoder(
             onDecoded: { frame in
+                #if os(macOS)
+                if let id = liveSource.id, case .video(let image, _) = frame.image {
+                    LiveBroadcaster.shared.video(image, from: id)
+                }
+                #endif
                 // Decode stage = received→decoded, both client CLOCK_REALTIME (offset 0 — no
                 // skew applies). Stamped at decode completion, so it covers every decoded frame,
                 // including ones the core's freeze holds or the newest-wins ring drops.
@@ -1866,9 +1877,15 @@ public final class Stage2Pipeline {
         screen: UInt8 = 0
     ) {
         #if os(macOS)
+        liveSource.id = ObjectIdentifier(connection)
+        LiveBroadcaster.shared.attach(ObjectIdentifier(connection))
+        #endif
+        #if os(macOS)
         let reportedHz = Double(connection.currentRefreshMilliHz()) / 1000
         let negotiatedHz = reportedHz > 0 ? reportedHz : Double(connection.currentMode().refreshHz)
-        presenter.configureScale(connection.settings.upscaleQuality)
+        let scaling = connection.settings
+        presenter.configureScale(
+            scaling.upscaleQuality, upscaler: scaling.upscaler, sharpness: scaling.sharpness, hz: negotiatedHz)
         #endif
         clockOffset = { connection.clockOffsetNs } // live (re-synced) — see the field doc
         frameHDR.bind(onFrameHDR)
@@ -1936,6 +1953,9 @@ public final class Stage2Pipeline {
             && ProcessInfo.processInfo.environment["PUNKTFUNK_PRESENT_MODE"] == nil
         #endif
         frameRateHint.stagePace(policy.label(pacing) + (policy.earlySubmit ? "-early" : ""))
+        #if os(macOS)
+        connection.stages.setLowLatency(policy.earlySubmit ? .on : .off)
+        #endif
         // The video plane has no present thread: `renderTick` stamps and flushes its line. A
         // pipeline with `onReady` hands its frames on and presents nothing itself.
         if decodedSink != nil || onReady != nil { return }
@@ -1946,7 +1966,7 @@ public final class Stage2Pipeline {
         if pacing == .deadline {
             startDeadlinePresenter(debugStats: debugStats)
         } else {
-            startArrivalPresenter(policy: policy, debugStats: debugStats)
+            startArrivalPresenter(policy: policy, debugStats: debugStats, stages: connection.stages)
         }
     }
 
@@ -2011,7 +2031,9 @@ public final class Stage2Pipeline {
     /// threading notes); with displaySyncEnabled on, nextDrawable's up-to-a-frame wait lands here
     /// instead of on main. The 100 ms timed wait is only the stop-flag poll for a session whose
     /// link stopped ticking. Like the pump, the thread never captures `self`.
-    private func startArrivalPresenter(policy: PresentPolicy, debugStats: PresentDebugStats) {
+    private func startArrivalPresenter(
+        policy: PresentPolicy, debugStats: PresentDebugStats, stages: StageMetrics
+    ) {
         let token = token
         let ring = ring
         // The render thread draws through it, as MetalVideoPresenter's threading note allows.
@@ -2138,6 +2160,9 @@ public final class Stage2Pipeline {
                            let fallback = scanout.noteSlot(dropped: presentedNs == nil,
                                                            stabilized: stabilized, now: calledAt) {
                             rateHint.stagePace(fallback ? "direct-stable" : "direct-early")
+                            #if os(macOS)
+                            stages.setLowLatency(fallback ? .paused : .on)
+                            #endif
                         }
                         renderSignal.signal()
                         if direct {
@@ -2664,6 +2689,9 @@ public final class Stage2Pipeline {
     /// THREAD; idempotent. Does not close the connection. A restart needs a fresh Stage2Pipeline
     /// (the stop is permanent).
     public func stop() {
+        #if os(macOS)
+        if let id = liveSource.id { LiveBroadcaster.shared.detach(id); liveSource.id = nil }
+        #endif
         token.stop()
         // Join the pump (bounded: ≤ one nextAU poll + an in-flight decode) before resetting the decoder,
         // so the pump can't rebuild a session right after the reset. Only the first stop joins; a

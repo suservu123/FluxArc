@@ -346,11 +346,11 @@ struct ContentView: View {
         sidesLayer
         .onAppear {
             #if os(macOS)
-            // The pad is a mouse whenever no stream is taking it: at home and standing by.
             PadPointer.shared.isAllowed = { [sides] in
                 sides.all.allSatisfy { $0.model.phase != .streaming || $0.model.isStandby }
             }
             PadPointer.shared.start()
+            PadKeyboard.shared.attach()
             #endif
             // Every controller is on the window's one side.
             GamepadManager.shared.place(window: sides.window, .one(side.id))
@@ -483,6 +483,7 @@ struct ContentView: View {
             active: fullscreenAlways || (fullscreenForSession && model.connection != nil && !model.isStandby),
             stream: model.connection.map { CGSize(width: Int($0.width), height: Int($0.height)) },
             captured: sides.keyboardSide.model.mouseCaptured,
+            standby: model.isStandby,
             spansDisplays: model.connection?.showsScreens == true,
             isFullscreen: $isFullscreen, appDriven: $appDrivenFullscreen, edge: fullscreenEdge))
         #endif
@@ -534,6 +535,11 @@ struct ContentView: View {
                 if model.phase == .streaming { ring.toggleCentred() }
             },
             disconnect: { model.leave() },
+            toggleLive: {
+                #if os(macOS)
+                LiveStatus.shared.toggle(model.connection)
+                #endif
+            },
             splitScreen: sides.bridge == nil ? nil : { [sides] in sides.openMap(for: .keyboard) })
     }
     #endif
@@ -802,7 +808,8 @@ struct ContentView: View {
                 onConnectShelf: connectFromShelf, wake: { flow.wakeOnly($0) }),
             onLaunch: launchTitle, onConnectShelf: connectFromShelf,
             onConnectHost: { flow.connect($0, preset: .inherit, fromLibrary: true) },
-            wake: { flow.wakeOnly($0, onOnline: $1) })
+            wake: { flow.wakeOnly($0, onOnline: $1) },
+            isDialing: { [model, waker] in model.phase == .connecting || waker.waking != nil })
         // On appear too: `returnToLibrary` writes the shelf while the stream is still up.
         .onAppear(perform: showShelfInSidebar)
         .onChange(of: libraryTarget) { _, _ in showShelfInSidebar() }
@@ -1026,7 +1033,6 @@ struct ContentView: View {
 }
 
 #if os(macOS)
-/// Over the home while a session stands by: the host, how long it keeps waiting, and the way back.
 private struct StandbyBar: View {
     @ObservedObject var model: SessionModel
     @State private var hover = false
@@ -1044,7 +1050,6 @@ private struct StandbyBar: View {
                 }
             }
             .frame(width: 38, height: 38)
-            // A ring that breathes out from the mark: the link is alive.
             .overlay {
                 if !reduced {
                     Circle().stroke(Color.mint, lineWidth: 1.5)

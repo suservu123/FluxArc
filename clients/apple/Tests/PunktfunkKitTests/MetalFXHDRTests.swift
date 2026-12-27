@@ -7,12 +7,12 @@ import QuartzCore
 @testable import PunktfunkKit
 
 final class MetalFXHDRTests: XCTestCase {
-    private func presenter() throws -> MetalVideoPresenter {
+    private func presenter(_ upscaler: Upscaler = .metalFX, hz: Double = 60) throws -> MetalVideoPresenter {
         guard let device = MTLCreateSystemDefaultDevice(),
               MTLFXSpatialScalerDescriptor.supportsDevice(device) else { throw XCTSkip("No MetalFX") }
         let p = try XCTUnwrap(MetalVideoPresenter.make())
-        p.configureScale(.balanced)
-        p.sharpness = 0 // these compare MetalFX output exactly; SharpenTests covers the sharpen pass
+        p.configureScale(.balanced, upscaler: upscaler, hz: hz)
+        p.sharpness = 0
         return p
     }
 
@@ -42,9 +42,13 @@ final class MetalFXHDRTests: XCTestCase {
         return pb
     }
 
-    func testBalancedHDRRoundTripAndFormatChanges() throws {
+    func testBalancedHDRRoundTripAndFormatChanges() throws { try roundTrip("MetalFX") }
+    func testAnime4KKeepsFlatColoursInSDRAndPQ() throws { try roundTrip("Anime4K-M", .anime4K) }
+    func testAnime4KPicksTheLightModelAbove60() throws { try roundTrip("Anime4K-S", .anime4K, hz: 120) }
+
+    private func roundTrip(_ algorithm: String, _ upscaler: Upscaler = .metalFX, hz: Double = 60) throws {
         guard hdrDrawable == .bgr10a2Unorm, HdrMode.current == .pq else { throw XCTSkip("PQ output only") }
-        let p = try presenter(), pb = try source()
+        let p = try presenter(upscaler, hz: hz), pb = try source()
         let size = CGSize(width: 3456, height: 2234)
         p.layer.drawableSize = size
         p.setDrawableTarget(size)
@@ -59,7 +63,7 @@ final class MetalFXHDRTests: XCTestCase {
                 }
                 XCTAssertTrue(p.render(pb, isHDR: hdr, into: d))
                 wait(for: [done], timeout: 5)
-                XCTAssertEqual(p.scaleStatus.algorithm, "MetalFX", p.scaleStatus.reason ?? "")
+                XCTAssertEqual(p.scaleStatus.algorithm, algorithm, p.scaleStatus.reason ?? "")
                 XCTAssertEqual(p.scaleStatus.hdr, hdr)
                 XCTAssertEqual(p.scaleStatus.ow, 3456)
                 XCTAssertEqual(p.scaleStatus.iw, 2032)
@@ -89,8 +93,11 @@ final class MetalFXHDRTests: XCTestCase {
         }
     }
 
-    func testHDRLateLatch() throws {
-        let p = try presenter(), pb = try source()
+    func testHDRLateLatch() throws { try lateLatch("MetalFX", .metalFX) }
+    func testAnime4KHDRLateLatch() throws { try lateLatch("Anime4K-M", .anime4K) }
+
+    private func lateLatch(_ algorithm: String, _ upscaler: Upscaler) throws {
+        let p = try presenter(upscaler), pb = try source()
         let size = CGSize(width: 3456, height: 2234)
         p.layer.drawableSize = size
         p.setDrawableTarget(size)
@@ -103,16 +110,20 @@ final class MetalFXHDRTests: XCTestCase {
         p.onGPUTime = { _, _ in done.fulfill() }
         XCTAssertTrue(p.latch(pass, pb, isHDR: true, onPresented: nil))
         wait(for: [done], timeout: 5)
-        XCTAssertEqual(p.scaleStatus.algorithm, "MetalFX")
+        XCTAssertEqual(p.scaleStatus.algorithm, algorithm)
         XCTAssertTrue(p.scaleStatus.hdr)
         var window = GPUWindow()
         window.record(0.003, status: p.scaleStatus)
-        XCTAssertTrue(window.summary().contains("MetalFX 1/1 HDR · 2032×1314 → 3456×2234"))
+        XCTAssertTrue(window.summary().contains("\(algorithm)\(upscaler == .metalFX ? " 1/1" : "") HDR · 2032×1314 → 3456×2234"))
         XCTAssertNil(window.warning())
     }
 
-    func testBalancedHDROffscreenCost() throws {
-        let p = try presenter(), pb = try source()
+    func testBalancedHDROffscreenCost() throws { try offscreenCost("MetalFX", .metalFX) }
+    func testAnime4KHDROffscreenCost() throws { try offscreenCost("Anime4K-M", .anime4K) }
+    func testLightAnime4KHDROffscreenCost() throws { try offscreenCost("Anime4K-S", .anime4K, hz: 120) }
+
+    private func offscreenCost(_ algorithm: String, _ upscaler: Upscaler, hz: Double = 60) throws {
+        let p = try presenter(upscaler, hz: hz), pb = try source()
         let size = CGSize(width: 3456, height: 2234)
         p.layer.drawableSize = size
         p.setDrawableTarget(size)
@@ -128,13 +139,13 @@ final class MetalFXHDRTests: XCTestCase {
                 let drawable = try XCTUnwrap(p.layer.nextDrawable())
                 XCTAssertTrue(p.render(pb, isHDR: true, into: drawable))
                 XCTAssertEqual(done.wait(timeout: .now() + 3), .success)
-                XCTAssertEqual(p.scaleStatus.algorithm, "MetalFX")
+                XCTAssertEqual(p.scaleStatus.algorithm, algorithm)
             }
         }
         let samples = times.withLock { $0.dropFirst(12).sorted() }
         XCTAssertEqual(samples.count, 120)
         if samples.count == 120 {
-            print("MetalFX HDR GPU ms p50", samples[59], "p95", samples[113],
+            print(algorithm, "HDR GPU ms p50", samples[59], "p95", samples[113],
                   "over 8.33ms", samples.filter { $0 > 1000.0 / 120 }.count)
         }
     }

@@ -2,6 +2,25 @@ import XCTest
 @testable import PunktfunkKit
 
 final class CadenceWindowTests: XCTestCase {
+    func testScreenNowFollowsTheFramesOnGlass() {
+        let panel = PanelInfo(minHz: 24, maxHz: 120, granularity: 1.0 / 240)
+        func hz(_ gapsMs: [Double]) -> Double? {
+            let metrics = StageMetrics()
+            metrics.linkTick(panel: panel)
+            var time = 1_000_000_000.0
+            for gap in gapsMs {
+                metrics.displayed(start: 1, end: Int64(time))
+                time += gap * 1e6
+            }
+            return metrics.drain(offset: 0).screenHz
+        }
+        XCTAssertEqual(hz(Array(repeating: 1000 / 60, count: 60)) ?? 0, 60, accuracy: 0.1)
+        XCTAssertEqual(hz(Array(repeating: 1000 / 120, count: 120)) ?? 0, 120, accuracy: 0.1)
+        XCTAssertEqual(hz((0..<60).map { $0 % 10 == 0 ? 25 : 1000 / 60 }) ?? 0, 60, accuracy: 0.1)
+        XCTAssertEqual(hz(Array(repeating: 100, count: 10)) ?? 0, 24, accuracy: 0.1)
+        XCTAssertNil(hz([16, 16]))
+    }
+
     func testTicksAndPresentationsAreIndependent() {
         let metrics = StageMetrics()
         let panel = PanelInfo(minHz: 24, maxHz: 120, granularity: 1.0 / 240)

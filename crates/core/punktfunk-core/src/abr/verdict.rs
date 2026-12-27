@@ -115,6 +115,16 @@ pub(crate) struct Verdict {
     pub reason: Reason,
 }
 
+/// Did the window's frames come at under half the size the rate allows them? Counted on
+/// the frames that arrived, so a link that hands over few full ones is not it.
+fn tiny_frames(w: &WindowSample, current_kbps: u32, frame_budget_us: Option<i64>) -> bool {
+    let (Some(delay), Some(budget_us)) = (w.delay, frame_budget_us) else {
+        return false;
+    };
+    let full = u64::from(current_kbps) * u64::from(delay.samples) * budget_us as u64;
+    u64::from(w.actual_kbps) * 2 * super::sample::WINDOW_US as u64 <= full
+}
+
 /// This device's own socket dropped packets: the receiver could not drain the rate. The
 /// window is the link's whatever `loss_ppm` says.
 pub(super) fn link_signature(w: &WindowSample) -> bool {
@@ -167,6 +177,9 @@ pub(crate) struct Baselines {
     dead: VecDeque<(std::time::Instant, u64)>,
     /// The last window was a blip: the next one is judged without the lone-frame rule.
     last_blip: bool,
+    last_silent: bool,
+    /// The delay of the rise [`tiny_frames`] is waiting out. `None` = the delay is down.
+    tiny_rise_us: Option<i64>,
 }
 
 impl Baselines {
@@ -177,6 +190,8 @@ impl Baselines {
             encode: VecDeque::with_capacity(BASELINE_WINDOWS),
             dead: VecDeque::new(),
             last_blip: false,
+            last_silent: false,
+            tiny_rise_us: None,
         }
     }
 
@@ -207,6 +222,7 @@ impl Baselines {
     /// Every signal is a property of the mode that produced it.
     pub(crate) fn clear(&mut self) {
         self.owd.clear();
+        self.tiny_rise_us = None;
         self.decode.clear();
         self.encode.clear();
     }
@@ -216,6 +232,7 @@ impl Baselines {
         for mean in &mut self.owd {
             *mean = mean.saturating_add(step_us);
         }
+        self.tiny_rise_us = self.tiny_rise_us.map(|us| us.saturating_add(step_us));
     }
 
     /// Our own decrease changes the encode-time regime. Judging the new
@@ -277,14 +294,34 @@ impl Baselines {
         // working. The baseline still learns the window: only the verdict is
         // withheld, and only for delay — loss, drops and a flush keep full
         // power.
-        let owd_bad = owd_rise && !draining;
+        // Under tiny frames the first packet's delay wanders by itself (Wi-Fi power
+        // saving) and a decoder clocks down: a cut shrinks neither. A delay that grows
+        // past its first rise is a queue all the same.
+        let tiny = tiny_frames(w, current_kbps, frame_budget_us);
+        let wandering = tiny
+            && owd_mean_us
+                .is_none_or(|us| us <= self.tiny_rise_us.unwrap_or(us).saturating_add(OWD_RISE_US));
+        self.tiny_rise_us = owd_mean_us
+            .filter(|_| owd_rise && tiny)
+            .map(|us| self.tiny_rise_us.unwrap_or(us));
+        // The air stopped and came back: what waited arrives late in one lump, and a frame is
+        // lost with it. A cut shortens no such pause. A frame at the floor delay beside it says
+        // that no queue stands, which a link asked for too much always has.
+        let pause = (w.silent || self.last_silent)
+            && self.owd.iter().min().is_some_and(|base| {
+                w.owd_min_us
+                    .is_some_and(|us| us <= base.saturating_add(OWD_RISE_US))
+            })
+            && !w.flushed;
+        self.last_silent = w.silent;
+        let owd_bad = owd_rise && !draining && !wandering && !pause;
         // Decode rise ends slow start immediately; a far-past-baseline
         // excursion is severe (one window). Sized in frame budgets. Stood
         // down, the signal is withheld and teaches no baseline, as encode is.
         let (decode_rise_us, decode_severe_us) = decode_thresholds(frame_budget_us);
         let (decode_bad, decode_severe) = score_baseline(
             &mut self.decode,
-            decode_mean_us.filter(|_| !decode_disarmed),
+            decode_mean_us.filter(|_| !decode_disarmed && (!tiny || w.backlog)),
             decode_rise_us,
             decode_severe_us,
         );
@@ -314,15 +351,18 @@ impl Baselines {
         // receiver's, which the wake shape answers, however heavy.
         let head = head_signature(w);
         let lone = self.lone_dead(w, dropped, frame_budget_us);
-        let blip = dropped > 0
-            && (clean_run >= BLIP_CLEAN_WINDOWS || link_vouches || lone || head)
-            && !link_sig
-            && (loss_ppm < HEAVY_LOSS_PPM || head)
-            && !w.flushed
-            && !owd_bad
-            && !decode_bad
-            && !encode_bad
-            && w.recovery_kf < RECOVERY_KF_BAD;
+        let hurt = dropped > 0 || loss_ppm >= HEAVY_LOSS_PPM || link_sig;
+        let paused = pause && hurt && !decode_bad && !encode_bad && w.recovery_kf < RECOVERY_KF_BAD;
+        let blip = paused
+            || dropped > 0
+                && (clean_run >= BLIP_CLEAN_WINDOWS || link_vouches || lone || head)
+                && !link_sig
+                && (loss_ppm < HEAVY_LOSS_PPM || head)
+                && !w.flushed
+                && !owd_bad
+                && !decode_bad
+                && !encode_bad
+                && w.recovery_kf < RECOVERY_KF_BAD;
         // Severe: one window. Ordinary congestion: two consecutive.
         let severe = !blip
             && (dropped > 0
