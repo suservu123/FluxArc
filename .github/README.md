@@ -10,17 +10,17 @@
 
 [**Download**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · unofficial fork of [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-<a href="fluxarc/tour.mp4"><img src="fluxarc/tour.png" width="900" alt="FluxArc tour: hosts, library, settings and the controller test"></a>
+<img src="fluxarc/tour.gif" width="900" alt="FluxArc tour: hosts, library, settings and the controller test">
 
-[Watch the tour in full quality](fluxarc/tour.mp4)
+[Download the video in full quality](https://github.com/suservu123/FluxArc/raw/fluxarc/.github/fluxarc/tour.mp4)
 
 </div>
 
 > [!NOTE]
 > Pictures and video show the **next build**, with sample hosts and games.
-> Features marked 🔜 are in that build and not in the download yet.
+> Features marked `next build` are in that build and not in the download yet.
 
-## Every controller, tested before you play 🔜
+## Every controller, tested before you play `next build`
 
 <img src="fluxarc/controllers.gif" width="900" alt="DualSense Edge, Xbox and Steam Controller 3D models with rumble waves">
 
@@ -41,7 +41,7 @@ Trigger motors need macOS to expose them for your pad.
 
 Covers from Steam, Heroic, GOG and emulators in one library. Pick up a running game, or give one game its own resolution, codec and bitrate.
 
-## Use it all from the couch 🔜
+## Use it all from the couch `next build`
 
 <img src="fluxarc/keyboard.png" width="900" alt="On-screen keyboard opened from a controller">
 
@@ -51,7 +51,7 @@ Move through every screen with the controller. Need to type? A keyboard appears 
 
 <img src="fluxarc/display.png" width="900" alt="Display settings with resolution, refresh rate, upscaling and low latency mode">
 
-The PC sends a smaller picture and **MetalFX** sharpens it for Retina. Choose the resolution, codec and, in the next build, any refresh rate you type 🔜.
+The PC sends a smaller picture and **MetalFX** sharpens it for Retina. Choose the resolution, codec and, in the next build, any refresh rate you type.
 
 ## Everything else
 
@@ -59,9 +59,9 @@ The PC sends a smaller picture and **MetalFX** sharpens it for Retina. Choose th
 |---|---|
 | **Your PCs at a glance** | Online or asleep, LAN or Tailscale, link speed. Wake, sleep and shut down from the card. |
 | **Tailscale built in** | Sign in inside the app and play away from home. It only affects FluxArc. |
-| **Go Live** 🔜 | Send the game, camera and mic to several platforms at once. |
-| **Moonlight hosts** 🔜 | Add Sunshine and GameStream PCs next to Punktfunk ones. Early support. |
-| **Your background** 🔜 | Any picture: fill, fit or stretch. Small ones are enlarged with MetalFX. |
+| **Go Live** `next build` | Send the game, camera and mic to several platforms at once. |
+| **Moonlight hosts** `next build` | Add Sunshine and GameStream PCs next to Punktfunk ones. Early support. |
+| **Your background** `next build` | Any picture: fill, fit or stretch. Small ones are enlarged with MetalFX. |
 | **Steadier on bad Wi-Fi** | One lost packet no longer drops the Tailscale path, and reconnecting keeps your game open. |
 
 ## Install
