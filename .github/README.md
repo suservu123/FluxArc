@@ -70,9 +70,9 @@ Low resolution, MetalFX, FSR 4 Lite, then the original. [Watch it larger](https:
 
 **A far detail, enlarged 4 times: MetalFX or FSR 4 Lite**
 
-<a href="https://github.com/suservu123/FluxArc/commit/a343bf522873a4aa097ebf01ee5eedd36683781d"><img src="fluxarc/detail.webp" width="900" alt="A distant player enlarged four times, with a divider between MetalFX and FSR 4 Lite"></a>
+<a href="https://github.com/suservu123/FluxArc/commit/fce9c4a0ded933f17512ce940ce2b261539a3a75"><img src="fluxarc/detail.webp" width="900" alt="A distant player enlarged four times, with a divider between MetalFX and FSR 4 Lite"></a>
 
-[Drag the divider yourself](https://github.com/suservu123/FluxArc/commit/a343bf522873a4aa097ebf01ee5eedd36683781d): open the page, then choose **Swipe** under the picture.
+[Drag the divider yourself](https://github.com/suservu123/FluxArc/commit/fce9c4a0ded933f17512ce940ce2b261539a3a75): open the page, then choose **Swipe** under the picture.
 
 The fight was reduced to 640×360 and enlarged to 1280×720 by the upscalers FluxArc uses. It comes from a recorded video, not from a live stream.
 

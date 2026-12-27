@@ -70,9 +70,9 @@ Bật **Upscaling** trong Settings → Display, rồi chọn **Upscaler**.
 
 **Chi tiết ở xa, phóng to 4 lần: MetalFX và FSR 4 Lite**
 
-<a href="https://github.com/suservu123/FluxArc/commit/a343bf522873a4aa097ebf01ee5eedd36683781d"><img src="fluxarc/detail.webp" width="900" alt="Nhân vật ở xa phóng to bốn lần, có vạch kéo giữa MetalFX và FSR 4 Lite"></a>
+<a href="https://github.com/suservu123/FluxArc/commit/fce9c4a0ded933f17512ce940ce2b261539a3a75"><img src="fluxarc/detail.webp" width="900" alt="Nhân vật ở xa phóng to bốn lần, có vạch kéo giữa MetalFX và FSR 4 Lite"></a>
 
-[Tự kéo thanh so sánh](https://github.com/suservu123/FluxArc/commit/a343bf522873a4aa097ebf01ee5eedd36683781d): mở trang rồi chọn **Swipe** dưới ảnh.
+[Tự kéo thanh so sánh](https://github.com/suservu123/FluxArc/commit/fce9c4a0ded933f17512ce940ce2b261539a3a75): mở trang rồi chọn **Swipe** dưới ảnh.
 
 Trận đấu được thu nhỏ còn 640×360 rồi phóng lên 1280×720 bằng chính các bộ phóng hình trong FluxArc. Hình lấy từ video quay sẵn, không quay từ một phiên stream.
 
