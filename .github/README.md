@@ -28,7 +28,9 @@ Hold **○ / B** for 2 seconds in **Settings → Controllers** and the 3D model 
 
 ## DualSense and DualSense Edge
 
-<img src="fluxarc/dualsense.webp" width="900" alt="DualSense Edge model showing HD rumble, adaptive triggers, speaker, touchpad and gyro">
+<img src="fluxarc/dualsense-1.webp" width="900" alt="DualSense Edge model showing HD rumble, adaptive triggers and the speaker">
+
+<img src="fluxarc/dualsense-2.webp" width="900" alt="DualSense Edge model showing the touchpad, gyro, USB and Bluetooth">
 
 **HD rumble, adaptive triggers, the speaker, the touchpad and gyro all work on macOS, over a USB cable or Bluetooth.**
 

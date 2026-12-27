@@ -28,7 +28,9 @@ Vào **Settings → Controllers**, giữ **○ / B** 2 giây. Model 3D sẽ làm
 
 ## DualSense và DualSense Edge
 
-<img src="fluxarc/dualsense.vi.webp" width="900" alt="Model DualSense Edge minh họa HD Rumble, cò thích ứng, loa, touchpad và gyro">
+<img src="fluxarc/dualsense-1.vi.webp" width="900" alt="Model DualSense Edge minh họa HD Rumble, cò thích ứng và loa">
+
+<img src="fluxarc/dualsense-2.vi.webp" width="900" alt="Model DualSense Edge minh họa touchpad, gyro, USB và Bluetooth">
 
 **HD Rumble, cò thích ứng, loa, touchpad và gyro đều chạy trên macOS, qua cáp USB hoặc Bluetooth.**
 
