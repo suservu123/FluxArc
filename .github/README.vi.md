@@ -69,9 +69,9 @@ Bạn cũng chọn được độ phân giải, codec và tự nhập tần số
 
 ## Neural Rendering, bản thử nghiệm
 
-<a href="fluxarc/neural.vi.mp4"><img src="fluxarc/neural.vi.webp" width="900" alt="Vạch chia chạy qua một khuôn mặt đang dừng, bên trái bật Neural Rendering, bên phải tắt"></a>
+https://github.com/user-attachments/assets/0ed66133-ae20-4bc6-94f0-5b908c6079da
 
-[Xem video đầy đủ](fluxarc/neural.vi.mp4): sáu khuôn mặt, mỗi lần đều dừng hình cho vạch chia chạy qua lại.
+Sáu khuôn mặt, mỗi lần đều dừng hình cho vạch chia chạy qua lại.
 
 AI vẽ lại da, tóc và vải ngay trên máy Mac khi bạn chơi. Bật **FluxArc Neural Rendering (Experiment)** trong Settings → Display. **Auto** tự chọn chế độ theo stream:
 

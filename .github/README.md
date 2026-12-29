@@ -69,9 +69,9 @@ You also choose the resolution, codec and any refresh rate you type.
 
 ## Neural Rendering, an experiment
 
-<a href="fluxarc/neural.mp4"><img src="fluxarc/neural.webp" width="900" alt="A divider moving over a paused face, Neural Rendering on the left and off on the right"></a>
+https://github.com/user-attachments/assets/f463d84a-ae83-443b-b116-8b530852e6ca
 
-[Watch the full video](fluxarc/neural.mp4): six faces, each paused while the divider moves across it.
+Six faces, each paused while the divider moves across it.
 
 AI redraws skin, hair and cloth on your Mac while you play. Turn on **FluxArc Neural Rendering (Experiment)** in Settings → Display. **Auto** picks the mode for your stream:
 
