@@ -18,5 +18,5 @@ public struct NeuralReading: Equatable, Sendable {
         return String(format: "+%.1f ms", addedMs) + (updates.map { String(format: " · AI %.1f/s", $0) } ?? "")
     }
 
-    public var summary: String { "Neural \(mode) · \(values)" }
+    public var summary: String { "Filter \(mode) · \(values)" }
 }

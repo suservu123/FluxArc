@@ -18,7 +18,7 @@ struct NeuralRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("FluxArc Neural Rendering (Experiment)", isOn: Binding(
+            Toggle("FluxArc Filter (Experiment)", isOn: Binding(
                 get: { mode != .off }, set: { mode = $0 ? .auto : .off }))
                 .padRow()
             if mode != .off {
@@ -38,7 +38,7 @@ struct NeuralRow: View {
                 if let problem { Text(problem).font(.caption).foregroundStyle(.orange) }
             }
             if mode != .off {
-                share("Neural Strength", $strength, upTo: 2)
+                share("Filter Strength", $strength, upTo: 2)
                 note("120% is a good balance. Higher can turn skin red or orange.")
                 share("Character Detail", $character)
                 share("Temporal Stability", $stability)

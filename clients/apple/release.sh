@@ -45,7 +45,7 @@ for bundle in "$app"/Contents/Resources/*.bundle; do
     plutil -replace CFBundleIdentifier -string "io.unom.punktfunk.clone.res.${name//_/.}" "$bundle/Contents/Info.plist"
 done
 
-# The Neural Rendering engine, when NEURAL_ENGINE names the output of native/neural/build.sh.
+# The FluxArc Filter engine, when NEURAL_ENGINE names the output of native/neural/build.sh.
 if [ -n "${NEURAL_ENGINE:-}" ]; then ditto "$NEURAL_ENGINE" "$app/Contents/Resources/Neural"; fi
 
 # A shipped binary carries the notices of what is linked into it.

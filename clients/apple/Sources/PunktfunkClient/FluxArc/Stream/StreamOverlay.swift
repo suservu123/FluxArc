@@ -138,7 +138,7 @@ struct StreamOverlay: View {
     @ViewBuilder private var warnings: some View {
         if let neural = readout.neural {
             HStack(spacing: 6 * scale) {
-                name("Neural \(neural.mode)")
+                name("Filter \(neural.mode)")
                 Text(neural.values).foregroundStyle(neural.addedMs == nil ? .orange : .white)
             }
             .font(font(11))

@@ -36,7 +36,7 @@ Lớp trên gọi lớp dưới. Lớp dưới không biết lớp trên.
 | `Library/` | Đổi ảnh bìa, cài đặt riêng từng game | `MacGameSettingsView.swift` |
 | `Stream/` | Bảng nổi trong lúc chơi, tạm dừng việc phụ khi stream | `DropPanel.swift`, `FluxBoost.swift` |
 | `Live/` | Bảng phát trực tiếp lên YouTube, Twitch… | `LivePanel.swift` |
-| `Settings/` | Các mục Settings FluxArc thêm: fps, phóng hình, Neural Rendering, cập nhật | `RefreshPicker.swift`, `UpscaleRow.swift`, `NeuralRow.swift` |
+| `Settings/` | Các mục Settings FluxArc thêm: fps, phóng hình, FluxArc Filter, cập nhật | `RefreshPicker.swift`, `UpscaleRow.swift`, `NeuralRow.swift` |
 | `Controller/` | Trang thử tay cầm, bàn phím ảo | `ControllerTestView+FluxArc.swift`, `PadKeyboard.swift` |
 | `Testing/` | Tự bấm qua app như có tay cầm, để thử giao diện | `ShotPadWalk.swift` |
 
@@ -47,7 +47,7 @@ Lớp trên gọi lớp dưới. Lớp dưới không biết lớp trên.
 | `ControllerHardware/` | Nói chuyện với DualSense: loa, rung, cò, Bluetooth | `PadAudio.swift`, `PadBluetooth.swift` |
 | `ControllerTest/` | Mô hình 3D và các bài thử rung, cò | `PadModel3D.swift`, `PadPartModel.swift` |
 | `Picture/` | Anime4K, phóng bìa game, đo tần số quét, nhịp hiện hình | `StageMetrics.swift` |
-| `Neural/` | Neural Rendering: chi tiết da, tóc, vải do mạng AI vẽ thêm, chạy không đồng bộ | `NeuralStage.swift` |
+| `Neural/` | FluxArc Filter: chi tiết da, tóc, vải do mạng AI vẽ thêm, chạy không đồng bộ | `NeuralStage.swift` |
 | `Stream/` | Tự nối lại, gợi ý khi mạng kém, âm thanh vòm | `InstantResumeWait.swift`, `LinkHint.swift` |
 | `Tailscale/` | Tailscale chạy ngay trong app | `TailnetNode.swift` |
 | `Moonlight/` | Kết nối host Sunshine, Apollo | `MoonlightSession.swift` |
@@ -100,7 +100,7 @@ Bitrate của host Moonlight nằm ở `MoonlightRate.swift`. App không dò lo�
 | Không qua được Tailscale | `TailnetNode`, `HostRoute` | `core` |
 | Hình giật, trễ cao | `Stage2Pipeline`, `SessionPresenter`, `StageMetrics` | `present`, `stats` |
 | Màu sai, HDR sai, hình mờ | `MetalVideoPresenter`, `UpscaleQuality`, `Anime4K` | `presenter` |
-| Neural Rendering không chạy, nháy, để lại bóng | `NeuralGate`, `NeuralStage`, `NeuralGovernor` | `neural` |
+| FluxArc Filter không chạy, nháy, để lại bóng | `NeuralGate`, `NeuralStage`, `NeuralGovernor` | `neural` |
 | Hình vỡ, đen | `VideoDecoder`, `StreamPump` | `video`, `pump` |
 | Mất tiếng, rè | `SessionAudio`, `AudioRing` | `audio` |
 | Nút tay cầm sai khi chơi | `GamepadCapture`, `PadProfiles` | `gamepad` |
@@ -167,7 +167,7 @@ Chỉ xem một loại: thêm `AND category == "present"`.
 - Với HDR, Anime4K chạy thẳng trên tín hiệu PQ 10-bit. Đã đo 5 cách: PQ giống hình gốc nhất, đổi sang gamma hay HLG đều kém hơn. HDR kiểu linear (`HdrMode.linear`) vẫn dùng MetalFX.
 - Nếu Anime4K không tạo được thì app tự quay về MetalFX.
 - Làm nét (Sharpness) làm chi tiết nhỏ rung nhiều hơn khi camera trượt. Đo trên cảnh tĩnh đã nén: Anime4K 0,67, MetalFX 1,08; làm nét hết cỡ thì gấp hơn 3 lần. Vì vậy độ mạnh phải tỉ lệ với thanh trượt.
-- Neural Rendering nằm giữa giải mã và kho khung chờ: `NeuralGate` nhận khung đã giải mã, `NeuralStage` trả ra một khung cùng kích thước, cùng định dạng. Vì vậy MetalFX, Anime4K, HDR và nhịp hiện hình không phải sửa gì. PyroWave không đi qua đây.
+- FluxArc Filter nằm giữa giải mã và kho khung chờ: `NeuralGate` nhận khung đã giải mã, `NeuralStage` trả ra một khung cùng kích thước, cùng định dạng. Vì vậy MetalFX, Anime4K, HDR và nhịp hiện hình không phải sửa gì. PyroWave không đi qua đây.
 - Mạng AI chậm hơn khung hình 5 tới 8 lần, nên không bao giờ chờ nó. Mỗi lần chạy, ta giữ phần chênh lệch (ảnh AI trừ ảnh vào), rồi mỗi khung dời phần chênh đó theo chuyển động đo được và cộng vào khung mới nhất. Khung hình gốc luôn là khung mới, chỉ phần chi tiết là cũ.
 - Chi tiết được cộng dồn qua các khung (`neuralGather`, khoảng 0,14 giây ở mức ổn định mặc định), dời theo chuyển động. Cách trước là chuyển mờ giữa hai kết quả AI: kết quả mới tới khi lần chuyển trước chưa xong nên hình nhảy một bậc mỗi lần; cộng dồn giảm nhấp nháy 30% và ghép nhanh hơn.
 - Phần chênh bị bỏ ở nơi hình mới không còn khớp hình lúc chụp (vật bị che, cắt cảnh, tuổi quá 1,1 giây) và ở mép hai hướng chuyển động. Độ mạnh giảm dần chứ không tắt ngay.
@@ -182,11 +182,12 @@ Chỉ xem một loại: thêm `AND category == "present"`.
 - Chỗ màu rất đậm (đèn đỏ) chỉ nhận thay đổi sáng tối, không nhận màu của AI, vì AI hay kéo về màu da thường.
 - Phần đỏ hồng AI thêm vào bị chặn ở 5% độ sáng của điểm ảnh, vượt quá chỉ còn 15%. Không chặn thì mũi và má hồng như trang điểm. Sáng tối và chi tiết không bị giảm.
 - Auto chọn theo bề ngang của khung hình đang giải mã: tới 1920 là Quality, tới 2560 là Balanced, lớn hơn là Performance. Dùng bề ngang để màn hình 16:10 (1920×1200, 2560×1600) vào đúng nhóm. `NeuralGate` xem từng khung, stream đổi nhóm thì nạp lại AI; trong lúc nạp hiện hình gốc.
-- Nút `FluxArc Neural Rendering (Experiment)` bật là vào Auto.
-- Overlay có dòng `Neural` khi tính năng bật: phần trễ thêm (từ lúc nhận khung tới lúc trả khung) và số lượt AI mỗi giây. Phần trễ này đã nằm trong On-screen latency, đừng cộng thêm. Debug FPS Overlay thêm cỡ AI và thời gian GPU.
+- Nút `FluxArc Filter (Experiment)` bật là vào Auto.
+- Tên người dùng thấy là FluxArc Filter. Trong code vẫn là `Neural…`, và khóa cài đặt giữ nguyên.
+- Overlay có dòng `Filter` khi tính năng bật: phần trễ thêm (từ lúc nhận khung tới lúc trả khung) và số lượt AI mỗi giây. Phần trễ này đã nằm trong On-screen latency, đừng cộng thêm. Debug FPS Overlay thêm cỡ AI và thời gian GPU.
 - `Get Model` mở trang hướng dẫn, không tự tải: NVIDIA không phát hành riêng `nvngx_dlssnr.dll`, các bản trên mạng là do người khác đăng, có bản đã bị sửa.
-- Engine AI (`libFluxNeural.dylib`, `mlx.metallib`) không nằm trong repo. `native/neural/build.sh` tạo ra, lúc đóng gói chép vào `Contents/Resources/Neural` và ký trước app. Thiếu engine thì app vẫn chạy, chỉ không có Neural Rendering.
-- Neural Strength mặc định 120%, tối đa 200%. Người dùng chọn 120% sau khi so 100, 120, 125, 130 và 150%: đậm hơn 100% một chút mà da ít đỏ hơn 125% trở lên; ở cảnh tối ánh sáng vàng, 150% làm nếp nhăn đỏ, 200% làm da ngả cam. Ở cảnh quán rượu 100% hơi khó thấy; chạy hai lớp AI thì tốc độ AI giảm một nửa mà hình không hơn.
+- Engine AI (`libFluxNeural.dylib`, `mlx.metallib`) không nằm trong repo. `native/neural/build.sh` tạo ra, lúc đóng gói chép vào `Contents/Resources/Neural` và ký trước app. Thiếu engine thì app vẫn chạy, chỉ không có FluxArc Filter.
+- Filter Strength mặc định 120%, tối đa 200%. Người dùng chọn 120% sau khi so 100, 120, 125, 130 và 150%: đậm hơn 100% một chút mà da ít đỏ hơn 125% trở lên; ở cảnh tối ánh sáng vàng, 150% làm nếp nhăn đỏ, 200% làm da ngả cam. Ở cảnh quán rượu 100% hơi khó thấy; chạy hai lớp AI thì tốc độ AI giảm một nửa mà hình không hơn.
 - `neuralGather` làm mềm độ tin cậy quanh mỗi điểm ảnh, và `neuralApply` giới hạn phần làm tối (22% ngoài da, 45% trên da). Thiếu hai chốt này, tăng độ mạnh làm hiện mảng loang ở cổ và đường đen vắt qua tóc.
 - Ở 120 fps AI chỉ theo một người. Ba vùng làm phần ghép quá ngân sách và AI tụt còn khoảng 1 lượt mỗi giây.
 - Mạng luôn chạy không trí nhớ: nó chỉ giữ được một lịch sử trong khi ta xen kẽ nhiều vùng. Tắt đi thì nhấp nháy không tăng (0,39 so với 0,40).

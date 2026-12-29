@@ -1,4 +1,4 @@
-FluxArc Neural Rendering engine. It contains no NVIDIA code and no NVIDIA model weights.
+FluxArc Filter engine. It contains no NVIDIA code and no NVIDIA model weights.
 
 ==================== MLX-DLSS (Apache-2.0) ====================
 

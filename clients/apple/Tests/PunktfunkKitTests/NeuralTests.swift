@@ -50,7 +50,7 @@ final class NeuralTests: XCTestCase {
     func testOverlayShowsTheAddedDelayAndTheAIRate() {
         var report = NeuralStage.Report()
         report.state = "Loading"
-        XCTAssertEqual(NeuralReading(report, mode: .quality, over: 2).summary, "Neural Quality · Loading")
+        XCTAssertEqual(NeuralReading(report, mode: .quality, over: 2).summary, "Filter Quality · Loading")
         report.composeMs = [2, 4]
         report.gpuMs = [1, 2]
         XCTAssertEqual(NeuralReading(report, mode: .quality, over: 2).values, "+3.0 ms")
