@@ -10,7 +10,7 @@
 
 [**Download**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · unofficial fork of [Punktfunk](https://github.com/punktfunk/punktfunk)
 
-https://github.com/user-attachments/assets/8479ea58-7fef-4015-b240-f20b2edf5220
+https://github.com/user-attachments/assets/4b30e40c-0380-49ad-a983-0706d09533cf
 
 </div>
 
@@ -69,9 +69,9 @@ You also choose the resolution, codec and any refresh rate you type.
 
 ## FluxArc Filter, an experiment
 
-https://github.com/user-attachments/assets/c8d818db-c448-42d8-8096-98b30d0e1b40
+https://github.com/user-attachments/assets/dd5bb600-0005-4e96-87e2-51af7f6557cd
 
-Six games with their own sound. Each close view pauses, switches off and on twice, then the divider moves across it.
+Six games with their own sound. Each close view pauses with the game sound, switches off and on twice, then the divider moves across it.
 
 AI redraws skin, hair and cloth on your Mac while you play. Turn on **FluxArc Filter (Experiment)** in Settings → Display. **Auto** picks the mode for your stream:
 
@@ -140,7 +140,7 @@ open clients/apple/Punktfunk.xcodeproj
 - Same licences as Punktfunk ([MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE)). Also uses [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause), [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c) (GPL-3.0, so the app as a whole is distributed under GPL-3.0) and [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
 - Music: made for this page.
 - Game footage and its sound: [Back 4 Blood - Game Awards Gameplay Demo](https://commons.wikimedia.org/wiki/File:Back_4_Blood_-_Game_Awards_Gameplay_Demo.webm) by the Back 4 Blood channel, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Shortened, reduced, upscaled, with a divider and labels added. Back 4 Blood belongs to its owners, who are not connected with FluxArc.
-- Other games in the FluxArc Filter video and the tour, picture and sound: [Heavy Rain - PC Launch Trailer](https://commons.wikimedia.org/wiki/File:Heavy_Rain_-_PC_Launch_Trailer_%28FR%29.webm) by Quantic Dream, [Detroit: Become Human - PC Release Date Trailer](https://commons.wikimedia.org/wiki/File:Detroit_Become_Human_-_PC_Release_Date_Trailer_-_Quantic_Dream.webm) by Quantic Dream, [Resident Evil 4 - Story Trailer](https://commons.wikimedia.org/wiki/File:Resident_Evil_4_-_Story_Trailer_-_PS5,_PS4,_Xbox_SX-S,_PC_%28Steam%29.webm) by Capcom France, [Hogwarts Legacy - Official 4K Reveal Trailer](https://commons.wikimedia.org/wiki/File:Hogwarts_Legacy_%E2%80%93_Official_4K_Reveal_Trailer.webm) by Hogwarts Legacy, [MK11 Official Spawn Gameplay Trailer](https://commons.wikimedia.org/wiki/File:MK11_Official_Spawn_Gameplay_Trailer.webm) by Mortal Kombat, all [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Shortened, cropped, enlarged, run through FluxArc Filter, with a divider and labels added. The sound goes on while the picture is paused. These games belong to their owners, who do not endorse FluxArc.
+- Other games in the FluxArc Filter video and the tour, picture and sound: [Heavy Rain - PC Launch Trailer](https://commons.wikimedia.org/wiki/File:Heavy_Rain_-_PC_Launch_Trailer_%28FR%29.webm) by Quantic Dream, [Detroit: Become Human - PC Release Date Trailer](https://commons.wikimedia.org/wiki/File:Detroit_Become_Human_-_PC_Release_Date_Trailer_-_Quantic_Dream.webm) by Quantic Dream, [Resident Evil 4 - Story Trailer](https://commons.wikimedia.org/wiki/File:Resident_Evil_4_-_Story_Trailer_-_PS5,_PS4,_Xbox_SX-S,_PC_%28Steam%29.webm) by Capcom France, [Hogwarts Legacy - Official 4K Reveal Trailer](https://commons.wikimedia.org/wiki/File:Hogwarts_Legacy_%E2%80%93_Official_4K_Reveal_Trailer.webm) by Hogwarts Legacy, [MK11 Official Spawn Gameplay Trailer](https://commons.wikimedia.org/wiki/File:MK11_Official_Spawn_Gameplay_Trailer.webm) by Mortal Kombat, all [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Shortened, cropped, enlarged, run through FluxArc Filter, with a divider and labels added. Quiet music added. These games belong to their owners, who do not endorse FluxArc.
 - The FluxArc Filter engine is [MLX-DLSS](https://github.com/iamwavecut/MLX-DLSS) (Apache-2.0). NVIDIA and DLSS are trademarks of NVIDIA, which is not involved in FluxArc.
 - 3D models shown, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and split into moving parts: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) by AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) by umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) by Ranguel.
 - Controller names and designs are trademarks of Sony, Microsoft, Nintendo, Valve and 8BitDo.
