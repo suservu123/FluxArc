@@ -101,7 +101,7 @@ struct ConnectFlow {
     ) {
         guard life.isOpen, life.asking == nil else { return }
         if model.isStandby {
-            if model.activeHost?.id == host.id, launchID == nil || launchID == "host:gamemode" {
+            if model.activeHost?.id == host.id, model.resumesWaiting(launchID) {
                 return model.exitBackground()
             }
             model.disconnect()

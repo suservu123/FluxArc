@@ -67,6 +67,29 @@ Video 4K được thu nhỏ còn 1920×1080 rồi phóng lên 3840×2160 bằng 
 
 Bạn cũng chọn được độ phân giải, codec và tự nhập tần số quét.
 
+## Neural Rendering, bản thử nghiệm
+
+<a href="fluxarc/neural.vi.mp4"><img src="fluxarc/neural.vi.webp" width="900" alt="Vạch chia chạy qua một khuôn mặt đang dừng, bên trái bật Neural Rendering, bên phải tắt"></a>
+
+[Xem video đầy đủ](fluxarc/neural.vi.mp4): sáu khuôn mặt, mỗi lần đều dừng hình cho vạch chia chạy qua lại.
+
+AI vẽ lại da, tóc và vải ngay trên máy Mac khi bạn chơi. Bật **FluxArc Neural Rendering (Experiment)** trong Settings → Display. **Auto** tự chọn chế độ theo stream:
+
+| Stream | Chế độ | Trễ thêm ở 60 fps |
+|---|---|---|
+| Trên 1440p tới 4K | Performance | khoảng 3,5 ms |
+| Trên 1080p tới 1440p | Balanced | khoảng 1,3 ms |
+| Từ 1080p trở xuống | Quality | khoảng 0,8 ms |
+
+Overlay khi stream cho biết AI làm trễ thêm bao nhiêu và vẽ mấy lần mỗi giây.
+
+- **Thấy rõ nhất ở mặt cận cảnh.** Cảnh rộng thì khác ít, và có lúc sai: AI tự nghĩ ra chi tiết mà game không vẽ.
+- **AI không vẽ từng khung hình.** Trên M1 Pro nó vẽ 7 đến 16 lần mỗi giây, phần chi tiết đó đi theo chuyển động ở giữa các lần vẽ.
+- **Bạn phải tự có model AI.** Model nặng 518 MB, là của NVIDIA và không kèm theo app. Settings có đường dẫn tới trang hướng dẫn.
+- **Bản tải về chưa có.** Hiện chỉ có trong mã nguồn ở đây.
+
+Video và số đo độ trễ lấy từ video quay sẵn trên một máy M1 Pro, không phải stream trực tiếp. Video dùng chế độ Quality, độ mạnh 120%.
+
 ## Biết chậm ở đâu
 
 <img src="fluxarc/overlay.png" width="900" alt="Bảng thông số khi stream ở nhiều cỡ, tách thời gian khung hình, độ trễ hình và độ trễ điều khiển">
@@ -104,5 +127,7 @@ Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
 - Cùng giấy phép với Punktfunk ([MIT](../LICENSE-MIT) hoặc [Apache-2.0](../LICENSE-APACHE)). Có dùng [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause), [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c) (GPL-3.0, nên cả app được phát hành theo GPL-3.0) và [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
 - Nhạc: làm riêng cho trang này.
 - Cảnh game và tiếng game: [Back 4 Blood - Game Awards Gameplay Demo](https://commons.wikimedia.org/wiki/File:Back_4_Blood_-_Game_Awards_Gameplay_Demo.webm) của kênh Back 4 Blood, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Đã cắt ngắn, thu nhỏ, phóng lại và thêm vạch so sánh, nhãn chữ. Back 4 Blood thuộc về chủ sở hữu của nó, không liên quan tới FluxArc.
+- Các khuôn mặt trong video Neural Rendering: [Resident Evil 4 - Story Trailer](https://commons.wikimedia.org/wiki/File:Resident_Evil_4_-_Story_Trailer_-_PS5,_PS4,_Xbox_SX-S,_PC_%28Steam%29.webm) của Capcom France, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Đã cắt ngắn, cắt khung, phóng to, chạy qua Neural Rendering, thêm vạch chia, nhãn và nhạc khác. Capcom không bảo trợ FluxArc.
+- Engine của Neural Rendering là [MLX-DLSS](https://github.com/iamwavecut/MLX-DLSS) (Apache-2.0). NVIDIA và DLSS là nhãn hiệu của NVIDIA, hãng không liên quan tới FluxArc.
 - Model 3D trong ảnh, đều theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) và đã tách thành các phần chuyển động: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) của AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) của umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) của Ranguel.
 - Tên và kiểu dáng tay cầm là nhãn hiệu của Sony, Microsoft, Nintendo, Valve và 8BitDo.

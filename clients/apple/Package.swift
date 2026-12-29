@@ -53,6 +53,7 @@ let package = Package(
                 .copy("Resources/Fonts"),
                 .copy("Resources/Models"),
                 .copy("Resources/Anime4K"),
+                .copy("Resources/Neural"),
                 // The host cards' OS marks (template vector imagesets generated from the
                 // assets/os-icons masters by scripts/gen-os-icons.sh — per-mark provenance and
                 // licensing in that README). `.process` compiles the catalog; loaded via
@@ -89,6 +90,7 @@ let package = Package(
         .executableTarget(
             name: "PunktfunkClient",
             dependencies: ["PunktfunkKit"]),
+        .executableTarget(name: "NeuralBench", dependencies: ["PunktfunkKit"], path: "tools/NeuralBench"),
         // PunktfunkCore is a direct dep too so the wire tests can name the C ABI's
         // `PunktfunkInputEvent` / `PUNKTFUNK_INPUT_KIND_*` when asserting the gamepad byte layout.
         // Pins the tests to English; see TestLanguage.m.

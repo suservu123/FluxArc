@@ -51,6 +51,7 @@ public struct StreamReadout: Equatable, Sendable {
     public var cpu: Double?
     public var gpu: Double?
     public var facts: [String] = []
+    public var neural: NeuralReading?
     public var warnings: [String] = []
     public var fpsTrace: [Double] = []
     public var hzTrace: [Double] = []

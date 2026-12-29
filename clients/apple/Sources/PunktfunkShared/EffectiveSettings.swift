@@ -28,6 +28,7 @@ public struct EffectiveSettings: Equatable, Sendable {
     public var upscaleQuality = UpscaleQuality.off
     public var upscaler = Upscaler.metalFX
     public var sharpness = 0.0
+    public var neural = NeuralSettings()
     /// The live values a game's own choices replaced, for the ones set back to Inherit.
     public var inheritedLive: LiveSettings?
     public var rumbleStrength: Double?
@@ -128,6 +129,7 @@ public struct EffectiveSettings: Equatable, Sendable {
         upscaleFactor = upscaleQuality.factor
         upscaler = Upscaler.stored(defaults)
         sharpness = Upscaler.storedSharpness(defaults)
+        neural = NeuralSettings.stored(defaults)
         #endif
         videoFit = str(DefaultsKey.videoFit, videoFit)
         screens = str(DefaultsKey.screens, screens)

@@ -262,6 +262,14 @@ final class SessionModel: ObservableObject {
     private var launchedTitleID: String? {
         didSet { Self.activeTitles[ObjectIdentifier(self)] = launchedTitleID }
     }
+    private var sessionSwitchers: Set<String> = []
+
+    private func switchesSession(_ id: String?) -> Bool { id.map(sessionSwitchers.contains) ?? false }
+
+    func resumesWaiting(_ launchID: String?) -> Bool {
+        DialTarget.resumesWaiting(
+            launchID, waiting: launchedTitleID, switchedSession: switchesSession(launchedTitleID))
+    }
     /// WHICH library shelf that title was launched from — a host's own, or one of its pinned
     /// host+preset cards (§5.2a). The host alone would not answer it: a pinned card's shelf
     /// launches with that card's preset, so returning to the host's default shelf would quietly
@@ -569,6 +577,14 @@ final class SessionModel: ObservableObject {
         phase = .connecting
         activeHost = host
         launchedTitleID = launchID
+        if let entry = launchID.flatMap(LaunchedEntry.peek) {
+            if entry.switchesSession {
+                sessionSwitchers.insert(entry.id)
+            } else {
+                sessionSwitchers.remove(entry.id)
+            }
+        }
+        let switchesSession = switchesSession(launchID)
         launchedShelf = shelf
         // The host never tracks a launcher tile, so there is nothing to wait for.
         launchSeq += 1
@@ -653,7 +669,8 @@ final class SessionModel: ObservableObject {
                 hw444EightBit: Stage444Probe.hwDecode444_8bit,
                 hw444TenBit: Stage444Probe.hwDecode444_10bit)
             let target = DialTarget.resolve(
-                launchID: launchID, resuming: resume != nil, compositor: offer.compositor)
+                launchID: launchID, resuming: resume != nil, switchesSession: switchesSession,
+                compositor: offer.compositor)
             let connectLine = "connect \(host.displayName) \(host.address):\(host.port) "
                 + "mode=\(offer.width)x\(offer.height)@\(offer.hz) "
                 + "view=\(view.map { "\($0.width)x\($0.height)" } ?? "-") "
@@ -1831,6 +1848,7 @@ final class SessionModel: ObservableObject {
                  String(format: "EDR %.1f×", $0.maximumExtendedDynamicRangeColorComponentValue)
              } : nil].compactMap { $0 }.joined(separator: " · "),
         ].filter { !$0.isEmpty }
+        r.neural = conn.neural?.reading(over: elapsed)
         r.warnings = [boost?.warning, gpuWarning].compactMap { $0 }
         r.fpsTrace = StreamReadout.trace(measured.fpsTrace, adding: r.fps)
         r.hzTrace = r.screenHz.map { StreamReadout.trace(measured.hzTrace, adding: $0) } ?? measured.hzTrace

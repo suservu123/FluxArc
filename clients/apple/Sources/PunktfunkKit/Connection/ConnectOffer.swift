@@ -110,9 +110,18 @@ public struct ConnectOffer: Equatable, Sendable {
 
 public enum DialTarget {
     public static func resolve(
-        launchID: String?, resuming: Bool, compositor: PunktfunkConnection.Compositor
+        launchID: String?, resuming: Bool, switchesSession: Bool = false,
+        compositor: PunktfunkConnection.Compositor
     ) -> (launchID: String?, compositor: PunktfunkConnection.Compositor) {
-        guard resuming, launchID == "host:gamemode" else { return (launchID, compositor) }
-        return (nil, .gamescope)
+        guard resuming else { return (launchID, compositor) }
+        if launchID == "host:gamemode" { return (nil, .gamescope) }
+        return (switchesSession ? nil : launchID, compositor)
+    }
+
+    public static func resumesWaiting(
+        _ launchID: String?, waiting: String?, switchedSession: Bool
+    ) -> Bool {
+        launchID == nil || launchID == waiting
+            || (launchID == "host:gamemode" && !switchedSession)
     }
 }

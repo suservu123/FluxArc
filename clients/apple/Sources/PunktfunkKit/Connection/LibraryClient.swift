@@ -55,6 +55,11 @@ public struct GameStats: Codable, Hashable, Sendable {
     }
 }
 
+public struct LaunchCommand: Codable, Hashable, Sendable {
+    public var kind: String?
+    public var value: String?
+}
+
 /// One title in the unified library. `id` is store-qualified: `steam:<appid>` / `custom:<id>`.
 public struct GameEntry: Codable, Hashable, Identifiable, Sendable {
     public var id: String
@@ -93,15 +98,20 @@ public struct GameEntry: Codable, Hashable, Identifiable, Sendable {
     public var install: TitleInstall?
     /// What the host sets for this game on every device; `nil` when it sets nothing.
     public var overrides: GameOverrides?
+    public var launch: LaunchCommand?
 
     private enum CodingKeys: String, CodingKey {
         case id, store, title, art, role, icon, platform
-        case developer, publisher, genres, description, tags, players, stats, install, overrides
+        case developer, publisher, genres, description, tags, players, stats, install, overrides, launch
         case releaseYear = "release_year"
     }
 
     /// Whether this entry opens a launcher rather than a game.
     public var isLauncher: Bool { role == "launcher" }
+
+    public var switchesSession: Bool {
+        launch?.kind == "command" && launch?.value?.contains("steamos-session-select") == true
+    }
 
     /// The brand-icon token, re-validated rather than taken on trust.
     ///

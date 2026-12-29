@@ -67,6 +67,29 @@ A 4K recording was reduced to 1920×1080, then enlarged to 3840×2160 with the s
 
 You also choose the resolution, codec and any refresh rate you type.
 
+## Neural Rendering, an experiment
+
+<a href="fluxarc/neural.mp4"><img src="fluxarc/neural.webp" width="900" alt="A divider moving over a paused face, Neural Rendering on the left and off on the right"></a>
+
+[Watch the full video](fluxarc/neural.mp4): six faces, each paused while the divider moves across it.
+
+AI redraws skin, hair and cloth on your Mac while you play. Turn on **FluxArc Neural Rendering (Experiment)** in Settings → Display. **Auto** picks the mode for your stream:
+
+| Stream | Mode | Added delay at 60 fps |
+|---|---|---|
+| Above 1440p, up to 4K | Performance | about 3.5 ms |
+| Above 1080p, up to 1440p | Balanced | about 1.3 ms |
+| 1080p and below | Quality | about 0.8 ms |
+
+The stream overlay shows the delay it adds and how often the AI draws.
+
+- **You see it most on close faces.** In wide scenes the change is small, and it can be wrong: the AI invents detail the game did not draw.
+- **The AI does not draw every frame.** On an M1 Pro it draws 7 to 16 times a second, and that detail follows the motion in between.
+- **You need the AI model yourself.** It is 518 MB, comes from NVIDIA and is not included. Settings links to a guide.
+- **Not in the download yet.** For now it is only in the source here.
+
+The video and the delays come from recorded video on one M1 Pro, not from a live stream. The video uses Quality at 120% strength.
+
 ## See where the time goes
 
 <img src="fluxarc/overlay.png" width="900" alt="Stream overlay in several sizes, with frame time, on-screen latency and input latency split into parts">
@@ -117,5 +140,7 @@ open clients/apple/Punktfunk.xcodeproj
 - Same licences as Punktfunk ([MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE)). Also uses [libtailscale](https://github.com/tailscale/libtailscale) (BSD-3-Clause), [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c) (GPL-3.0, so the app as a whole is distributed under GPL-3.0) and [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT).
 - Music: made for this page.
 - Game footage and its sound: [Back 4 Blood - Game Awards Gameplay Demo](https://commons.wikimedia.org/wiki/File:Back_4_Blood_-_Game_Awards_Gameplay_Demo.webm) by the Back 4 Blood channel, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Shortened, reduced, upscaled, with a divider and labels added. Back 4 Blood belongs to its owners, who are not connected with FluxArc.
+- Faces in the Neural Rendering video: [Resident Evil 4 - Story Trailer](https://commons.wikimedia.org/wiki/File:Resident_Evil_4_-_Story_Trailer_-_PS5,_PS4,_Xbox_SX-S,_PC_%28Steam%29.webm) by Capcom France, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Shortened, cropped, enlarged, run through Neural Rendering, with a divider, labels and other music added. Capcom does not endorse FluxArc.
+- The Neural Rendering engine is [MLX-DLSS](https://github.com/iamwavecut/MLX-DLSS) (Apache-2.0). NVIDIA and DLSS are trademarks of NVIDIA, which is not involved in FluxArc.
 - 3D models shown, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and split into moving parts: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) by AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) by umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) by Ranguel.
 - Controller names and designs are trademarks of Sony, Microsoft, Nintendo, Valve and 8BitDo.

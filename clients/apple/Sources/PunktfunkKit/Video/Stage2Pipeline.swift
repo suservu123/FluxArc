@@ -1660,6 +1660,7 @@ public final class Stage2Pipeline {
     private let decoder: VideoDecoder
     #if os(macOS)
     private let liveSource: LiveSource
+    private let neural: NeuralGate
     #endif
     private let decodedSink: DecodedVideoSink?
     /// Takes every decoded frame in place of the pipeline's own presenter (`init`'s `onReady`).
@@ -1793,6 +1794,8 @@ public final class Stage2Pipeline {
         #if os(macOS)
         let liveSource = LiveSource()
         self.liveSource = liveSource
+        let neural = NeuralGate()
+        self.neural = neural
         #endif
         self.decoder = VideoDecoder(
             onDecoded: { frame in
@@ -1834,9 +1837,16 @@ public final class Stage2Pipeline {
                 // becomes presentable. Receipt would not model decode at all and could hand back a
                 // due time already past by the moment the frame exists; dequeue would fold the
                 // present path's own wait into the estimate and make the loop chase its output.
-                ring.submit(Stage2Pipeline.dated(frame, by: cadence, hint: rateHint))
-                // FRAME ARRIVAL is the render trigger (never the display link — see the header).
-                renderSignal.signal()
+                let show: @Sendable (ReadyFrame) -> Void = {
+                    ring.submit(Stage2Pipeline.dated($0, by: cadence, hint: rateHint))
+                    // FRAME ARRIVAL is the render trigger (never the display link — see the header).
+                    renderSignal.signal()
+                }
+                #if os(macOS)
+                neural.pass(frame, to: show)
+                #else
+                show(frame)
+                #endif
             },
             // Async decode failure: reported to the core, which freezes and asks for an IDR after
             // `NO_OUTPUT_KEYFRAME_STREAK` in a row. One WARN per run of refusals carries the
@@ -1886,6 +1896,10 @@ public final class Stage2Pipeline {
         let scaling = connection.settings
         presenter.configureScale(
             scaling.upscaleQuality, upscaler: scaling.upscaler, sharpness: scaling.sharpness, hz: negotiatedHz)
+        if screen == 0, onReady == nil, decodedSink == nil, connection.videoCodec != .pyrowave {
+            neural.open(device: presenter.metalDevice, settings: scaling.neural, hz: negotiatedHz)
+            connection.neural = neural
+        }
         #endif
         clockOffset = { connection.clockOffsetNs } // live (re-synced) — see the field doc
         frameHDR.bind(onFrameHDR)
@@ -2691,6 +2705,7 @@ public final class Stage2Pipeline {
     public func stop() {
         #if os(macOS)
         if let id = liveSource.id { LiveBroadcaster.shared.detach(id); liveSource.id = nil }
+        neural.close()
         #endif
         token.stop()
         // Join the pump (bounded: ≤ one nextAU poll + an in-flight decode) before resetting the decoder,

@@ -36,7 +36,7 @@ Lớp trên gọi lớp dưới. Lớp dưới không biết lớp trên.
 | `Library/` | Đổi ảnh bìa, cài đặt riêng từng game | `MacGameSettingsView.swift` |
 | `Stream/` | Bảng nổi trong lúc chơi, tạm dừng việc phụ khi stream | `DropPanel.swift`, `FluxBoost.swift` |
 | `Live/` | Bảng phát trực tiếp lên YouTube, Twitch… | `LivePanel.swift` |
-| `Settings/` | Các mục Settings FluxArc thêm: fps, phóng hình, cập nhật | `RefreshPicker.swift`, `UpscaleRow.swift` |
+| `Settings/` | Các mục Settings FluxArc thêm: fps, phóng hình, Neural Rendering, cập nhật | `RefreshPicker.swift`, `UpscaleRow.swift`, `NeuralRow.swift` |
 | `Controller/` | Trang thử tay cầm, bàn phím ảo | `ControllerTestView+FluxArc.swift`, `PadKeyboard.swift` |
 | `Testing/` | Tự bấm qua app như có tay cầm, để thử giao diện | `ShotPadWalk.swift` |
 
@@ -47,6 +47,7 @@ Lớp trên gọi lớp dưới. Lớp dưới không biết lớp trên.
 | `ControllerHardware/` | Nói chuyện với DualSense: loa, rung, cò, Bluetooth | `PadAudio.swift`, `PadBluetooth.swift` |
 | `ControllerTest/` | Mô hình 3D và các bài thử rung, cò | `PadModel3D.swift`, `PadPartModel.swift` |
 | `Picture/` | Anime4K, phóng bìa game, đo tần số quét, nhịp hiện hình | `StageMetrics.swift` |
+| `Neural/` | Neural Rendering: chi tiết da, tóc, vải do mạng AI vẽ thêm, chạy không đồng bộ | `NeuralStage.swift` |
 | `Stream/` | Tự nối lại, gợi ý khi mạng kém, âm thanh vòm | `InstantResumeWait.swift`, `LinkHint.swift` |
 | `Tailscale/` | Tailscale chạy ngay trong app | `TailnetNode.swift` |
 | `Moonlight/` | Kết nối host Sunshine, Apollo | `MoonlightSession.swift` |
@@ -99,6 +100,7 @@ Bitrate của host Moonlight nằm ở `MoonlightRate.swift`. App không dò lo�
 | Không qua được Tailscale | `TailnetNode`, `HostRoute` | `core` |
 | Hình giật, trễ cao | `Stage2Pipeline`, `SessionPresenter`, `StageMetrics` | `present`, `stats` |
 | Màu sai, HDR sai, hình mờ | `MetalVideoPresenter`, `UpscaleQuality`, `Anime4K` | `presenter` |
+| Neural Rendering không chạy, nháy, để lại bóng | `NeuralGate`, `NeuralStage`, `NeuralGovernor` | `neural` |
 | Hình vỡ, đen | `VideoDecoder`, `StreamPump` | `video`, `pump` |
 | Mất tiếng, rè | `SessionAudio`, `AudioRing` | `audio` |
 | Nút tay cầm sai khi chơi | `GamepadCapture`, `PadProfiles` | `gamepad` |
@@ -165,6 +167,35 @@ Chỉ xem một loại: thêm `AND category == "present"`.
 - Với HDR, Anime4K chạy thẳng trên tín hiệu PQ 10-bit. Đã đo 5 cách: PQ giống hình gốc nhất, đổi sang gamma hay HLG đều kém hơn. HDR kiểu linear (`HdrMode.linear`) vẫn dùng MetalFX.
 - Nếu Anime4K không tạo được thì app tự quay về MetalFX.
 - Làm nét (Sharpness) làm chi tiết nhỏ rung nhiều hơn khi camera trượt. Đo trên cảnh tĩnh đã nén: Anime4K 0,67, MetalFX 1,08; làm nét hết cỡ thì gấp hơn 3 lần. Vì vậy độ mạnh phải tỉ lệ với thanh trượt.
+- Neural Rendering nằm giữa giải mã và kho khung chờ: `NeuralGate` nhận khung đã giải mã, `NeuralStage` trả ra một khung cùng kích thước, cùng định dạng. Vì vậy MetalFX, Anime4K, HDR và nhịp hiện hình không phải sửa gì. PyroWave không đi qua đây.
+- Mạng AI chậm hơn khung hình 5 tới 8 lần, nên không bao giờ chờ nó. Mỗi lần chạy, ta giữ phần chênh lệch (ảnh AI trừ ảnh vào), rồi mỗi khung dời phần chênh đó theo chuyển động đo được và cộng vào khung mới nhất. Khung hình gốc luôn là khung mới, chỉ phần chi tiết là cũ.
+- Chi tiết được cộng dồn qua các khung (`neuralGather`, khoảng 0,14 giây ở mức ổn định mặc định), dời theo chuyển động. Cách trước là chuyển mờ giữa hai kết quả AI: kết quả mới tới khi lần chuyển trước chưa xong nên hình nhảy một bậc mỗi lần; cộng dồn giảm nhấp nháy 30% và ghép nhanh hơn.
+- Phần chênh bị bỏ ở nơi hình mới không còn khớp hình lúc chụp (vật bị che, cắt cảnh, tuổi quá 1,1 giây) và ở mép hai hướng chuyển động. Độ mạnh giảm dần chứ không tắt ngay.
+- Phần sáng và màu do AI vẽ là thứ làm mặt giống người thật, nên trong vùng nhân vật ta giữ gần đủ và còn khuếch đại theo Character Detail. Bản đầu giới hạn nó quá chặt nên nhìn như không có gì. Ngoài vùng nhân vật vẫn dùng một nửa để giữ ánh sáng gốc.
+- AI lần lượt nhìn tối đa hai người, mỗi người một vùng riêng, và thỉnh thoảng cả khung (trọng số 0,25). Một vùng chung cho hai người làm mỗi mặt còn quá ít điểm ảnh. Lớp cả khung cũ hơn nên không được hiện bên trong vùng nhân vật.
+- Chỉ dùng khung vuông quanh người, không dùng mặt nạ người: mặt nạ quét thưa nên trễ, để lại viền trên tóc.
+- Trong vùng nhân vật, `align` căn khớp dưới một điểm ảnh. Lệch một hai điểm ảnh là đủ làm da và cổ áo bị lem. Hình dùng để dò chuyển động được nâng vùng tối, vì tóc tối trên nền tối gần như cùng độ sáng. Ở 120 fps chỉ căn hai vòng thay vì ba, vì ghép hình quá 8 ms thì AI bị bỏ đói.
+- Chỗ căn khớp kém thì bỏ kết quả AI (`loose`), và phần AI thêm vào không vượt quá khoảng nửa độ sáng của chính điểm ảnh đó (`room`). Thiếu hai chốt này, nét của áo trắng rơi vào áo tối thành chấm xanh và vệt nâu khi nhân vật cử động.
+- Mạng chạy với style 1, tone 2, structure 2 (`look` trong `FluxNeural.swift`). Style 0 mặc định làm da xám; style 1 cho da ấm và có khối. Đã thử và bỏ: mặt nạ tự động (gần như không đổi), chạy 2–3 lượt chồng (quá gắt), style 32 và 128 (sai màu).
+- `neuralLuma` tính độ sáng với màu trung tính (cộng nửa hệ số màu). Lấy riêng hệ số Y và offset của hàng đỏ thì hình dò chuyển động gần như đen, nên chuyển động và chuyển cảnh đều sai.
+- Chuyển cảnh: hơn 20% ô không khớp khung trước (`cutShare`). Cảnh cắt đo được từ 30%, chuyển động thường dưới 10%. GPU bỏ chi tiết cũ ngay trong khung đó, kể cả lượt AI đang chạy dở (`w` của `track` bằng 0).
+- Chỗ màu rất đậm (đèn đỏ) chỉ nhận thay đổi sáng tối, không nhận màu của AI, vì AI hay kéo về màu da thường.
+- Phần đỏ hồng AI thêm vào bị chặn ở 5% độ sáng của điểm ảnh, vượt quá chỉ còn 15%. Không chặn thì mũi và má hồng như trang điểm. Sáng tối và chi tiết không bị giảm.
+- Auto chọn theo bề ngang của khung hình đang giải mã: tới 1920 là Quality, tới 2560 là Balanced, lớn hơn là Performance. Dùng bề ngang để màn hình 16:10 (1920×1200, 2560×1600) vào đúng nhóm. `NeuralGate` xem từng khung, stream đổi nhóm thì nạp lại AI; trong lúc nạp hiện hình gốc.
+- Nút `FluxArc Neural Rendering (Experiment)` bật là vào Auto.
+- Overlay có dòng `Neural` khi tính năng bật: phần trễ thêm (từ lúc nhận khung tới lúc trả khung) và số lượt AI mỗi giây. Phần trễ này đã nằm trong On-screen latency, đừng cộng thêm. Debug FPS Overlay thêm cỡ AI và thời gian GPU.
+- `Get Model` mở trang hướng dẫn, không tự tải: NVIDIA không phát hành riêng `nvngx_dlssnr.dll`, các bản trên mạng là do người khác đăng, có bản đã bị sửa.
+- Engine AI (`libFluxNeural.dylib`, `mlx.metallib`) không nằm trong repo. `native/neural/build.sh` tạo ra, lúc đóng gói chép vào `Contents/Resources/Neural` và ký trước app. Thiếu engine thì app vẫn chạy, chỉ không có Neural Rendering.
+- Neural Strength mặc định 120%, tối đa 200%. Người dùng chọn 120% sau khi so 100, 120, 125, 130 và 150%: đậm hơn 100% một chút mà da ít đỏ hơn 125% trở lên; ở cảnh tối ánh sáng vàng, 150% làm nếp nhăn đỏ, 200% làm da ngả cam. Ở cảnh quán rượu 100% hơi khó thấy; chạy hai lớp AI thì tốc độ AI giảm một nửa mà hình không hơn.
+- `neuralGather` làm mềm độ tin cậy quanh mỗi điểm ảnh, và `neuralApply` giới hạn phần làm tối (22% ngoài da, 45% trên da). Thiếu hai chốt này, tăng độ mạnh làm hiện mảng loang ở cổ và đường đen vắt qua tóc.
+- Ở 120 fps AI chỉ theo một người. Ba vùng làm phần ghép quá ngân sách và AI tụt còn khoảng 1 lượt mỗi giây.
+- Mạng luôn chạy không trí nhớ: nó chỉ giữ được một lịch sử trong khi ta xen kẽ nhiều vùng. Tắt đi thì nhấp nháy không tăng (0,39 so với 0,40).
+- `NeuralGovernor` giảm việc của AI trước khi khung hình bị trễ: nghỉ lâu hơn, rồi giảm độ phân giải AI, rồi tạm dừng. Ngân sách ghép hình là 70% một khung nhưng không dưới 8 ms: ở 120 Hz, mức 5,8 ms làm AI gần như ngừng (1 lần mỗi giây) dù khung hình vẫn đủ.
+- Balanced dùng mạng HT 432p, không dùng Small 540p: cùng thời gian chạy nhưng da và ánh sáng rõ hơn hẳn.
+- MLX nộp lệnh GPU từng phép tính một (`operationsPerBuffer = 1`) để phần ghép hình chen vào giữa. Đo được p95 ghép hình 5,6 ms so với 7,8 ms khi gộp 40 phép.
+- App không chứa model. Người dùng chọn thư mục có `Small.dlssmodel` hoặc `HT.dlssmodel` trong Settings, app chép vào vùng riêng của nó vì sandbox không cho đọc chỗ khác. Engine `libFluxNeural.dylib` và `mlx.metallib` nằm trong `Contents/Resources/Neural`, tạo bằng `native/neural/build.sh`. Thiếu một trong hai thì hình đi thẳng như khi tắt.
+- Core ML và Neural Engine đã thử và bỏ: bản Small 320×320 chuyển được sang Core ML nhưng nạp cho Neural Engine quá 8 phút chưa xong.
+- `tools/NeuralBench` đo bằng video có sẵn, không cần mở app hay stream.
 - Không có ảnh nền cho cửa sổ và thẻ máy: người dùng muốn giao diện trơn, chỉ chọn theme (`MacTheme`). Bìa game vẫn giữ.
 - Theme ngày lễ (`Holiday`, `HolidayLook`, `HolidayWorld`) tự bật đúng ngày rồi trả lại theme đã chọn. Không lưu cuốn lịch nào: app hỏi lịch âm của macOS lúc mở và lúc qua nửa đêm. macOS 26 trở lên dùng lịch âm Việt Nam, máy cũ hơn dùng lịch Trung Quốc, năm 2030 lệch một ngày.
 - Tết có hai cảnh: `tetEve` từ 26 tháng Chạp tới 29 hoặc 30, `tet` từ mùng 1 tới mùng 6. Ngày trên tờ lịch là ngày âm thật, số ngày còn lại đếm tới mùng 1 (28 Chạp của năm chỉ có 29 là còn 2 ngày); xem thử ngoài dịp Tết thì lịch chạy lần lượt.
@@ -178,6 +209,7 @@ Chỉ xem một loại: thêm `AND category == "present"`.
 - Giữ mã app `io.unom.punktfunk.clone` và chữ ký "FluxArc Local Signing". Đổi là mất ghép đôi và đăng nhập.
 - Có Moonlight (GPL-3.0) thì phải đăng mã nguồn của đúng bản phát hành đó.
 - Trang test tay cầm: nút rung và cò chỉ hiện khi đang test (`PadTestReveal`). Vị trí luôn giữ chỗ sẵn để model 3D không bị nhảy.
+- Bấm lại đúng mục đang chờ thì Resume, không launch lại (`DialTarget.resumesWaiting`). Mục chạy `steamos-session-select` làm host rớt phiên, nên lần tự nối lại không gửi launch: gửi lại là PC chuyển desktop thêm lần nữa rồi lại rớt.
 - Resume không dựng lại màn hình stream: view vẫn nằm dưới trang chủ. Vì vậy `SessionModel.exitBackground` phải tự nạp lại lựa chọn riêng của game (`MacGameOverrides.applyLive`). Chỉ các giá trị trong `LiveSettings` được đổi giữa phiên; thêm mục mới vào đó thì thêm vào nhóm trên của `MacGameSettingsView`. Cài đặt chung được chốt lúc Connect, không được đọc lại từ UserDefaults khi đang stream.
 
 - Trang thông tin PC (`Hosts/HostPanel.swift`) là khung thả `DropPanel` như Settings, không phải cửa sổ riêng: mở từ cửa sổ toàn màn hình thì cửa sổ riêng cũng thành toàn màn hình, và nút O gửi Esc làm macOS thoát toàn màn hình.

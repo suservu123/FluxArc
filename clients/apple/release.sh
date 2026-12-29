@@ -45,6 +45,9 @@ for bundle in "$app"/Contents/Resources/*.bundle; do
     plutil -replace CFBundleIdentifier -string "io.unom.punktfunk.clone.res.${name//_/.}" "$bundle/Contents/Info.plist"
 done
 
+# The Neural Rendering engine, when NEURAL_ENGINE names the output of native/neural/build.sh.
+if [ -n "${NEURAL_ENGINE:-}" ]; then ditto "$NEURAL_ENGINE" "$app/Contents/Resources/Neural"; fi
+
 # A shipped binary carries the notices of what is linked into it.
 notices="$(find "$app/Contents/Resources" -name THIRD-PARTY-NOTICES.txt)"
 { cat tailscale/NOTICES.txt moonlight-NOTICES.txt; printf '\n\n==== Sparkle ====\n\n'; cat "$cache/xcode/SourcePackages/checkouts/Sparkle/LICENSE"; } >> "$notices"

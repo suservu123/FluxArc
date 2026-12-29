@@ -62,6 +62,7 @@ extension SettingsView {
             #elseif os(macOS)
             macResolutionRows
             UpscaleRow()
+            NeuralRow()
             DisplayProfileRows()
             LowLatencyRow()
 

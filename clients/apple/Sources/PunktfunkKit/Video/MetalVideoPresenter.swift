@@ -522,7 +522,7 @@ public final class MetalVideoPresenter {
     /// Each frame's GPU start and end, `CACurrentMediaTime` seconds, on a Metal completion
     /// thread. Read as each frame encodes, so deadline pacing sets it per present on the render
     /// thread.
-    var onGPUTime: (@Sendable (_ start: CFTimeInterval, _ end: CFTimeInterval) -> Void)?
+    public var onGPUTime: (@Sendable (_ start: CFTimeInterval, _ end: CFTimeInterval) -> Void)?
     /// When each frame's `present()` goes out, `CACurrentMediaTime` seconds, on a Metal callback
     /// thread. Set like `onGPUTime`.
     var onPresentCall: (@Sendable (_ at: CFTimeInterval) -> Void)?

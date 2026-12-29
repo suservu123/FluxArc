@@ -53,11 +53,11 @@ public enum Licenses {
     /// `scripts/gen-third-party-notices.sh`).
     public static var thirdPartyNotices: String {
         let text = resource("THIRD-PARTY-NOTICES")
-        return text.isEmpty ? String(localized: L10n.aboutNoticesUnavailable) : anime4K + text
+        return text.isEmpty ? String(localized: L10n.aboutNoticesUnavailable) : bundled("Anime4K") + bundled("Neural") + text
     }
 
-    private static var anime4K: String {
-        Bundle.module.url(forResource: "LICENSE", withExtension: "txt", subdirectory: "Anime4K")
+    private static func bundled(_ folder: String) -> String {
+        Bundle.module.url(forResource: "LICENSE", withExtension: "txt", subdirectory: folder)
             .flatMap { try? String(contentsOf: $0, encoding: .utf8) }.map { $0 + "\n\n" } ?? ""
     }
 

@@ -591,6 +591,9 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// match-window follower) read these, never the globals, so two windows keep their own.
     public var settings: EffectiveSettings { sessionSettings.withLock { $0 } }
     private let sessionSettings: OSAllocatedUnfairLock<EffectiveSettings>
+    #if os(macOS)
+    @MainActor public weak var neural: NeuralGate?
+    #endif
     public static let liveSettingsChanged = Notification.Name("fluxarc.liveSettingsChanged")
 
     /// Take a game's live choices mid-session. The picture rebuilds when one it draws with changed.
