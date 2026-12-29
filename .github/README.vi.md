@@ -1,49 +1,85 @@
 <div align="center">
 
-<img src="fluxarc/icon.png" width="112" alt="Biểu tượng FluxArc">
+<img src="fluxarc/icon.png" width="96" alt="Biểu tượng FluxArc">
 
 # FluxArc
 
-**Chơi game PC ngay trên Mac. Làm cho ghế sofa, tay cầm và Liquid Glass.**
+**Chơi game PC trên Mac, điều khiển ngay từ tay cầm.**
 
 [English](README.md) · **Tiếng Việt**
 
-[**Tải về**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · bản fork không chính thức của [Punktfunk](https://github.com/punktfunk/punktfunk)
+Cần máy Mac chip **Apple silicon**, **macOS 14 trở lên** và **một PC chơi game**.<br>Bản fork không chính thức của [Punktfunk](https://github.com/punktfunk/punktfunk).
 
-https://github.com/user-attachments/assets/a3b5f0da-18f2-4b02-b8dc-b76e101893e2
+[**Tải FluxArc.zip**](https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip) · [Cài đặt](#bắt-đầu-trong-3-bước) · [Có gì mới](https://github.com/suservu123/FluxArc/releases/latest)
+
+<sub>69 MB. App chưa được Apple chứng thực nên macOS chặn lần mở đầu: [cách mở](#bắt-đầu-trong-3-bước). Link không chạy? Xem [mọi bản phát hành](https://github.com/suservu123/FluxArc/releases).</sub>
+
+<a href="fluxarc/library.png"><picture><source media="(max-width: 600px)" srcset="fluxarc/hero-phone.jpg"><img src="fluxarc/hero.jpg" width="900" alt="Thư viện FluxArc: sáu PC ở trên, một game đang chạy và một hàng bìa game với menu đang mở"></picture></a>
+
+[Tay cầm](#tay-cầm) · [Hình ảnh](#hình-ảnh) · [Kết nối](#kết-nối) · [Cài đặt](#bắt-đầu-trong-3-bước) · [Tự build](#tự-build)
 
 </div>
 
 > [!NOTE]
 > Ảnh và video dùng tên máy và game mẫu.
 
-## Test mọi tay cầm trước khi chơi
+## Bắt đầu trong 3 bước
 
-<img src="fluxarc/controllers.webp" width="900" alt="Model DualSense Edge, Xbox Elite 2 và Steam Controller xoay trong lúc từng motor rung chạy">
+1. **Chuẩn bị PC.**
+   - *Đã có Sunshine, Apollo hoặc host GameStream khác?* Cứ giữ nguyên. Phần này mới hỗ trợ bước đầu, chưa thử với PC thật.
+   - *Chưa có gì?* Cài [host Punktfunk](https://docs.punktfunk.unom.io/docs/quickstart). FluxArc được thử với host này.
+2. **Mở FluxArc trên Mac.** Giải nén [FluxArc.zip](https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip), chuyển FluxArc vào Applications rồi mở. Lần đầu macOS sẽ chặn: vào **System Settings → Privacy & Security → Open Anyway**.
+3. **Thêm PC và ghép đôi.** PC Punktfunk trong cùng mạng tự hiện ra. Với Sunshine, bấm **+**, chọn **Host type** là **Moonlight (Sunshine, Apollo)**, nhập địa chỉ, rồi gõ mã PIN của FluxArc vào trang web của Sunshine.
 
-Vào **Settings → Controllers**, giữ **○ / B** 2 giây. Model 3D sẽ làm theo tay cầm của bạn: nút, cần, cò và từng motor rung.
+**Chơi khi xa nhà:** đăng nhập Tailscale ngay trong FluxArc để vào PC Punktfunk. PC Sunshine thì cần app Tailscale riêng trên Mac.
 
-## DualSense và DualSense Edge
+Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
 
-<img src="fluxarc/dualsense.vi.webp" width="900" alt="Model DualSense Edge minh họa HD Rumble, cò thích ứng, loa, touchpad và gyro">
+## Xem thử một vòng
 
-**HD Rumble, cò thích ứng, loa, touchpad và gyro đều chạy trên macOS, qua cáp USB hoặc Bluetooth.**
+Video dài 1 phút 40 giây, có tiếng.
 
-## Vào game chỉ một cú bấm
+https://github.com/user-attachments/assets/a3b5f0da-18f2-4b02-b8dc-b76e101893e2
 
-<img src="fluxarc/library.png" width="900" alt="Thư viện có game đang chạy và menu của game">
+## Thư viện game
 
-Game từ Steam, Heroic, GOG và giả lập nằm chung một thư viện. Chơi tiếp game đang mở, hoặc đặt riêng độ phân giải, codec và bitrate cho từng game.
-
-## Ngồi sofa vẫn làm được hết
-
-<img src="fluxarc/keyboard.png" width="900" alt="Bàn phím ảo mở từ tay cầm">
+Game từ Steam, Heroic, GOG và giả lập nằm chung một chỗ. Chơi tiếp game đang mở, hoặc đặt riêng độ phân giải, codec và bitrate cho từng game.
 
 Đi qua mọi màn hình bằng tay cầm. Cần gõ chữ thì bàn phím ảo tự hiện, còn dùng bàn phím thật thì không.
 
-## Hình nét hơn, truyền ít hơn
+<a href="fluxarc/keyboard.png"><img src="fluxarc/keyboard.jpg" width="543" alt="Bàn phím ảo mở từ tay cầm, đang chọn chữ E"></a>
 
-<img src="fluxarc/display.png" width="900" alt="Cài đặt hiển thị: độ phân giải, tần số quét, phóng hình, độ trễ thấp">
+## Kết nối
+
+| | |
+|---|---|
+| **Nhìn là biết máy nào sẵn sàng** | Đang bật hay ngủ, đi LAN hay Tailscale, tốc độ bao nhiêu. Bật, ngủ, tắt máy ngay trên thẻ. |
+| **Có sẵn Tailscale** | Đăng nhập trong app để chơi khi xa nhà. Chỉ ảnh hưởng FluxArc. |
+| **Bitrate tự động ổn định hơn** | Giữ mức khi hình đứng yên hoặc mạng khựng ngắn, tự đo lại đường truyền khi mất số đo. |
+| **Đỡ rớt khi Wi-Fi yếu** | Mất một gói không làm rớt đường Tailscale, kết nối lại PC Punktfunk vẫn giữ game đang mở. |
+| **PC Sunshine và GameStream** | Nằm cạnh máy Punktfunk. Bitrate tự động tăng giảm với máy cho phép. Mới hỗ trợ bước đầu. |
+
+Bảng thông số tách **thời gian khung hình**, **độ trễ hình** và **độ trễ điều khiển** thành từng phần, nhìn là biết chậm do PC, do mạng hay do Mac. Số trong ảnh là số mẫu.
+
+<a href="fluxarc/overlay.png"><img src="fluxarc/overlay.jpg" width="420" alt="Bảng thông số tách thời gian khung hình, độ trễ hình và độ trễ điều khiển"></a>
+
+## Tay cầm
+
+**Thử tay cầm trước khi chơi.** Vào **Settings → Controllers**, giữ **○ / B** 2 giây. Model 3D sẽ làm theo tay cầm của bạn: nút, cần, cò và từng motor rung.
+
+<a href="fluxarc/controllers.webp"><img src="fluxarc/controllers.jpg" width="900" alt="Model DualSense Edge, Xbox Elite 2 và Steam Controller đang chạy motor rung"></a>
+
+[Xem ảnh động (9,5 MB)](fluxarc/controllers.webp)
+
+**DualSense và DualSense Edge:** HD Rumble, cò thích ứng, loa, touchpad và gyro đều chạy trên macOS, qua cáp USB hoặc Bluetooth.
+
+<a href="fluxarc/dualsense.vi.webp"><img src="fluxarc/dualsense.vi.jpg" width="900" alt="Model DualSense Edge đang chạy HD Rumble ở báng phải"></a>
+
+[Xem ảnh động (15,3 MB)](fluxarc/dualsense.vi.webp)
+
+## Hình ảnh
+
+<a href="fluxarc/display.png"><img src="fluxarc/display.jpg" width="556" alt="Cài đặt hiển thị: độ phân giải, tần số quét, phóng hình, độ trễ thấp"></a>
 
 PC gửi hình nhỏ hơn, máy Mac phóng nét lại cho màn Retina bằng **MetalFX** của Apple. Dùng được với SDR và HDR, chạy theo tốc độ khung của stream, có thanh chỉnh độ nét.
 
@@ -59,7 +95,7 @@ Từ **1080p lên 4K**: độ phân giải thấp, MetalFX, Anime4K, rồi hình
 
 Nhìn bình thường hai bên gần như giống nhau. Soi gần thì sợi lưới của Anime4K mượt hơn, của MetalFX răng cưa hơn.
 
-<a href="https://github.com/suservu123/FluxArc/commit/60d2b8b8566c6b9efc34bc95803202369dc93b98"><img src="fluxarc/detail.webp" width="900" alt="Lưới sắt phóng to 12 lần, có vạch kéo giữa MetalFX và Anime4K"></a>
+<a href="https://github.com/suservu123/FluxArc/commit/60d2b8b8566c6b9efc34bc95803202369dc93b98"><img src="fluxarc/detail.jpg" width="900" alt="Lưới sắt phóng to 12 lần, có vạch kéo giữa MetalFX và Anime4K"></a>
 
 [Tự kéo thanh so sánh](https://github.com/suservu123/FluxArc/commit/60d2b8b8566c6b9efc34bc95803202369dc93b98): mở trang rồi chọn **Swipe** dưới ảnh.
 
@@ -67,7 +103,19 @@ Video 4K được thu nhỏ còn 1920×1080 rồi phóng lên 3840×2160 bằng 
 
 Bạn cũng chọn được độ phân giải, codec và tự nhập tần số quét.
 
+## Giao diện theo mùa và phát trực tiếp
+
+Chọn một theme trơn, hoặc để FluxArc tự đổi sang theme chuyển động khi tới ngày lễ: Tết có lịch âm đếm ngược, năm mới, Halloween, Giáng sinh và nhiều lễ khác. Tắt được trong Settings.
+
+<a href="fluxarc/holidays.webp"><img src="fluxarc/holidays.jpg" width="900" alt="Theme ngày lễ: Tết, Songkran, Giỗ Tổ, Diwali, Lễ người chết Mexico, Lễ Tạ ơn và Trung thu"></a>
+
+[Xem ảnh động (2,7 MB)](fluxarc/holidays.webp)
+
+**Go Live** gửi game, camera và mic lên nhiều nền tảng cùng lúc.
+
 ## FluxArc Filter, bản thử nghiệm
+
+**Bản tải về chưa có, hiện chỉ có trong mã nguồn ở đây.** Bản 0.9.1 (build 202612272252) chưa có phần này.
 
 https://github.com/user-attachments/assets/2e3a9dd3-6115-48e2-b918-0634fef91e66
 
@@ -86,40 +134,20 @@ Overlay khi stream cho biết AI làm trễ thêm bao nhiêu và vẽ mấy lầ
 - **Thấy rõ nhất ở mặt cận cảnh.** Các cảnh trong video được chọn vì khác biệt rõ. Cảnh rộng thì khác ít, và có lúc sai: AI tự nghĩ ra chi tiết mà game không vẽ.
 - **AI không vẽ từng khung hình.** Trên M1 Pro nó vẽ 7 đến 16 lần mỗi giây, phần chi tiết đó đi theo chuyển động ở giữa các lần vẽ.
 - **Bạn phải tự có model AI.** Model nặng 518 MB, là của NVIDIA và không kèm theo app. Settings có đường dẫn tới trang hướng dẫn.
-- **Bản tải về chưa có.** Hiện chỉ có trong mã nguồn ở đây.
 
 Video và số đo độ trễ lấy từ video quay sẵn trên một máy M1 Pro, không phải stream trực tiếp. Video dùng chế độ Quality, độ mạnh 120%.
 
-## Biết chậm ở đâu
+## Tự build
 
-<img src="fluxarc/overlay.png" width="900" alt="Bảng thông số khi stream ở nhiều cỡ, tách thời gian khung hình, độ trễ hình và độ trễ điều khiển">
+Cần Xcode, Rust và Go.
 
-Bảng thông số tách **thời gian khung hình**, **độ trễ hình** và **độ trễ điều khiển** thành từng phần, nhìn là biết chậm do PC, do mạng hay do Mac. Số trong ảnh là số mẫu.
-
-## Giao diện theo mùa
-
-<img src="fluxarc/holidays.webp" width="900" alt="Theme ngày lễ chuyển động: Tết, Songkran, Giỗ Tổ, Diwali, Lễ người chết Mexico, Lễ Tạ ơn và Trung thu">
-
-Chọn một theme trơn, hoặc để FluxArc tự đổi sang theme chuyển động khi tới ngày lễ: Tết có lịch âm đếm ngược, năm mới, Halloween, Giáng sinh và nhiều lễ khác. Tắt được trong Settings.
-
-## Còn gì nữa
-
-| | |
-|---|---|
-| **Nhìn là biết máy nào sẵn sàng** | Đang bật hay ngủ, đi LAN hay Tailscale, tốc độ bao nhiêu. Bật, ngủ, tắt máy ngay trên thẻ. |
-| **Có sẵn Tailscale** | Đăng nhập trong app để chơi khi xa nhà. Chỉ ảnh hưởng FluxArc. |
-| **Phát trực tiếp** | Gửi game, camera và mic lên nhiều nền tảng cùng lúc. |
-| **Máy Moonlight** | Thêm máy Sunshine và GameStream cạnh máy Punktfunk. Bitrate tự động tăng giảm với máy cho phép. Mới hỗ trợ bước đầu. |
-| **Bitrate tự động ổn định hơn** | Giữ mức khi hình đứng yên hoặc mạng khựng ngắn, tự đo lại đường truyền khi mất số đo. |
-| **Đỡ rớt khi Wi-Fi yếu** | Mất một gói không làm rớt đường Tailscale, kết nối lại vẫn giữ game đang mở. |
-
-## Cài đặt
-
-1. Cài host [Punktfunk](https://github.com/punktfunk/punktfunk) bình thường trên PC.
-2. Tải `FluxArc.zip` ở [Releases](https://github.com/suservu123/FluxArc/releases/latest), giải nén rồi mở.
-3. macOS sẽ chặn vì app chưa được Apple chứng thực. Vào **System Settings → Privacy & Security → Open Anyway**.
-
-Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
+```bash
+git clone https://github.com/suservu123/FluxArc && cd FluxArc
+clients/apple/tailscale/build.sh
+scripts/build-moonlight.sh   # cần cmake và openssl@3 từ Homebrew
+MAC_TARGETS=aarch64-apple-darwin scripts/build-xcframework.sh
+open clients/apple/Punktfunk.xcodeproj
+```
 
 ## Cần biết
 

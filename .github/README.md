@@ -1,49 +1,85 @@
 <div align="center">
 
-<img src="fluxarc/icon.png" width="112" alt="FluxArc icon">
+<img src="fluxarc/icon.png" width="96" alt="FluxArc icon">
 
 # FluxArc
 
-**Play your PC games on a Mac. Built for the couch, a controller and Liquid Glass.**
+**Stream PC games to your Mac and play from the couch with a controller.**
 
 **English** · [Tiếng Việt](README.vi.md)
 
-[**Download**](https://github.com/suservu123/FluxArc/releases/latest) · Apple silicon · macOS 14+ · unofficial fork of [Punktfunk](https://github.com/punktfunk/punktfunk)
+Needs a Mac with **Apple silicon**, **macOS 14 or later** and **a gaming PC**.<br>Unofficial fork of [Punktfunk](https://github.com/punktfunk/punktfunk).
 
-https://github.com/user-attachments/assets/4b30e40c-0380-49ad-a983-0706d09533cf
+[**Download FluxArc.zip**](https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip) · [Install](#start-in-3-steps) · [Release notes](https://github.com/suservu123/FluxArc/releases/latest)
+
+<sub>69 MB. Not notarised by Apple, so macOS blocks the first launch: [how to open it](#start-in-3-steps). Link not working? See [all releases](https://github.com/suservu123/FluxArc/releases).</sub>
+
+<a href="fluxarc/library.png"><picture><source media="(max-width: 600px)" srcset="fluxarc/hero-phone.jpg"><img src="fluxarc/hero.jpg" width="900" alt="FluxArc library: six PCs along the top, one running game and a row of game covers with a menu open"></picture></a>
+
+[Controllers](#controllers) · [Picture](#picture) · [Connection](#connection) · [Install](#start-in-3-steps) · [Build](#build-it-yourself)
 
 </div>
 
 > [!NOTE]
-> Pictures and video use sample hosts and games.
+> Pictures and videos use sample PCs and games.
 
-## Every controller, tested before you play
+## Start in 3 steps
 
-<img src="fluxarc/controllers.webp" width="900" alt="DualSense Edge, Xbox Elite 2 and Steam Controller models turning while each rumble motor runs">
+1. **Get the PC ready.**
+   - *Already have Sunshine, Apollo or another GameStream host?* Keep it. Support is early and not yet tested with a real PC.
+   - *Starting fresh?* Install the [Punktfunk host](https://docs.punktfunk.unom.io/docs/quickstart). It is what FluxArc is tested with.
+2. **Open FluxArc on the Mac.** Unzip [FluxArc.zip](https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip), move FluxArc to Applications and open it. macOS blocks it the first time: go to **System Settings → Privacy & Security → Open Anyway**.
+3. **Add the PC and pair.** Punktfunk PCs on your network show up by themselves. For Sunshine, click **+**, set **Host type** to **Moonlight (Sunshine, Apollo)**, enter the address, then type the PIN from FluxArc into Sunshine's web page.
 
-Hold **○ / B** for 2 seconds in **Settings → Controllers** and the 3D model copies your pad: buttons, sticks, triggers and every motor.
+**Away from home:** sign in to Tailscale inside FluxArc to reach a Punktfunk PC. Sunshine PCs need the separate Tailscale app on the Mac.
 
-## DualSense and DualSense Edge
+Later versions install from **Settings → About → Check for Updates**.
 
-<img src="fluxarc/dualsense.webp" width="900" alt="DualSense Edge model showing HD rumble, adaptive triggers, speaker, touchpad and gyro">
+## Take the tour
 
-**HD rumble, adaptive triggers, the speaker, the touchpad and gyro all work on macOS, over a USB cable or Bluetooth.**
+A video of 1 minute 40 seconds, with sound.
 
-## Your games, one click away
+https://github.com/user-attachments/assets/4b30e40c-0380-49ad-a983-0706d09533cf
 
-<img src="fluxarc/library.png" width="900" alt="Library with a running game and the game menu open">
+## Your library
 
-Covers from Steam, Heroic, GOG and emulators in one library. Pick up a running game, or give one game its own resolution, codec and bitrate.
+Covers from Steam, Heroic, GOG and emulators in one place. Pick up a running game, or give one game its own resolution, codec and bitrate.
 
-## Use it all from the couch
+Move through every screen with the controller. Need to type? This keyboard appears for controllers only, never when you use a real one.
 
-<img src="fluxarc/keyboard.png" width="900" alt="On-screen keyboard opened from a controller">
+<a href="fluxarc/keyboard.png"><img src="fluxarc/keyboard.jpg" width="543" alt="On-screen keyboard opened from a controller, with the letter E selected"></a>
 
-Move through every screen with the controller. Need to type? A keyboard appears for controllers only, never when you use a real one.
+## Connection
 
-## Sharper picture, less to send
+| | |
+|---|---|
+| **Your PCs at a glance** | Online or asleep, LAN or Tailscale, link speed. Wake, sleep and shut down from the card. |
+| **Tailscale built in** | Sign in inside the app and play away from home. It only affects FluxArc. |
+| **Steadier Auto bitrate** | Holds its rate through quiet scenes and short network pauses, and measures the link again when it loses the figure. |
+| **Steadier on bad Wi-Fi** | One lost packet no longer drops the Tailscale path, and reconnecting to a Punktfunk PC keeps your game open. |
+| **Sunshine and GameStream PCs** | Sit next to Punktfunk ones. Automatic bitrate adapts on hosts that allow it. Early support. |
 
-<img src="fluxarc/display.png" width="900" alt="Display settings with resolution, refresh rate, upscaling and low latency mode">
+The stream overlay splits **frame time**, **on-screen latency** and **input latency** into their parts, so you can tell the PC, the network and the Mac apart. Numbers shown are samples.
+
+<a href="fluxarc/overlay.png"><img src="fluxarc/overlay.jpg" width="420" alt="Stream overlay with frame time, on-screen latency and input latency split into parts"></a>
+
+## Controllers
+
+**Test yours before you play.** Hold **○ / B** for 2 seconds in **Settings → Controllers** and the 3D model copies your pad: buttons, sticks, triggers and every motor.
+
+<a href="fluxarc/controllers.webp"><img src="fluxarc/controllers.jpg" width="900" alt="DualSense Edge, Xbox Elite 2 and Steam Controller models with their rumble motors running"></a>
+
+[Play the animation (9.5 MB)](fluxarc/controllers.webp)
+
+**DualSense and DualSense Edge:** HD rumble, adaptive triggers, the speaker, the touchpad and gyro all work on macOS, over a USB cable or Bluetooth.
+
+<a href="fluxarc/dualsense.webp"><img src="fluxarc/dualsense.jpg" width="900" alt="DualSense Edge model with HD rumble running through the right grip"></a>
+
+[Play the animation (15.2 MB)](fluxarc/dualsense.webp)
+
+## Picture
+
+<a href="fluxarc/display.png"><img src="fluxarc/display.jpg" width="556" alt="Display settings with resolution, refresh rate, upscaling and low latency mode"></a>
 
 The PC sends a smaller picture and your Mac enlarges it for Retina with **MetalFX**, Apple's own upscaler. It works in SDR and HDR, follows your stream's frame rate, and has a sharpness slider.
 
@@ -59,7 +95,7 @@ From **1080p to 4K**: low resolution, MetalFX, Anime4K, then the original. Each 
 
 The two look alike at normal size. Up close, the wires are smoother with Anime4K and more jagged with MetalFX.
 
-<a href="https://github.com/suservu123/FluxArc/commit/60d2b8b8566c6b9efc34bc95803202369dc93b98"><img src="fluxarc/detail.webp" width="900" alt="Wire mesh enlarged 12 times, with a divider between MetalFX and Anime4K"></a>
+<a href="https://github.com/suservu123/FluxArc/commit/60d2b8b8566c6b9efc34bc95803202369dc93b98"><img src="fluxarc/detail.jpg" width="900" alt="Wire mesh enlarged 12 times, with a divider between MetalFX and Anime4K"></a>
 
 [Drag the divider yourself](https://github.com/suservu123/FluxArc/commit/60d2b8b8566c6b9efc34bc95803202369dc93b98): open the page, then choose **Swipe** under the picture.
 
@@ -67,7 +103,19 @@ A 4K recording was reduced to 1920×1080, then enlarged to 3840×2160 with the s
 
 You also choose the resolution, codec and any refresh rate you type.
 
+## Themes and live streaming
+
+Pick a plain theme, or let FluxArc change into an animated one when a holiday comes: Tết with a lunar countdown, New Year, Halloween, Christmas and more. You can turn it off in Settings.
+
+<a href="fluxarc/holidays.webp"><img src="fluxarc/holidays.jpg" width="900" alt="Holiday themes: Tết, Songkran, Hùng Kings, Diwali, Day of the Dead, Thanksgiving and Mid-Autumn"></a>
+
+[Play the animation (2.7 MB)](fluxarc/holidays.webp)
+
+**Go Live** sends the game, camera and mic to several platforms at once.
+
 ## FluxArc Filter, an experiment
+
+**Not in the download yet: it is only in the source here.** Version 0.9.1 (build 202612272252) does not have it.
 
 https://github.com/user-attachments/assets/dd5bb600-0005-4e96-87e2-51af7f6557cd
 
@@ -86,43 +134,12 @@ The stream overlay shows the delay it adds and how often the AI draws.
 - **You see it most on close faces.** We chose shots where it shows well. In wide scenes the change is small, and it can be wrong: the AI invents detail the game did not draw.
 - **The AI does not draw every frame.** On an M1 Pro it draws 7 to 16 times a second, and that detail follows the motion in between.
 - **You need the AI model yourself.** It is 518 MB, comes from NVIDIA and is not included. Settings links to a guide.
-- **Not in the download yet.** For now it is only in the source here.
 
 The video and the delays come from recorded video on one M1 Pro, not from a live stream. The video uses Quality at 120% strength.
 
-## See where the time goes
+## Build it yourself
 
-<img src="fluxarc/overlay.png" width="900" alt="Stream overlay in several sizes, with frame time, on-screen latency and input latency split into parts">
-
-The overlay splits **frame time**, **on-screen latency** and **input latency** into their parts, so you can tell the PC, the network and the Mac apart. Numbers shown are samples.
-
-## A look for every season
-
-<img src="fluxarc/holidays.webp" width="900" alt="Animated holiday themes: Tết, Songkran, Hùng Kings, Diwali, Day of the Dead, Thanksgiving and Mid-Autumn">
-
-Pick a plain theme, or let FluxArc change into an animated one when a holiday comes: Tết with a lunar countdown, New Year, Halloween, Christmas and more. You can turn it off in Settings.
-
-## Everything else
-
-| | |
-|---|---|
-| **Your PCs at a glance** | Online or asleep, LAN or Tailscale, link speed. Wake, sleep and shut down from the card. |
-| **Tailscale built in** | Sign in inside the app and play away from home. It only affects FluxArc. |
-| **Go Live** | Send the game, camera and mic to several platforms at once. |
-| **Moonlight hosts** | Add Sunshine and GameStream PCs next to Punktfunk ones. Automatic bitrate adapts on hosts that allow it. Early support. |
-| **Steadier Auto bitrate** | Holds its rate through quiet scenes and short network pauses, and measures the link again when it loses the figure. |
-| **Steadier on bad Wi-Fi** | One lost packet no longer drops the Tailscale path, and reconnecting keeps your game open. |
-
-## Install
-
-1. Install the normal [Punktfunk](https://github.com/punktfunk/punktfunk) host on your PC.
-2. Download `FluxArc.zip` from [Releases](https://github.com/suservu123/FluxArc/releases/latest), unzip and open it.
-3. macOS blocks it because it is not notarised by Apple. Go to **System Settings → Privacy & Security → Open Anyway**.
-
-Later versions install from **Settings → About → Check for Updates**.
-
-<details>
-<summary>Build it yourself (Xcode, Rust, Go)</summary>
+Needs Xcode, Rust and Go.
 
 ```bash
 git clone https://github.com/suservu123/FluxArc && cd FluxArc
@@ -131,8 +148,6 @@ scripts/build-moonlight.sh   # needs cmake and openssl@3 from Homebrew
 MAC_TARGETS=aarch64-apple-darwin scripts/build-xcframework.sh
 open clients/apple/Punktfunk.xcodeproj
 ```
-
-</details>
 
 ## Good to know
 

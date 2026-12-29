@@ -1,3 +1,5 @@
+> **FluxArc**, a Mac app forked from this project, has its own page: [English](.github/README.md) · [Tiếng Việt](.github/README.vi.md). Everything below is the upstream Punktfunk README.
+
 <p align="center">
   <img src="assets/punktfunk-logo.svg" alt="Punktfunk" width="320" />
 </p>
