@@ -1,22 +1,43 @@
 <div align="center">
 
-<img src="fluxarc/icon.png" width="96" alt="Biểu tượng FluxArc">
+<img src="fluxarc/icon.png" width="72" alt="">
 
 # FluxArc
 
-**Chơi game PC trên Mac, điều khiển ngay từ tay cầm.**
+**Chơi game PC trên máy Mac.**  
+PC chạy game. Mac nhận hình, phát âm thanh và gửi thao tác từ tay cầm.
 
 [English](README.md) · **Tiếng Việt**
 
-Cần máy Mac chip **Apple silicon**, **macOS 14 trở lên** và **một PC chơi game**.<br>Bản fork không chính thức của [Punktfunk](https://github.com/punktfunk/punktfunk).
+<a href="https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip"><img src="fluxarc/download-vi.svg" width="224" alt="Tải về cho Mac · FluxArc.zip"></a>
 
-[**Tải FluxArc.zip**](https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip) · [Cài đặt](#bắt-đầu-trong-3-bước) · [Có gì mới](https://github.com/suservu123/FluxArc/releases/latest)
+**Apple silicon · macOS 14+** · ZIP 75 MB · [Có gì mới](https://github.com/suservu123/FluxArc/releases/latest)
 
-<sub>75 MB. App chưa được Apple chứng thực nên macOS chặn lần mở đầu: [cách mở](#bắt-đầu-trong-3-bước). Link không chạy? Xem [mọi bản phát hành](https://github.com/suservu123/FluxArc/releases).</sub>
+[Bắt đầu trong 3 bước](#bắt-đầu-trong-3-bước) · [Xem video](#xem-video) · [Mọi bản phát hành](https://github.com/suservu123/FluxArc/releases)
 
-[Tay cầm](#tay-cầm) · [Hình ảnh](#hình-ảnh) · [Kết nối](#kết-nối) · [Cài đặt](#bắt-đầu-trong-3-bước) · [Tự build](#tự-build)
+<sub>Bản fork không chính thức của Punktfunk. Apple chưa chứng thực ứng dụng. Xem hướng dẫn mở lần đầu bên dưới.</sub>
 
 </div>
+
+<a href="fluxarc/library.png"><picture><source media="(max-width: 600px)" srcset="fluxarc/hero-phone.jpg"><img src="fluxarc/hero.jpg" width="900" alt="Thư viện FluxArc: sáu PC ở trên, một game đang chạy và một hàng bìa game với menu đang mở"></picture></a>
+
+Game từ Steam, Heroic, GOG và giả lập nằm chung một chỗ. Chơi tiếp game đang mở, hoặc đặt riêng độ phân giải, codec và bitrate cho từng game.
+
+[Kết nối](#kết-nối) · [Tay cầm](#tay-cầm) · [Hình ảnh](#hình-ảnh) · [FluxArc Filter](#fluxarc-filter) · [Tự build](#tự-build)
+
+## Bắt đầu trong 3 bước
+
+1. **Chuẩn bị PC.**
+   - *Đã có Sunshine, Apollo hoặc host GameStream khác?* Cứ giữ nguyên. Phần này mới hỗ trợ bước đầu, chưa thử với PC thật.
+   - *Chưa có gì?* Cài [host Punktfunk](https://docs.punktfunk.unom.io/docs/quickstart). FluxArc được thử với host này.
+2. **Mở FluxArc trên Mac.** Giải nén [FluxArc.zip](https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip), chuyển FluxArc vào Applications rồi mở. Lần đầu macOS sẽ chặn: vào **System Settings → Privacy & Security → Open Anyway**.
+3. **Thêm PC và ghép đôi.** PC Punktfunk trong cùng mạng tự hiện ra. Với Sunshine, bấm **+**, chọn **Host type** là **Moonlight (Sunshine, Apollo)**, nhập địa chỉ, rồi gõ mã PIN của FluxArc vào trang web của Sunshine.
+
+**Chơi khi xa nhà:** đăng nhập Tailscale ngay trong FluxArc để vào PC Punktfunk. PC Sunshine thì cần app Tailscale riêng trên Mac.
+
+Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
+
+## Xem video
 
 https://github.com/user-attachments/assets/1f387381-da5e-4e1e-85ee-a1ef22dfb806
 
@@ -48,31 +69,9 @@ Video dài 1 phút, có tiếng, chữ tiếng Anh.
 > [!NOTE]
 > Ảnh và video dùng tên máy và game mẫu.
 
-## Bắt đầu trong 3 bước
-
-1. **Chuẩn bị PC.**
-   - *Đã có Sunshine, Apollo hoặc host GameStream khác?* Cứ giữ nguyên. Phần này mới hỗ trợ bước đầu, chưa thử với PC thật.
-   - *Chưa có gì?* Cài [host Punktfunk](https://docs.punktfunk.unom.io/docs/quickstart). FluxArc được thử với host này.
-2. **Mở FluxArc trên Mac.** Giải nén [FluxArc.zip](https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip), chuyển FluxArc vào Applications rồi mở. Lần đầu macOS sẽ chặn: vào **System Settings → Privacy & Security → Open Anyway**.
-3. **Thêm PC và ghép đôi.** PC Punktfunk trong cùng mạng tự hiện ra. Với Sunshine, bấm **+**, chọn **Host type** là **Moonlight (Sunshine, Apollo)**, nhập địa chỉ, rồi gõ mã PIN của FluxArc vào trang web của Sunshine.
-
-**Chơi khi xa nhà:** đăng nhập Tailscale ngay trong FluxArc để vào PC Punktfunk. PC Sunshine thì cần app Tailscale riêng trên Mac.
-
-Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
-
-## Thư viện game
-
-Game từ Steam, Heroic, GOG và giả lập nằm chung một chỗ. Chơi tiếp game đang mở, hoặc đặt riêng độ phân giải, codec và bitrate cho từng game.
-
-<a href="fluxarc/library.png"><picture><source media="(max-width: 600px)" srcset="fluxarc/hero-phone.jpg"><img src="fluxarc/hero.jpg" width="900" alt="Thư viện FluxArc: sáu PC ở trên, một game đang chạy và một hàng bìa game với menu đang mở"></picture></a>
-
-Đi qua mọi màn hình bằng tay cầm. Cần gõ chữ thì bàn phím ảo tự hiện, còn dùng bàn phím thật thì không.
-
-<a href="fluxarc/keyboard.png"><img src="fluxarc/keyboard.jpg" width="543" alt="Bàn phím ảo mở từ tay cầm, đang chọn chữ E"></a>
-
 ## Kết nối
 
-| | |
+| Tính năng | Cách hoạt động |
 |---|---|
 | **Nhìn là biết máy nào sẵn sàng** | Đang bật hay ngủ, đi LAN hay Tailscale, tốc độ bao nhiêu. Bật, ngủ, tắt máy ngay trên thẻ. |
 | **Có sẵn Tailscale** | Đăng nhập trong app để chơi khi xa nhà. Chỉ ảnh hưởng FluxArc. |
@@ -99,6 +98,15 @@ Bảng thông số tách **thời gian khung hình**, **độ trễ hình** và 
 
 [Xem ảnh động (15,3 MB)](fluxarc/dualsense.vi.webp)
 
+<details>
+<summary><b>Nhập chữ bằng tay cầm</b></summary>
+
+Đi qua mọi màn hình bằng tay cầm. Cần gõ chữ thì bàn phím ảo tự hiện, còn dùng bàn phím thật thì không.
+
+<a href="fluxarc/keyboard.png"><img src="fluxarc/keyboard.jpg" width="543" alt="Bàn phím ảo mở từ tay cầm, đang chọn chữ E"></a>
+
+</details>
+
 ## Hình ảnh
 
 <a href="fluxarc/display.png"><img src="fluxarc/display.jpg" width="556" alt="Cài đặt hiển thị: độ phân giải, tần số quét, phóng hình, độ trễ thấp"></a>
@@ -108,6 +116,9 @@ PC gửi hình nhỏ hơn, máy Mac phóng nét lại cho màn Retina bằng **M
 Muốn nhiều chi tiết hơn? Chọn **Anime4K**. Trong phép thử của mình nó giống hình gốc hơn, đổi lại dùng nhiều GPU hơn.
 
 Bật **Upscaling** trong Settings → Display.
+
+<details>
+<summary><b>So sánh MetalFX và Anime4K ở 4K</b></summary>
 
 https://github.com/user-attachments/assets/c722698a-05b1-4d29-bc56-732ff0b136c7
 
@@ -125,23 +136,18 @@ Video 4K được thu nhỏ còn 1920×1080 rồi phóng lên 3840×2160 bằng 
 
 Bạn cũng chọn được độ phân giải, codec và tự nhập tần số quét.
 
-## Giao diện theo mùa và phát trực tiếp
+</details>
 
-Chọn một theme trơn, hoặc để FluxArc tự đổi sang theme chuyển động khi tới ngày lễ: Tết có lịch âm đếm ngược, năm mới, Halloween, Giáng sinh và nhiều lễ khác. Tắt được trong Settings.
+## FluxArc Filter
 
-<a href="fluxarc/holidays.webp"><img src="fluxarc/holidays.jpg" width="900" alt="Theme ngày lễ: Tết, Songkran, Giỗ Tổ, Diwali, Lễ người chết Mexico, Lễ Tạ ơn và Trung thu"></a>
-
-[Xem ảnh động (2,7 MB)](fluxarc/holidays.webp)
-
-**Go Live** gửi game, camera và mic lên nhiều nền tảng cùng lúc.
-
-## FluxArc Filter, bản thử nghiệm
-
-**Bản tải về đã có phần này, nhưng không kèm model AI.** Bạn phải tự kiếm file đó. Phần cài đặt ghi rõ những phiên bản dùng được.
+**Thử nghiệm** · **Bản tải về đã có phần này, nhưng không kèm model AI.** Bạn phải tự kiếm file đó. Phần cài đặt ghi rõ những phiên bản dùng được.
 
 https://github.com/user-attachments/assets/2e3a9dd3-6115-48e2-b918-0634fef91e66
 
 Sáu game, có tiếng của từng game. Mỗi cảnh cận đều dừng cả hình lẫn tiếng game, tắt bật hai lần, rồi vạch chia chạy qua lại.
+
+<details>
+<summary><b>Chế độ AI, điều kiện thử và giới hạn</b></summary>
 
 AI vẽ lại da, tóc và vải ngay trên máy Mac khi bạn chơi. Bật **FluxArc Filter (Experiment)** trong Settings → Display. **Auto** tự chọn chế độ theo stream:
 
@@ -158,6 +164,18 @@ Overlay khi stream cho biết AI làm trễ thêm bao nhiêu và vẽ mấy lầ
 - **Bạn phải tự có model AI.** Model nặng 518 MB, là của NVIDIA và không kèm theo app. Settings có đường dẫn tới trang hướng dẫn.
 
 Video và số đo độ trễ lấy từ video quay sẵn trên một máy M1 Pro, không phải stream trực tiếp. Video dùng chế độ Quality, độ mạnh 120%.
+
+</details>
+
+## Giao diện theo mùa và phát trực tiếp
+
+Chọn một theme trơn, hoặc để FluxArc tự đổi sang theme chuyển động khi tới ngày lễ: Tết có lịch âm đếm ngược, năm mới, Halloween, Giáng sinh và nhiều lễ khác. Tắt được trong Settings.
+
+<a href="fluxarc/holidays.webp"><img src="fluxarc/holidays.jpg" width="900" alt="Theme ngày lễ: Tết, Songkran, Giỗ Tổ, Diwali, Lễ người chết Mexico, Lễ Tạ ơn và Trung thu"></a>
+
+[Xem ảnh động (2,7 MB)](fluxarc/holidays.webp)
+
+**Go Live** gửi game, camera và mic lên nhiều nền tảng cùng lúc.
 
 ## Tự build
 

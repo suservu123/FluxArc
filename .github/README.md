@@ -1,29 +1,29 @@
 <div align="center">
 
-<img src="fluxarc/icon.png" width="96" alt="FluxArc icon">
+<img src="fluxarc/icon.png" width="72" alt="">
 
 # FluxArc
 
-**Stream PC games to your Mac and play from the couch with a controller.**
+**Play your PC games on your Mac.**  
+Your PC runs the game. Your Mac handles the picture, sound and controls.
 
 **English** · [Tiếng Việt](README.vi.md)
 
-Needs a Mac with **Apple silicon**, **macOS 14 or later** and **a gaming PC**.<br>Unofficial fork of [Punktfunk](https://github.com/punktfunk/punktfunk).
+<a href="https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip"><img src="fluxarc/download.svg" width="224" alt="Download for Mac · FluxArc.zip"></a>
 
-[**Download FluxArc.zip**](https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip) · [Install](#start-in-3-steps) · [Release notes](https://github.com/suservu123/FluxArc/releases/latest)
+**Apple silicon · macOS 14+** · ZIP 75 MB · [Release notes](https://github.com/suservu123/FluxArc/releases/latest)
 
-<sub>75 MB. Not notarised by Apple, so macOS blocks the first launch: [how to open it](#start-in-3-steps). Link not working? See [all releases](https://github.com/suservu123/FluxArc/releases).</sub>
+[Start in 3 steps](#start-in-3-steps) · [Watch the tour](#watch-the-tour) · [All releases](https://github.com/suservu123/FluxArc/releases)
 
-[Controllers](#controllers) · [Picture](#picture) · [Connection](#connection) · [Install](#start-in-3-steps) · [Build](#build-it-yourself)
+<sub>Unofficial Punktfunk fork. Not notarized by Apple. See the first-launch instructions below.</sub>
 
 </div>
 
-https://github.com/user-attachments/assets/1f387381-da5e-4e1e-85ee-a1ef22dfb806
+<a href="fluxarc/library.png"><picture><source media="(max-width: 600px)" srcset="fluxarc/hero-phone.jpg"><img src="fluxarc/hero.jpg" width="900" alt="FluxArc library: six PCs along the top, one running game and a row of game covers with a menu open"></picture></a>
 
-A one-minute video, with sound.
+Covers from Steam, Heroic, GOG and emulators in one place. Pick up a running game, or give one game its own resolution, codec and bitrate.
 
-> [!NOTE]
-> Pictures and videos use sample PCs and games.
+[Connection](#connection) · [Controllers](#controllers) · [Picture](#picture) · [FluxArc Filter](#fluxarc-filter) · [Build it yourself](#build-it-yourself)
 
 ## Start in 3 steps
 
@@ -37,19 +37,18 @@ A one-minute video, with sound.
 
 Later versions install from **Settings → About → Check for Updates**.
 
-## Your library
+## Watch the tour
 
-Covers from Steam, Heroic, GOG and emulators in one place. Pick up a running game, or give one game its own resolution, codec and bitrate.
+https://github.com/user-attachments/assets/1f387381-da5e-4e1e-85ee-a1ef22dfb806
 
-<a href="fluxarc/library.png"><picture><source media="(max-width: 600px)" srcset="fluxarc/hero-phone.jpg"><img src="fluxarc/hero.jpg" width="900" alt="FluxArc library: six PCs along the top, one running game and a row of game covers with a menu open"></picture></a>
+A one-minute video, with sound.
 
-Move through every screen with the controller. Need to type? This keyboard appears for controllers only, never when you use a real one.
-
-<a href="fluxarc/keyboard.png"><img src="fluxarc/keyboard.jpg" width="543" alt="On-screen keyboard opened from a controller, with the letter E selected"></a>
+> [!NOTE]
+> Pictures and videos use sample PCs and games.
 
 ## Connection
 
-| | |
+| Feature | How it works |
 |---|---|
 | **Your PCs at a glance** | Online or asleep, LAN or Tailscale, link speed. Wake, sleep and shut down from the card. |
 | **Tailscale built in** | Sign in inside the app and play away from home. It only affects FluxArc. |
@@ -76,6 +75,15 @@ The stream overlay splits **frame time**, **on-screen latency** and **input late
 
 [Play the animation (15.2 MB)](fluxarc/dualsense.webp)
 
+<details>
+<summary><b>Type with a controller</b></summary>
+
+Move through every screen with the controller. Need to type? This keyboard appears for controllers only, never when you use a real one.
+
+<a href="fluxarc/keyboard.png"><img src="fluxarc/keyboard.jpg" width="543" alt="On-screen keyboard opened from a controller, with the letter E selected"></a>
+
+</details>
+
 ## Picture
 
 <a href="fluxarc/display.png"><img src="fluxarc/display.jpg" width="556" alt="Display settings with resolution, refresh rate, upscaling and low latency mode"></a>
@@ -85,6 +93,9 @@ The PC sends a smaller picture and your Mac enlarges it for Retina with **MetalF
 Prefer more detail? Choose **Anime4K**. It came out closer to the original in our test and uses more of the GPU.
 
 Turn on **Upscaling** in Settings → Display.
+
+<details>
+<summary><b>Compare MetalFX and Anime4K at 4K</b></summary>
 
 https://github.com/user-attachments/assets/cc5aa90d-0061-4c49-8f0b-32e6370c848b
 
@@ -102,23 +113,18 @@ A 4K recording was reduced to 1920×1080, then enlarged to 3840×2160 with the s
 
 You also choose the resolution, codec and any refresh rate you type.
 
-## Themes and live streaming
+</details>
 
-Pick a plain theme, or let FluxArc change into an animated one when a holiday comes: Tết with a lunar countdown, New Year, Halloween, Christmas and more. You can turn it off in Settings.
+## FluxArc Filter
 
-<a href="fluxarc/holidays.webp"><img src="fluxarc/holidays.jpg" width="900" alt="Holiday themes: Tết, Songkran, Hùng Kings, Diwali, Day of the Dead, Thanksgiving and Mid-Autumn"></a>
-
-[Play the animation (2.7 MB)](fluxarc/holidays.webp)
-
-**Go Live** sends the game, camera and mic to several platforms at once.
-
-## FluxArc Filter, an experiment
-
-**In the download, but the AI model is not.** You supply that file yourself. Settings lists the versions that work.
+**Experimental** · **In the download, but the AI model is not.** You supply that file yourself. Settings lists the versions that work.
 
 https://github.com/user-attachments/assets/dd5bb600-0005-4e96-87e2-51af7f6557cd
 
 Six games with their own sound. Each close view pauses with the game sound, switches off and on twice, then the divider moves across it.
+
+<details>
+<summary><b>AI modes, test conditions and limitations</b></summary>
 
 AI redraws skin, hair and cloth on your Mac while you play. Turn on **FluxArc Filter (Experiment)** in Settings → Display. **Auto** picks the mode for your stream:
 
@@ -135,6 +141,18 @@ The stream overlay shows the delay it adds and how often the AI draws.
 - **You need the AI model yourself.** It is 518 MB, comes from NVIDIA and is not included. Settings links to a guide.
 
 The video and the delays come from recorded video on one M1 Pro, not from a live stream. The video uses Quality at 120% strength.
+
+</details>
+
+## Themes and live streaming
+
+Pick a plain theme, or let FluxArc change into an animated one when a holiday comes: Tết with a lunar countdown, New Year, Halloween, Christmas and more. You can turn it off in Settings.
+
+<a href="fluxarc/holidays.webp"><img src="fluxarc/holidays.jpg" width="900" alt="Holiday themes: Tết, Songkran, Hùng Kings, Diwali, Day of the Dead, Thanksgiving and Mid-Autumn"></a>
+
+[Play the animation (2.7 MB)](fluxarc/holidays.webp)
+
+**Go Live** sends the game, camera and mic to several platforms at once.
 
 ## Build it yourself
 
