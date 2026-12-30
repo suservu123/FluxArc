@@ -18,7 +18,7 @@ Cần máy Mac chip **Apple silicon**, **macOS 14 trở lên** và **một PC ch
 
 </div>
 
-https://github.com/user-attachments/assets/65902e75-7616-43f4-9550-209f6ca36af9
+https://github.com/user-attachments/assets/1f387381-da5e-4e1e-85ee-a1ef22dfb806
 
 Video dài 1 phút, có tiếng, chữ tiếng Anh.
 
