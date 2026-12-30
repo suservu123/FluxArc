@@ -39,9 +39,9 @@ Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
 
 ## Xem video
 
-https://github.com/user-attachments/assets/1f387381-da5e-4e1e-85ee-a1ef22dfb806
+https://github.com/user-attachments/assets/0418588c-263b-4198-bb81-63a0b9b7c2c7
 
-Video dài 1 phút, có tiếng, chữ tiếng Anh.
+Video dài 70 giây, có tiếng, chữ tiếng Anh.
 
 <details>
 <summary><b>Dịch sang tiếng Việt</b></summary>
@@ -109,13 +109,13 @@ Bảng thông số tách **thời gian khung hình**, **độ trễ hình** và 
 
 ## Hình ảnh
 
-<a href="fluxarc/display.png"><img src="fluxarc/display.jpg" width="556" alt="Cài đặt hiển thị: độ phân giải, tần số quét, phóng hình, độ trễ thấp"></a>
+<a href="fluxarc/display.png"><img src="fluxarc/display.jpg" width="556" alt="Cài đặt hiển thị: khung xem trước, độ phân giải, tần số quét, phóng hình"></a>
 
 PC gửi hình nhỏ hơn, máy Mac phóng nét lại cho màn Retina bằng **MetalFX** của Apple. Dùng được với SDR và HDR, chạy theo tốc độ khung của stream, có thanh chỉnh độ nét.
 
 Muốn nhiều chi tiết hơn? Chọn **Anime4K**. Trong phép thử của mình nó giống hình gốc hơn, đổi lại dùng nhiều GPU hơn.
 
-Bật **Upscaling** trong Settings → Display.
+Bật **Upscaling** trong Settings → Display. Khung **Stream preview** ở đầu trang cho biết PC sẽ gửi hình cỡ nào và máy Mac sẽ hiện cỡ nào.
 
 <details>
 <summary><b>So sánh MetalFX và Anime4K ở 4K</b></summary>

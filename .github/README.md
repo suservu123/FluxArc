@@ -39,9 +39,9 @@ Later versions install from **Settings → About → Check for Updates**.
 
 ## Watch the tour
 
-https://github.com/user-attachments/assets/1f387381-da5e-4e1e-85ee-a1ef22dfb806
+https://github.com/user-attachments/assets/0418588c-263b-4198-bb81-63a0b9b7c2c7
 
-A one-minute video, with sound.
+A 70-second video, with sound.
 
 > [!NOTE]
 > Pictures and videos use sample PCs and games.
@@ -86,13 +86,13 @@ Move through every screen with the controller. Need to type? This keyboard appea
 
 ## Picture
 
-<a href="fluxarc/display.png"><img src="fluxarc/display.jpg" width="556" alt="Display settings with resolution, refresh rate, upscaling and low latency mode"></a>
+<a href="fluxarc/display.png"><img src="fluxarc/display.jpg" width="556" alt="Display settings: the stream preview, then resolution, refresh rate and upscaling"></a>
 
 The PC sends a smaller picture and your Mac enlarges it for Retina with **MetalFX**, Apple's own upscaler. It works in SDR and HDR, follows your stream's frame rate, and has a sharpness slider.
 
 Prefer more detail? Choose **Anime4K**. It came out closer to the original in our test and uses more of the GPU.
 
-Turn on **Upscaling** in Settings → Display.
+Turn on **Upscaling** in Settings → Display. **Stream preview** at the top shows what the PC will send and what your Mac will show.
 
 <details>
 <summary><b>Compare MetalFX and Anime4K at 4K</b></summary>
