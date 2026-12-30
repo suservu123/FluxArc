@@ -180,6 +180,14 @@ enum NeuralShaders {
                 if (c < cost) { cost = c; best = d; }
             }
         }
+        float2 far = 0;
+        for (int i = 0; i < 8; ++i) {
+            float2 side = float2(cos(float(i) * 0.7854f), sin(float(i) * 0.7854f)) * (i & 1 ? 2.0f : 4.0f) * cell;
+            float2 m = motion.sample(smooth, v + side).xy;
+            far += (m + last.sample(smooth, v + side + m).xy) * 0.125f;
+        }
+        float shared = mismatch(here, captured, v, far, 0);
+        if (shared < cost + 0.0015f) { cost = shared; best = far; }
         float alive = scene.z > cutShare ? 0.0f : last.sample(point, v).w;
         out.write(float4(settle(now, captured, v, best), max(cost, 0.0f), alive), p);
     }
@@ -342,7 +350,10 @@ enum NeuralShaders {
         float tear = 0;
         for (int i = 0; i < 4; ++i) {
             float2 side = float2(i == 0 ? 1 : i == 1 ? -1 : 0, i == 2 ? 1 : i == 3 ? -1 : 0) * 1.5f / grid;
-            tear = max(tear, length((track.sample(smooth, v + side).xy - centre) * float2(size)));
+            float2 other = track.sample(smooth, v + side).xy;
+            float3 there = abs(now - color.sample(smooth, (v + other - region[0].xy) / region[0].zw).rgb);
+            float differs = smoothstep(margin * 0.7f, margin * 2.0f, max3(there.x, there.y, there.z));
+            tear = max(tear, differs * length((other - centre) * float2(size)));
         }
         trust *= 1.0f - smoothstep(2.0f, 7.0f, tear);
         float alive = track.sample(point, v).w;

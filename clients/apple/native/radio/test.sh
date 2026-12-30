@@ -7,7 +7,8 @@ helper= app= other= keep=
 trap 'kill $helper $app $other $keep 2>/dev/null || true; chmod 700 "$work/run"; rm -r "$work"' EXIT
 mkdir "$work/run"
 clang -Wall -Wextra -Werror -DFAKE="\"$work\"" -DRETRY_MS=50 "-DSPACE=\"$space\"" \
-    "-DMARKER=\"$work/run/marker\"" "$here/radio.c" -o "$work/radio-helper"
+    "-DMARKER=\"$work/run/marker\"" "-DOLD_PLIST=\"$work/old.plist\"" "-DOLD_PROGRAM=\"$work/old\"" \
+    "-DOLD_SERVICE=\"$space.old\"" "-DOLD_MARKER=\"$work/old.marker\"" "-DLAUNCHCTL=\"$work/launchctl\"" "$here/radio.c" -o "$work/radio-helper"
 cat > "$work/hold.c" <<'C'
 #include <notify.h>
 #include <stdio.h>
@@ -15,6 +16,13 @@ cat > "$work/hold.c" <<'C'
 #include <unistd.h>
 int main(int c, char **v) {
     int t; uint64_t s = 0;
+    if (c == 2 && v[1][0] == 'r') {
+        notify_register_check(SPACE ".ready", &t);
+        notify_get_state(t, &s);
+        printf("%llu.%llu", s >> 8, s & 0xff);
+        return 0;
+    }
+    if (c == 2 && v[1][0] == 'h') return notify_post(SPACE ".hello") != 0;
     if (c == 2) {
         notify_register_check(SPACE ".status", &t);
         notify_get_state(t, &s);
@@ -94,3 +102,33 @@ expect "a helper killed mid-stream restores on return" "up status=$IDLE owes=no"
 hold $app; kill -TERM $helper; sleep 0.3
 [ "$(radio)" = up ] && [ ! -e "$work/run/marker" ] || { echo "FAIL a stopped helper"; exit 1; }
 echo "ok a stopped helper turns it on"
+wait $helper 2>/dev/null || true; hold 0; rm -f "$work/run/marker"
+
+# Build 253's helper: launchctl is a script here, "loaded" is a file.
+cat > "$work/launchctl" <<C
+#!/bin/sh
+echo "\$1 \$2" >> "$work/calls"
+[ ! -e "$work/refuse" ] || exit 5
+case \$1 in bootout) rm -f "$work/loaded" ;; print) [ -e "$work/loaded" ] || exit 113 ;; esac
+C
+chmod +x "$work/launchctl"
+old() { got=; for f in old.plist old old.marker loaded; do [ ! -e "$work/$f" ] || got="$got $f"; done; [ "$got" = "$2" ] || { echo "FAIL $1:$got"; exit 1; }; echo "ok $1"; }
+stop() { kill -TERM $helper; wait $helper 2>/dev/null || true; }
+printf down > "$work/radio"; begin; stop
+[ ! -e "$work/calls" ] || { echo "FAIL a clean install called launchctl"; exit 1; }
+echo "ok a clean install removes nothing"
+touch "$work/old.plist" "$work/old" "$work/old.marker" "$work/loaded" "$work/refuse"
+begin; old "a refused removal keeps every file" " old.plist old old.marker loaded"; stop
+rm "$work/refuse"; begin; old "the next launch finishes it" ""
+expect "and an off radio stays off" "down status=$IDLE owes=no"; stop
+touch "$work/old.plist"; begin; old "a removal cut short starts over" ""
+
+[ "$("$work/hold" ready)" = "$helper.2" ] || { echo "FAIL ready names its process"; exit 1; }
+"$work/hold" hello; sleep 0.2; kill -0 $helper; echo "ok a current helper stays"
+printf up > "$work/radio"; hold $app
+mv "$work/radio-helper" "$work/previous"; cp "$work/previous" "$work/radio-helper"
+"$work/hold" hello; sleep 0.4
+! kill -0 $helper 2>/dev/null || { echo "FAIL a replaced helper stays"; exit 1; }
+[ "$(radio)" = up ] && [ "$("$work/hold" ready)" = 0.0 ] || { echo "FAIL a replaced helper leaves the radio off"; exit 1; }
+begin; expect "the updated helper takes the pause over" "down status=$PAUSED owes=yes"
+hold 0; expect "and gives it back" "up status=$IDLE owes=no"

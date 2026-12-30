@@ -13,24 +13,39 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 #ifndef MARKER
-#define MARKER "/var/run/io.unom.punktfunk.clone.radio.down"
+#define MARKER "/var/run/io.unom.punktfunk.clone.airdrop.down"
 #endif
 #ifndef SPACE
-#define SPACE "io.unom.punktfunk.clone.radio"
+#define SPACE "io.unom.punktfunk.clone.airdrop"
 #endif
 #ifndef RETRY_MS
 #define RETRY_MS 1000
 #endif
 #define RETRIES 5
+/* AirRadioHelper.protocolVersion in AirRadio.swift is the same number. */
+#define PROTOCOL 2
+/* What launchctl print exits with. */
+#define NO_SUCH_SERVICE 113
+
+#ifndef OLD_PLIST
+#define OLD_PLIST "/Library/LaunchDaemons/io.unom.punktfunk.clone.radio.plist"
+#define OLD_PROGRAM "/Library/PrivilegedHelperTools/io.unom.punktfunk.clone.radio"
+#define OLD_SERVICE "system/io.unom.punktfunk.clone.radio"
+#define OLD_MARKER "/var/run/io.unom.punktfunk.clone.radio.down"
+#define LAUNCHCTL "/bin/launchctl"
+#endif
 
 enum status { IDLE = 1, PAUSED, ALREADY_OFF, NO_RADIO, RESTORING, PAUSE_FAILED, RESTORE_FAILED };
 enum radio { RADIO_OFF, RADIO_ON, RADIO_MISSING, RADIO_UNREADABLE };
 
-static int hold_token, ready_token, status_token, control;
+static int hold_token, ready_token, status_token, hello_token, control;
+static char program[PROC_PIDPATHINFO_MAXSIZE];
+static struct stat started_as;
 static dispatch_source_t holder;
 static bool owed;
 static int tries;
@@ -206,32 +221,52 @@ static void radio_changed(void) {
     }
 }
 
-static void remove_build_253_helper(void) {
-#ifndef FAKE
-    const char *plist = "/Library/LaunchDaemons/io.unom.punktfunk.clone.radio.plist";
-    if (unlink(plist) != 0) return;
-    unlink("/Library/PrivilegedHelperTools/io.unom.punktfunk.clone.radio");
-    char *args[] = {"launchctl", "bootout", "system/io.unom.punktfunk.clone.radio", NULL};
+static int launchctl(char *verb) {
+    char *args[] = {"launchctl", verb, OLD_SERVICE, NULL};
     char *env[] = {NULL};
+    int code = 0;
     pid_t pid;
-    if (posix_spawn(&pid, "/bin/launchctl", NULL, NULL, args, env) == 0) waitpid(pid, NULL, 0);
-#endif
+    if (posix_spawn(&pid, LAUNCHCTL, NULL, NULL, args, env) != 0) return -1;
+    while (waitpid(pid, &code, 0) < 0 && errno == EINTR) {}
+    return WIFEXITED(code) ? WEXITSTATUS(code) : -1;
+}
+
+/* Build 253 installed its helper with a script. The plist goes last, so a removal that stops
+ * halfway starts over at the next launch. The old helper switches its own pause back on when it
+ * is told to quit. Its marker does not say whether the radio was on before, so nothing is
+ * switched on for it here. */
+static void remove_build_253_helper(void) {
+    if (access(OLD_PLIST, F_OK) != 0) return;
+    launchctl("bootout");
+    if (launchctl("print") != NO_SUCH_SERVICE) return;
+    unlink(OLD_PROGRAM);
+    unlink(OLD_MARKER);
+    unlink(OLD_PLIST);
+}
+
+/* An app update replaces this program while it runs. */
+static bool replaced(void) {
+    struct stat now;
+    return stat(program, &now) != 0 || now.st_ino != started_as.st_ino || now.st_dev != started_as.st_dev;
+}
+
+static void quit(void) {
+    drop_holder();
+    turn++;
+    for (tries = 0; owed && tries < RETRIES;) {
+        restore_radio();
+        if (owed) usleep(100000);
+    }
+    notify_set_state(ready_token, 0);
+    notify_post(SPACE ".ready");
+    _exit(0);
 }
 
 static void watch_signal(int number) {
     signal(number, SIG_IGN);
     dispatch_source_t s = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, (uintptr_t)number, 0,
                                                  dispatch_get_main_queue());
-    dispatch_source_set_event_handler(s, ^{
-        drop_holder();
-        turn++;
-        for (tries = 0; owed && tries < RETRIES;) {
-            restore_radio();
-            if (owed) usleep(100000);
-        }
-        notify_set_state(ready_token, 0);
-        _exit(0);
-    });
+    dispatch_source_set_event_handler(s, ^{ quit(); });
     dispatch_resume(s);
 }
 
@@ -239,6 +274,7 @@ int main(void) {
     control = socket(AF_INET, SOCK_DGRAM, 0);
     int route = socket(PF_ROUTE, SOCK_RAW, 0);
     if (control < 0 || route < 0) return 1;
+    if (proc_pidpath(getpid(), program, sizeof program) <= 0 || stat(program, &started_as) != 0) return 1;
     remove_build_253_helper();
     watch_signal(SIGTERM);
     watch_signal(SIGINT);
@@ -268,7 +304,10 @@ int main(void) {
         return 1;
     if (notify_register_check(SPACE ".ready", &ready_token) != NOTIFY_STATUS_OK) return 1;
     if (notify_register_check(SPACE ".status", &status_token) != NOTIFY_STATUS_OK) return 1;
-    notify_set_state(ready_token, 1);
+    if (notify_register_dispatch(SPACE ".hello", &hello_token, dispatch_get_main_queue(),
+                                 ^(int token) { (void)token; if (replaced()) quit(); }) != NOTIFY_STATUS_OK)
+        return 1;
+    notify_set_state(ready_token, (uint64_t)getpid() << 8 | PROTOCOL);
     notify_post(SPACE ".ready");
     apply_hold();
     dispatch_main();

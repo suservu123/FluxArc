@@ -29,7 +29,8 @@ struct SettingsView: View {
     @Environment(\.inDropPanel) private var inDropPanel
     #endif
     #if os(macOS)
-    @State private var macTab: MacTab = .general
+    @State var macTab: MacTab = .general
+    @State var pageOffsets = PageScroll.Offsets()
     #endif
     @AppStorage(DefaultsKey.streamWidth) var width = SettingDefault.streamWidth
     @AppStorage(DefaultsKey.streamHeight) var height = SettingDefault.streamHeight
@@ -238,7 +239,7 @@ struct SettingsView: View {
     #if os(macOS)
     /// The preferences tabs, tagged so the scope control can sit out the one page that isn't a
     /// settings layer at all.
-    private enum MacTab: Hashable {
+    enum MacTab: Hashable {
         case general, display, input, audio, controllers, tailscale, about
 
         var barPosition: CGFloat {
@@ -281,6 +282,7 @@ struct SettingsView: View {
                 ],
                 selection: $macTab, compact: true)
             macPage
+                .modifier(PageScroll(page: macTab, offsets: pageOffsets))
                 .id(macTab)
                 .transition(.asymmetric(
                     insertion: .opacity.combined(with: .scale(
@@ -304,6 +306,7 @@ struct SettingsView: View {
             .formStyle(.grouped).dsFormBackdrop()
         case .display:
             Form {
+                StreamPreviewSection(preset: activePreset)
                 resolutionSection
                 pictureSection
                 cadenceSection
@@ -331,7 +334,7 @@ struct SettingsView: View {
             }
         case .controllers:
             Form {
-                Section("Test") { ControllerTestView(embedded: true) }
+                PadTestSection(empty: gamepads.controllers.isEmpty)
                 controllersSection
                 PadProfilesView()
             }

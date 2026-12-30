@@ -26,6 +26,14 @@ public final class TailnetNode: @unchecked Sendable {
         public let selfIPs: [String]
         public let peers: [Peer]
         public var isRunning: Bool { state == "Running" }
+        #if DEBUG
+        public static let demo = Status(
+            state: "Running", authURL: nil, selfName: "demo-mac", selfIPs: ["100.64.0.1"],
+            peers: [("gaming-pc", true, Peer.Path.direct), ("living-room", true, .relay), ("old-laptop", false, .idle)]
+                .enumerated().map { i, p in
+                    Peer(name: p.0, dnsName: p.0 + ".example.ts.net", ips: ["100.64.0.\(i + 7)"], online: p.1, os: "windows", path: p.2)
+                })
+        #endif
     }
 
     public static let shared = TailnetNode()

@@ -10,7 +10,7 @@ struct TailnetPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Works only inside this app. It does not change your Mac's network or VPN.")
-                .font(.caption).foregroundStyle(.secondary)
+                .settingNote()
             if !model.enabled {
                 Button("Connect to your tailnet", systemImage: "network") { model.connect() }
             } else if let status = model.status {
@@ -18,8 +18,14 @@ struct TailnetPanel: View {
             } else {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Starting…") }
             }
-            if let failure = model.failure { Text(failure).font(.caption).foregroundStyle(.red) }
-            webMenu
+            if let failure = model.failure { Text(failure).settingNote().foregroundStyle(.red) }
+            HStack {
+                webMenu
+                Spacer()
+                if model.status?.isRunning == true {
+                    Button("Disconnect", role: .destructive) { model.disconnect() }
+                }
+            }
         }
     }
 
@@ -52,8 +58,9 @@ struct TailnetPanel: View {
             if s.peers.isEmpty {
                 Text("No other devices on this tailnet yet.").foregroundStyle(.secondary)
             }
+            Text("Signed in means FluxArc has joined your tailnet. Each PC below can still be off.")
+                .settingNote()
             ForEach(s.peers) { peer in row(peer) }
-            Button("Disconnect", role: .destructive) { model.disconnect() }
         } else {
             HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Connecting… (\(s.state))") }
         }
@@ -61,8 +68,9 @@ struct TailnetPanel: View {
 
     @ViewBuilder private func row(_ peer: TailnetNode.Peer) -> some View {
         let label = HStack {
-            Circle().fill(peer.online ? Color.green : Color.gray).frame(width: 8, height: 8)
+            Circle().fill(peer.online ? Color.green : Color.gray).frame(width: 8, height: 8).accessibilityHidden(true)
             Text(peer.name)
+            if !peer.online { Text("Offline").font(.caption).foregroundStyle(.secondary) }
             if peer.online, peer.path != .idle {
                 Text(peer.path == .direct ? "Direct" : "Relay")
                     .font(.caption2.weight(.semibold))
@@ -76,7 +84,7 @@ struct TailnetPanel: View {
         if let onPick {
             Button { onPick(peer) } label: { label }.buttonStyle(.plain).disabled(!peer.online)
         } else {
-            label.opacity(peer.online ? 1 : 0.5)
+            label.accessibilityElement(children: .combine)
         }
     }
 }
@@ -161,6 +169,7 @@ struct TailnetToolbarButton: View {
                 }
                 .animation(DS.pop, value: model.badge)
         }
+        .accessibilityLabel(Text(badge.help))
         .help(Text(badge.help))
         .popover(isPresented: $shown, arrowEdge: .bottom) {
             TailnetPanel().padding(16).frame(width: 320)

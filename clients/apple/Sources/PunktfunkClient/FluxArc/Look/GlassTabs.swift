@@ -109,6 +109,7 @@ extension DS {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(item.id == selection ? .isSelected : [])
         }
     }
 

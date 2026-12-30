@@ -14,16 +14,22 @@ struct StreamPolicySection: View {
     @State private var explaining = false
     @State private var radio = AirRadioChannel.live.state
     var body: some View {
-        Section("Session defaults") {
+        Section {
             row("Next session pauses the search for other computers and holds automatic bitrate when the network is unstable. See Detailed stats for network and thermal status.") {
                 Toggle("FluxArc Boost", isOn: $boost)
             }.settingBadge("bolt.shield.fill", .purple)
-            row(airDropCaption) {
-                Toggle("Pause AirDrop While Streaming", isOn: pauseChoice)
-                if pauseAirDrop && permission == .needsApproval {
-                    Button("Open System Settings") { permission = AirRadio.allow() }
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle("Pause AirDrop While Streaming", isOn: pauseChoice).frame(minHeight: 22)
+                if let status = AirDropStatus(wanted: pauseAirDrop, permission: permission, radio: radio) {
+                    AirDropStatusLine(status: status) {
+                        if status.action == .openSettings { permission = AirRadio.allow() } else { explaining = true }
+                    }
+                } else {
+                    Text("Nearby Apple devices can interrupt your Wi-Fi. This pauses AirDrop, Handoff and iPhone syncing during a stream.")
+                        .settingNote()
                 }
             }
+            .padding(.vertical, 5)
             .settingBadge("airplane", .teal)
             .sheet(isPresented: $explaining) {
                 AirDropPermissionSheet {
@@ -55,6 +61,11 @@ struct StreamPolicySection: View {
             row("Instant Resume retries after a temporary disconnect.") {
                 Toggle("Instant Resume", isOn: $resume)
             }.settingBadge("arrow.triangle.2.circlepath", .mint)
+        } header: {
+            Text("Session defaults")
+        } footer: {
+            Text("Pause AirDrop changes right away, even during a stream. The rest applies to your next stream.")
+                .settingNote()
         }
     }
 
@@ -65,50 +76,68 @@ struct StreamPolicySection: View {
                 Task { permission = await AirRadio.remove() }
             } else if permission == .allowed {
                 pauseAirDrop = true
+                AirRadioChannel.live.refresh()
             } else {
                 explaining = true
             }
         })
     }
 
-    private var airDropCaption: String {
-        guard pauseAirDrop else {
-            return "Nearby Apple devices can interrupt your Wi-Fi. This pauses AirDrop, Handoff and iPhone syncing during a stream. Turning it on applies from the next stream."
-        }
-        switch permission {
-        case .allowed:
-            return radioCaption
-        case .needsApproval:
-            return "Turn on FluxArc under Allow in the Background to finish. macOS asks for this once."
-        case .off, .failed:
-            return "FluxArc couldn't ask macOS for permission. Turn this off and on again."
-        }
-    }
-
-    private var radioCaption: String {
-        switch radio {
-        case .idle: "Ready. AirDrop, Handoff and iPhone syncing pause during a stream over Wi-Fi, then come back."
-        case .noHelper: "macOS allowed this, but the FluxArc helper isn't answering. AirDrop stays on. Turn this off and on again."
-        case .waiting: "Asking macOS to pause AirDrop. It may still be on."
-        case .notNeeded: "This stream doesn't use Wi-Fi, so AirDrop stays on."
-        case .paused: "Paused now. AirDrop, Handoff and iPhone syncing come back when the stream ends."
-        case .alreadyOff: "AirDrop's radio was already off. FluxArc leaves it off after the stream."
-        case .noRadio: "This Mac has no AirDrop radio to pause."
-        case .restoring: "Turning AirDrop back on."
-        case .pauseFailed: "Couldn't pause AirDrop. Your stream continues with it on."
-        case .restoreFailed: "Couldn't turn AirDrop back on. Restart your Mac to bring it back."
-        }
-    }
-
     private func row(_ caption: String, @ViewBuilder control: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             control().frame(minHeight: 22)
             if !caption.isEmpty {
-                Text(caption).font(.geist(11.5, relativeTo: .footnote)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(caption).settingNote()
             }
         }
         .padding(.vertical, 5)
+    }
+}
+
+struct AirDropStatusLine: View {
+    let status: AirDropStatus
+    let act: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { title.fixedSize(); Spacer(minLength: 0); button }
+                VStack(alignment: .leading, spacing: 6) { title; button }
+            }
+            Text(status.detail).settingNote()
+        }
+    }
+
+    private var title: some View {
+        Label(status.title, systemImage: symbol)
+            .font(.geist(13, .semibold, relativeTo: .body))
+            .foregroundStyle(tint)
+    }
+
+    @ViewBuilder private var button: some View {
+        switch status.action {
+        case .allow: Button("Allow…", action: act).padStop(radius: 8)
+        case .retry: Button("Try Again…", action: act).padStop(radius: 8)
+        case .openSettings: Button("Open System Settings", action: act).padStop(radius: 8)
+        case nil: EmptyView()
+        }
+    }
+
+    private var symbol: String {
+        switch status.tone {
+        case .blocked: "exclamationmark.triangle.fill"
+        case .quiet: "minus.circle"
+        case .ready: "checkmark.circle"
+        case .active: "pause.circle.fill"
+        }
+    }
+
+    private var tint: Color {
+        switch status.tone {
+        case .blocked: .orange
+        case .quiet: .white.opacity(0.75)
+        case .ready, .active: .green
+        }
     }
 }
 #endif

@@ -109,6 +109,7 @@ public final class PadPointer {
     private func tick() {
         guard NSApp.isActive, isAllowed(), let pad
         else {
+            if self.pad == nil { InputKind.shared.update { $0.unplugged() } }
             if pressed { pressed = false; post(.leftMouseUp) }
             armed = false
             PadStops.clear()
@@ -116,6 +117,7 @@ public final class PadPointer {
             return
         }
         PadStops.listen(true)
+        noteInput(pad)
         var down = !testing && pad.buttonA.isPressed
         let heldTicks = backTicks
         backTicks = pad.buttonB.isPressed ? backTicks + 1 : 0
@@ -176,6 +178,7 @@ public final class PadPointer {
                 arrow(direction)
             } else {
                 PadStops.move(direction)
+                InputKind.shared.update { $0.pad(mouse: PadMouse.location) }
                 post(.mouseMoved)
             }
         }
@@ -183,6 +186,16 @@ public final class PadPointer {
         if back != backHeld, armed {
             backHeld = back
             if back, menus > 0 || self.back?() != true { key(53, "\u{1B}") }
+        }
+    }
+
+    private func noteInput(_ pad: GCExtendedGamepad) {
+        let sticks = [pad.leftThumbstick, pad.rightThumbstick]
+        let used = [pad.buttonA, pad.buttonB, pad.buttonX, pad.buttonY, pad.dpad.up, pad.dpad.down, pad.dpad.left, pad.dpad.right]
+            .contains { $0.isPressed } || sticks.contains { hypot($0.xAxis.value, $0.yAxis.value) > 0.2 }
+        let mouse = PadMouse.location
+        InputKind.shared.update {
+            if used { $0.pad(mouse: mouse) } else { $0.mouse(mouse, clicked: NSEvent.pressedMouseButtons != 0) }
         }
     }
 

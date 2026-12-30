@@ -37,15 +37,20 @@ final class DropPanel: NSObject, ObservableObject, NSWindowDelegate {
 
     @Published var isOpen = false
     private(set) var anchor = Alignment.topLeading
-    private let width: CGFloat
+    private let least: CGFloat
+    private let share: CGFloat
+    private var width: CGFloat
     private let side: Side
     private var panel: NSPanel?
     private var outside: Any?
+    private var resized: NSObjectProtocol?
     private var onHidden: ((Bool) -> Void)?
     private var onClose: (() -> Void)?
 
-    init(width: CGFloat, side: Side) {
+    init(width: CGFloat, share: CGFloat = 0, side: Side) {
         self.width = width
+        self.least = width
+        self.share = share
         self.side = side
     }
 
@@ -56,16 +61,7 @@ final class DropPanel: NSObject, ObservableObject, NSWindowDelegate {
         if panel != nil { return close() }
         guard let parent = NSApp.keyWindow ?? NSApp.mainWindow else { return }
         let host = parent.parent ?? parent
-        var x = host.frame.minX
-        anchor = .topLeading
-        if side == .right {
-            x = host.frame.maxX
-            if let screen = host.screen, x + width > screen.visibleFrame.maxX {
-                x = host.frame.maxX - width
-                anchor = .topTrailing
-            }
-        }
-        let frame = NSRect(x: x, y: host.frame.minY, width: width, height: max(host.frame.height - 52, 520))
+        let frame = place(on: host)
         let panel = KeyPanel(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         panel.onEscape = { [weak self] in self?.close() }
@@ -88,8 +84,27 @@ final class DropPanel: NSObject, ObservableObject, NSWindowDelegate {
             MainActor.assumeIsolated { if event.window === host { self?.close() } }
             return event
         }
+        resized = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResizeNotification, object: host, queue: .main
+        ) { [weak self, weak host] _ in
+            MainActor.assumeIsolated { if let self, let host { self.panel?.setFrame(self.place(on: host), display: true) } }
+        }
         self.onHidden = onHidden
         self.onClose = onClose
+    }
+
+    private func place(on host: NSWindow) -> NSRect {
+        width = max(least, min(host.frame.width * share, 760))
+        var x = host.frame.minX
+        anchor = .topLeading
+        if side == .right {
+            x = host.frame.maxX
+            if let screen = host.screen, x + width > screen.visibleFrame.maxX {
+                x = host.frame.maxX - width
+                anchor = .topTrailing
+            }
+        }
+        return NSRect(x: x, y: host.frame.minY, width: width, height: max(host.frame.height - 52, 520))
     }
 
     func close() {
@@ -135,6 +150,8 @@ final class DropPanel: NSObject, ObservableObject, NSWindowDelegate {
         }
         if let outside { NSEvent.removeMonitor(outside) }
         outside = nil
+        if let resized { NotificationCenter.default.removeObserver(resized) }
+        resized = nil
         panel = nil
         isOpen = false
         onClose?()
@@ -187,7 +204,7 @@ struct DropSheet<Content: View>: View {
 @MainActor
 final class SettingsPanel {
     static let shared = SettingsPanel()
-    private let drop = DropPanel(width: 580, side: .left)
+    private let drop = DropPanel(width: 580, share: 0.46, side: .left)
 
     func toggle() {
         drop.toggle(SettingsDrop(panel: drop))

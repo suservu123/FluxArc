@@ -53,6 +53,11 @@ extension NSApplication {
            let b = class_getInstanceMethod(NSWindow.self, #selector(getter: NSWindow.shotIsKeyWindow)) {
             method_exchangeImplementations(a, b)
         }
+        for name in ["_hasActiveAppearance", "_hasActiveControls", "hasKeyAppearance", "hasMainAppearance", "_hasKeyAppearance", "_hasMainAppearance"] {
+            guard let method = class_getInstanceMethod(NSWindow.self, Selector((name))) else { continue }
+            let yes: @convention(block) (NSWindow) -> Bool = { _ in true }
+            method_setImplementation(method, imp_implementationWithBlock(yes))
+        }
     }
 }
 
@@ -98,7 +103,7 @@ enum ShotPadWalk {
         root.addSubview(bar, positioned: .above, relativeTo: nil)
     }
 
-    private static func open(_ name: String) {
+    private static func open(_ name: String, _ args: [String] = []) {
         let page: AnyView
         switch name {
         case "host":
@@ -128,6 +133,16 @@ enum ShotPadWalk {
             page = AnyView(ProfilePickerView(ask: ProfileAsk(
                 host: ShotMock.host, content: .failed, pick: { _ in say("picked") })))
         case "test": page = AnyView(ControllerTestView())
+        case "airdrop":
+            let states: [(AirRadio.Permission, AirRadioChannel.State)] = [
+                (.off, .idle), (.oldHelper, .idle), (.needsApproval, .idle), (.failed, .idle),
+                (.allowed, .idle), (.allowed, .paused), (.allowed, .waiting), (.allowed, .noHelper),
+                (.allowed, .pauseFailed), (.allowed, .restoreFailed)]
+            page = AnyView(Form {
+                ForEach(states.indices, id: \.self) { i in
+                    AirDropStatus(wanted: true, permission: states[i].0, radio: states[i].1).map { AirDropStatusLine(status: $0) {} }
+                }
+            }.formStyle(.grouped).frame(width: args.first.flatMap(Double.init) ?? 640, height: 760))
         default: return say("? \(name)")
         }
         let window = NSWindow(contentViewController: NSHostingController(rootView: page))
@@ -184,6 +199,8 @@ enum ShotPadWalk {
         case "wait": await wait(Int(numbers.first ?? 500))
         case "size" where numbers.count == 2:
             guard let window = NSApp.mainWindow ?? NSApp.windows.first(where: \.isVisible) else { return }
+            window.collectionBehavior = [.stationary, .canJoinAllSpaces, .ignoresCycle]
+            window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
             window.setFrame(CGRect(x: window.frame.minX, y: window.frame.maxY - numbers[1],
                                    width: numbers[0], height: numbers[1]), display: true)
         case "full": NSApp.mainWindow?.toggleFullScreen(nil)
@@ -209,7 +226,7 @@ enum ShotPadWalk {
                 let any = object as AnyObject
                 let role = (any.accessibilityRole?() ?? nil)?.rawValue ?? "-"
                 let children = ((any.accessibilityChildren?() ?? nil) ?? []).compactMap { $0 as? NSObject }
-                say("  \(depth) \(role) \(String(describing: type(of: object)).prefix(40)) kids=\(children.count) rows=\((any.accessibilityRows?() ?? nil)?.count ?? -1)")
+                say("  \(depth) \(role) \(String(describing: type(of: object)).prefix(40)) kids=\(children.count) rows=\((any.accessibilityRows?() ?? nil)?.count ?? -1) label=\(((any.accessibilityLabel?() ?? nil) ?? "")) value=\(((any.accessibilityValue?() ?? nil).map { "\($0)" } ?? ""))")
                 children.forEach { dump($0, depth + 1) }
             }
             if let view = NSApp.keyWindow?.contentView { dump(view, 0) }
@@ -243,6 +260,18 @@ enum ShotPadWalk {
             say("cost \((CACurrentMediaTime() - start) * 20) ms")
         case "stops": for stop in PadStops.debugStops() { say("  " + describe(stop)) }
         case "walk": await walk()
+        case "key" where numbers.count == 1:
+            guard let window = NSApp.keyWindow else { return say("no key window") }
+            let code = UInt16(numbers[0])
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                let text = code == 53 ? "\u{1b}" : code == 48 ? "\t" : code == 49 ? " " : code == 36 ? "\r" : ""
+                NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                 windowNumber: window.windowNumber, context: nil, characters: text,
+                                 charactersIgnoringModifiers: text, isARepeat: false, keyCode: code).map(NSApp.sendEvent)
+            }
+        case "focus":
+            say("focus window=\(NSApp.keyWindow.map { String(describing: type(of: $0)) } ?? "-") sheet=\(NSApp.mainWindow?.attachedSheet != nil) responder=\(NSApp.keyWindow?.firstResponder.map { String(describing: type(of: $0)).prefix(50) } ?? "-")")
+        case "tailnet": TailnetModel.shared.showDemo()
         case "settings":
             SettingsPanel.shared.toggle()
             keepPanels()
@@ -252,7 +281,7 @@ enum ShotPadWalk {
                 HostPanel.shared.toggle(host, store: store)
             }
             keepPanels()
-        case "open": open(args.first ?? "")
+        case "open": open(args.first ?? "", Array(args.dropFirst()))
         case "shot": shot(args.first ?? "shot")
         case "model":
             if ShotPadDemo.controller == nil { ShotPadDemo.controller = GCController.withExtendedGamepad() }

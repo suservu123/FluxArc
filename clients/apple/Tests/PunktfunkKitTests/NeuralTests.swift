@@ -149,6 +149,71 @@ final class NeuralTests: XCTestCase {
         XCTAssertEqual(NeuralStage.brokenKinds(on: device), [])
     }
 
+    func testMotionStaysEvenOnPlainClothAndSharpAtAnEdge() throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let library = try device.makeLibrary(source: NeuralShaders.source, options: nil)
+        let state = try device.makeComputePipelineState(function: XCTUnwrap(library.makeFunction(name: "neuralTrack")))
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let wide = 160, high = 90, columns = 80, rows = 45
+        func texture(_ format: MTLPixelFormat, _ w: Int, _ h: Int, _ values: [Float], _ channels: Int) -> MTLTexture {
+            let shape = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: w, height: h, mipmapped: false)
+            shape.usage = [.shaderRead, .shaderWrite]
+            let made = device.makeTexture(descriptor: shape)!
+            made.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0,
+                         withBytes: values.map { Float16($0) }, bytesPerRow: w * channels * 2)
+            return made
+        }
+        var seed: UInt64 = 7
+        func random() -> Float {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return Float(seed >> 40) / Float(1 << 24) - 0.5
+        }
+        let weave = (0..<wide * high).map { _ in random() * 0.5 }
+        func picture(movedRightHalfBy shift: Int, plain: Bool) -> MTLTexture {
+            texture(.r16Float, wide, high, (0..<wide * high).map { i in
+                let x = i % wide, y = i / wide, from = x >= wide / 2 ? max(x - shift, wide / 2) : x
+                return 0.4 + (plain ? 0 : weave[y * wide + from]) + random() * 0.012
+            }, 1)
+        }
+        func track(_ now: () -> MTLTexture, _ captured: MTLTexture, frames: Int) -> [SIMD4<Float16>] {
+            let zero = texture(.rgba16Float, columns, rows, .init(repeating: 0, count: columns * rows * 4), 4)
+            let start = (0..<columns * rows * 4).map { $0 % 4 == 3 ? Float(1) : 0 }
+            var last = texture(.rgba16Float, columns, rows, start, 4), next = texture(.rgba16Float, columns, rows, start, 4)
+            for _ in 0..<frames {
+                let buffer = queue.makeCommandBuffer()!, encoder = buffer.makeComputeCommandEncoder()!
+                var scene = SIMD4<Float>.zero
+                encoder.setComputePipelineState(state)
+                for (i, t) in [now(), captured, zero, last, next].enumerated() { encoder.setTexture(t, index: i) }
+                encoder.setBytes(&scene, length: 16, index: 0)
+                encoder.dispatchThreads(MTLSize(width: columns, height: rows, depth: 1),
+                                        threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
+                encoder.endEncoding()
+                buffer.commit()
+                buffer.waitUntilCompleted()
+                swap(&last, &next)
+            }
+            var out = [SIMD4<Float16>](repeating: .zero, count: columns * rows)
+            last.getBytes(&out, bytesPerRow: columns * 8, from: MTLRegionMake2D(0, 0, columns, rows), mipmapLevel: 0)
+            return out
+        }
+        func apart(_ field: [SIMD4<Float16>]) -> Float {
+            var sum: Float = 0
+            for y in 4..<rows - 4 { for x in 4..<columns - 5 {
+                let a = field[y * columns + x], b = field[y * columns + x + 1]
+                sum += hypot(Float(a.x - b.x) * Float(wide), Float(a.y - b.y) * Float(high))
+            } }
+            return sum / Float((rows - 8) * (columns - 9))
+        }
+        let cloth = track({ picture(movedRightHalfBy: 0, plain: true) }, picture(movedRightHalfBy: 0, plain: true), frames: 24)
+        print("plain cloth, pixels between neighbours:", apart(cloth))
+        XCTAssertLessThan(apart(cloth), 0.6)
+
+        let edge = track({ picture(movedRightHalfBy: 1, plain: false) }, picture(movedRightHalfBy: 0, plain: false), frames: 8)
+        func shift(_ x: Int) -> Float { Float(edge[rows / 2 * columns + x].x) * Float(wide) }
+        XCTAssertEqual(shift(columns / 2 - 6), 0, accuracy: 0.3)
+        XCTAssertEqual(shift(columns / 2 + 6), -1, accuracy: 0.3)
+    }
+
     func testTheShortcutTurnsTheFilterOffAndBackToItsMode() throws {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let name = "neural-toggle-\(UUID().uuidString)"

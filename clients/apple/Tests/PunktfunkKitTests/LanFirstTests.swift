@@ -13,6 +13,37 @@ final class LanFirstTests: XCTestCase {
         XCTAssertEqual(order.rest, [at("vpn.example.com")])
     }
 
+    func testNoSpeedIsShownBeforeOneIsMeasured() {
+        XCTAssertEqual(HostRoute.lan.label(speed: nil), "LAN")
+        XCTAssertEqual(HostRoute.tailnet.label(speed: nil), "Tailscale")
+        XCTAssertEqual(HostRoute.lan.label(speed: "80 Mbit/s"), "LAN · 80 Mbit/s")
+        XCTAssertEqual(HostRoute.tailnet.label(speed: "80 Mbit/s"), "80 Mbit/s")
+    }
+
+    func testWakeIsPromisedOnlyWhereThePacketCanArrive() {
+        let mac = ["aa:bb:cc:dd:ee:ff"]
+        XCTAssertTrue(HostRoute.lan.promisesWake(mac, autoWake: true))
+        XCTAssertFalse(HostRoute.tailnet.promisesWake(mac, autoWake: true))
+        XCTAssertFalse(HostRoute.other.promisesWake(mac, autoWake: true))
+        XCTAssertFalse(HostRoute.lan.promisesWake([], autoWake: true))
+        XCTAssertFalse(HostRoute.lan.promisesWake(mac, autoWake: false))
+    }
+
+    func testTheVersionNamesItsBuildAndChannel() {
+        let local: [String: Any] = ["CFBundleVersion": "1", "FluxArcBuild": "268"]
+        XCTAssertEqual(FluxVersion(local)?.line(version: "0.9.1"), "FluxArc 0.9.1 · Local 268")
+        let release: [String: Any] = ["CFBundleVersion": "202612301044", "FluxArcBuild": "268", "SUFeedURL": "x"]
+        XCTAssertEqual(
+            FluxVersion(release)?.line(version: "0.9.1"), "FluxArc 0.9.1 · Release 202612301044")
+        XCTAssertNil(FluxVersion(["CFBundleVersion": "1"]))
+    }
+
+    func testAnOfflineHostPromisesOnlyWhatItCanDo() {
+        XCTAssertEqual(HostRoute.connectTitle(online: true, wakes: true), "Connect")
+        XCTAssertEqual(HostRoute.connectTitle(online: false, wakes: true), "Wake and Connect")
+        XCTAssertEqual(HostRoute.connectTitle(online: false, wakes: false), "Try to Connect")
+    }
+
     func testAHostAlreadyOnTheLanIsLeftAsItWas() {
         let order = HostRoute.lanFirst((first: [at("192.168.1.20")], rest: [at("100.100.1.2")]))
         XCTAssertEqual(order.first, [at("192.168.1.20")])

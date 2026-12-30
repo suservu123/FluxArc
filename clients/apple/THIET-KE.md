@@ -177,6 +177,7 @@ Chỉ xem một loại: thêm `AND category == "present"`.
 - Mạng AI chậm hơn khung hình 5 tới 8 lần, nên không bao giờ chờ nó. Mỗi lần chạy, ta giữ phần chênh lệch (ảnh AI trừ ảnh vào), rồi mỗi khung dời phần chênh đó theo chuyển động đo được và cộng vào khung mới nhất. Khung hình gốc luôn là khung mới, chỉ phần chi tiết là cũ.
 - Chi tiết được cộng dồn qua các khung (`neuralGather`, khoảng 0,14 giây ở mức ổn định mặc định), dời theo chuyển động. Cách trước là chuyển mờ giữa hai kết quả AI: kết quả mới tới khi lần chuyển trước chưa xong nên hình nhảy một bậc mỗi lần; cộng dồn giảm nhấp nháy 30% và ghép nhanh hơn.
 - Phần chênh bị bỏ ở nơi hình mới không còn khớp hình lúc chụp (vật bị che, cắt cảnh, tuổi quá 1,1 giây) và ở mép hai hướng chuyển động. Độ mạnh giảm dần chứ không tắt ngay.
+- Vệt đỏ và đốm trên vải, da trơn (Connor, Spawn, Scorpion) là lỗ chứ không phải do mạng vẽ: chạy mạng riêng từng khung thì sạch. Vùng trơn không có gì để bám nên chuyển động dò được lệch 6,7 điểm giữa hai ô cạnh nhau, bị coi là mép và phần chênh bị khoét. `neuralTrack` giờ lấy chuyển động trung bình quanh đó khi nó khớp gần bằng (còn 0,3 điểm), và mép chỉ tính khi chuyển động của ô bên không giải thích được điểm ảnh này. Tốn thêm 0,2–0,4 ms GPU mỗi khung 4K.
 - Phần sáng và màu do AI vẽ là thứ làm mặt giống người thật, nên trong vùng nhân vật ta giữ gần đủ và còn khuếch đại theo Character Detail. Bản đầu giới hạn nó quá chặt nên nhìn như không có gì. Ngoài vùng nhân vật vẫn dùng một nửa để giữ ánh sáng gốc.
 - AI lần lượt nhìn tối đa hai người, mỗi người một vùng riêng, và thỉnh thoảng cả khung (trọng số 0,25). Một vùng chung cho hai người làm mỗi mặt còn quá ít điểm ảnh. Lớp cả khung cũ hơn nên không được hiện bên trong vùng nhân vật.
 - Chỉ dùng khung vuông quanh người, không dùng mặt nạ người: mặt nạ quét thưa nên trễ, để lại viền trên tóc.
@@ -195,6 +196,12 @@ Chỉ xem một loại: thêm `AND category == "present"`.
 - ⌃⌥⇧F bật tắt bộ lọc giữa stream. Khi tắt, khung vẫn đi qua `NeuralStage.submit` (không vẽ thêm) để giữ đúng thứ tự khung, và model vẫn nằm trong RAM để bật lại ngay. Tắt stream thì model mới được trả lại.
 - `Pause AirDrop While Streaming` tắt sóng `awdl0` khi stream vì iPhone ở gần làm Wi-Fi của Mac nhảy kênh và stream mất gói. App nằm trong sandbox nên không tự tắt được: `native/radio` là phần nhỏ chạy quyền root. Bật nút thì app đăng ký nó bằng `SMAppService`, macOS mở Login Items để người dùng cho phép một lần; tắt nút thì gỡ. Không dùng script hỏi mật khẩu, vì trông như phần mềm xấu. `AirDropPermissionSheet` nói lý do, chức năng và cam kết riêng tư trước khi mở Login Items. Bảng tự hiện một lần khi mở app lúc không stream (`AirDropPermissionAsk`), bấm Not Now thì không hỏi lại, muốn bật thì vào Settings. Ô mật khẩu luôn là của macOS, app không bao giờ tự vẽ ô đó. App báo số tiến trình của mình qua Darwin notification; phần nhỏ tắt sóng, tắt lại nếu macOS bật lên, và bật lại khi stream xong hoặc app chết. Thử bằng `native/radio/test.sh`, không đụng sóng thật. Lần đầu chạy nó gỡ phần cũ của bản 253.
 - Phần nhỏ quyền root chỉ trả sóng về bật khi chính nó đã tắt: dấu ghi xuống đĩa trước khi tắt và chỉ xóa khi đọc lại thấy đã bật. Sóng vốn tắt thì để nguyên. Tắt hay bật thất bại thì thử 5 lần rồi báo qua `.status`; dấu còn đó để lần chạy sau trả tiếp. Bài thử `native/radio/test.sh` dùng sóng giả và tên thông báo riêng.
+- Phần nhỏ của bản 253 dùng chung tên kênh `clone.radio` với bản 254–268 và cũng báo sẵn sàng bằng số 1, nên app tưởng nó là bản mới và vẫn ra lệnh. Kênh giờ là `clone.airdrop`; số sẵn sàng mang pid và số giao thức, và app chỉ ra lệnh khi pid đó là root và đúng tệp nằm trong app đang chạy. Số giao thức nằm ở hai chỗ: `radio.c` và `AirRadioHelper`.
+- Gỡ bản 253: bảo nó thoát trước để nó tự trả sóng, chỉ xóa tệp khi `launchctl print` trả 113 (không còn dịch vụ), và xóa plist sau cùng để lần sau làm tiếp được nếu bị ngắt. Không bật sóng thay nó vì dấu cũ không ghi sóng vốn bật hay tắt.
+- Cập nhật app khi phần nhỏ đang chạy: app gửi `hello`, phần nhỏ thấy tệp của mình đã bị thay thì trả sóng rồi thoát, launchd mở bản mới.
+- Chọn đường mạng: đường tới địa chỉ PC trước, rồi đường ra ngoài mặc định (VPN và Tailscale đi trên đó), rồi mới tới danh sách cổng và chỉ khi nó có đúng một loại. Còn lại là không rõ và sóng để nguyên.
+- Dòng phiên bản lấy kênh từ `SUFeedURL`: có là bản tải từ GitHub (số `CFBundleVersion`, Sparkle hỏi appcast), không có là bản dựng tại máy (`FluxArcBuild`, chỉ xem mã gốc upstream nên không được nói "mới nhất"). Bản tại máy có `CFBundleVersion` là 1, nên đừng đặt `SUFeedURL` vào nó: Sparkle sẽ đè lên.
+- Thẻ máy chỉ hứa "wakes on connect" khi địa chỉ là LAN: gói đánh thức không đi qua Tailscale. App không biết máy đang ngủ hay mất kết nối, nên chỉ nói Offline.
 - Chỉ xin tắt sóng khi đường vật lý là Wi-Fi. Đi VPN thì xem card mạng thật đứng đầu, không đoán từ địa chỉ. Settings chỉ ghi `Paused` khi phần nhỏ xác nhận cho đúng tiến trình này.
 - Khóa nhận diện máy và khóa livestream nằm trong `SealedStore`: file trong vùng riêng của app, mã hóa bằng Secure Enclave. Không dùng Keychain vì với chữ ký tự tạo, macOS nhớ quyền theo từng bản build nên bản nào cũng hỏi lại. Lần đầu đọc từ Keychain rồi chép sang, khóa cũ giữ nguyên. File hỏng là lỗi, không tạo khóa mới đè lên. Máy không có Secure Enclave thì vẫn dùng Keychain. Thư mục mang mã của máy, nên chuyển sang Mac khác thì ghép cặp lại.
 - `How to Get the Model` mở trang hướng dẫn, không tự tải: NVIDIA không phát hành riêng `nvngx_dlssnr.dll`, các bản trên mạng là do người khác đăng, có bản đã bị sửa.
@@ -243,6 +250,20 @@ Trong UserDefaults của app. Tên bắt đầu bằng `fluxarc.` hoặc `clone.
 | `clone.instantResume` | Tự nối lại |
 
 Xem tất cả: `defaults read io.unom.punktfunk.clone`. Bìa game tự chọn nằm trong `HostArt/` ở thư mục Application Support.
+
+### Giao diện nói đúng trạng thái
+- `AirDropStatus`: công tắc là ý muốn đã lưu, dòng màu là trạng thái thật. "Paused now" chỉ hiện khi helper xác nhận. Mở tab không tự xin quyền.
+- `StreamPreview`: dùng đúng `EffectiveSettings.resolve` như lúc kết nối, nên phải khớp với luật của presenter (tối thiểu 1.2×, Anime4K quá nặng thì MetalFX thay).
+- Nút trên thẻ: "Wake and Connect" chỉ khi app thật sự đánh thức được, còn lại là "Try to Connect".
+- `PageScroll`: khi đổi tab, trang cũ còn trong cửa sổ một lúc, nên trang mới bỏ qua vùng cuộn đã có chủ.
+
+- **Đã lưu khác với đang chạy.** Competitive chỉ đổi bản sao của phiên, không đổi cài đặt đã lưu. Cạnh Upscaling và HDR ghi "Saved · Paused…" và có nút tới Competitive. Anime4K quá nặng thì bộ chọn vẫn giữ Anime4K, ghi rõ MetalFX chạy thay.
+- **Preview đi đúng đường của stream.** Cỡ cố định: PC gửi cỡ nhỏ, bộ phóng kéo lên cỡ đã chọn, rồi Mac thu vừa màn. Bộ phóng xét theo cỡ đã chọn, không theo vùng hiện trên màn. Fill và Stretch làm lệch tỉ lệ thì ghi "Not used".
+- **Render scale trên 1 không đoán.** PC có thu nhỏ được hay không chỉ biết lúc kết nối, nên preview nêu cả hai khả năng.
+- **Target ghi Hz.** FPS chỉ có ở overlay, vì đó mới là số đo.
+- **Gợi ý ở Home theo thiết bị vừa dùng** (`InputKind`). Chuột phải đi quá 24 điểm hoặc bấm mới tính, để bàn rung không làm chữ nhảy. Con trỏ do cần trái đẩy vẫn tính là tay cầm.
+- **Menu của thẻ có mục kết nối** khi bấm thẻ mở thư viện, vì tay cầm không chọn riêng được nút trong thẻ.
+- **Dấu cuộn có dải riêng 20 điểm**, không phủ lên chữ. Bảng thả co theo cửa sổ khi đổi cỡ.
 
 ## 9. Build, test, cài
 ```bash

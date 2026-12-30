@@ -86,8 +86,8 @@ extension SettingsView {
             .focused($tvCaption, equals: SettingsCaption(text: caption, overridden: overridden))
         #else
         #if os(macOS)
-        let captionSize: CGFloat = 11.5
-        let captionStyle = HierarchicalShapeStyle.secondary
+        let captionSize: CGFloat = 12.5
+        let captionStyle = Color.white.opacity(0.72)
         let rowGap: CGFloat = 4
         let rowPad: CGFloat = 5
         #else

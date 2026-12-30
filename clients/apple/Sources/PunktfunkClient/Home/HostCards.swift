@@ -105,7 +105,7 @@ private struct OsTile: View {
             mark.resizable().scaledToFit()
                 .frame(width: size * 0.8, height: size * 0.8)
                 .saturation(awake ? 1 : 0)
-                .opacity(connecting ? 0.3 : awake ? 1 : 0.35)
+                .opacity(connecting ? 0.3 : awake ? 1 : 0.7)
             if connecting { ProgressView().tint(.white) }
         }
         .frame(width: size, height: size)
@@ -387,7 +387,7 @@ enum HostStatus: Equatable {
             } else {
                 self = .online
             }
-        } else if WakePolicy.autoWakes(host.wakeMacs, autoWake: autoWake) {
+        } else if HostRoute.of(host.address).promisesWake(host.wakeMacs, autoWake: autoWake) {
             self = .offlineWakes
         } else {
             self = .offline
@@ -445,6 +445,7 @@ struct HostCardView: View {
     var pinnedPreset: StreamPreset? = nil
     /// What the host has up right now (`NowPlayingStore`), if anything.
     var nowPlaying: String? = nil
+    var alone = false
     @AutoWake private var autoWake
 
     #if os(macOS)
@@ -453,7 +454,13 @@ struct HostCardView: View {
     @State private var cardCenter = CGPoint.zero
     @Environment(\.libraryLaunchPoint) private var launchPoint
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.colorSchemeContrast) private var contrast
     private var lit: Bool { hover || chosen }
+    private var acts: Bool { lit || !isOnline || alone }
+
+    private func connectTitle(_ status: HostStatus) -> String {
+        HostRoute.connectTitle(online: isOnline, wakes: status == .offlineWakes)
+    }
 
     private func macLabel(_ status: HostStatus, _ tile: HostTileState, _ m: CardMetrics) -> some View {
         let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
@@ -475,6 +482,9 @@ struct HostCardView: View {
                         Circle().fill(isConnecting ? Color(red: 1, green: 0.62, blue: 0.04) : isOnline ? DS.online : .white.opacity(0.35))
                             .frame(width: 7, height: 7)
                         HostStatusLine(status: status, size: 13, detail: actions.screens?.cardLine(under: actions.screenPreset))
+                        if acts, !lit, let preset = shownPreset {
+                            PresetChip(preset: preset, size: 11, prominent: pinnedPreset != nil)
+                        }
                     }
                 }
                 Spacer(minLength: 0)
@@ -488,7 +498,7 @@ struct HostCardView: View {
                             .help("Last host handshake, including connection setup")
                     }
                     Spacer(minLength: 0)
-                    if let preset = shownPreset {
+                    if !acts, let preset = shownPreset {
                         PresetChip(preset: preset, size: 11, prominent: pinnedPreset != nil)
                     }
                 }
@@ -498,16 +508,16 @@ struct HostCardView: View {
         .foregroundStyle(.white)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .opacity(tile == .asleep && !lit ? 0.6 : 1)
+        .background { shape.fill(.black.opacity(contrast == .increased ? 0.6 : 0.24)) }
         .background { HostSky(id: host.id, hover: lit).clipShape(shape) }
         .modifier(HostGlass(shape: shape))
         .clipShape(shape)
-        .overlay(shape.strokeBorder(.white.opacity(lit ? 0.3 : 0.1), lineWidth: 0.5))
+        .overlay(shape.strokeBorder(.white.opacity(lit ? 0.3 : 0.1), lineWidth: contrast == .increased ? 1.5 : 0.5))
         .shadow(color: .black.opacity(lit ? 0.35 : 0.15), radius: lit ? 16 : 6, y: lit ? 8 : 3)
         .contentShape(shape)
     }
 
-    private var macControls: some View {
+    private func macControls(_ status: HostStatus) -> some View {
         VStack {
             HStack {
                 Spacer()
@@ -527,15 +537,23 @@ struct HostCardView: View {
             }
             Spacer(minLength: 0)
             SplitDrops {
-                if pinnedPreset == nil { HostPowerPill(actions: actions) }
+                if pinnedPreset == nil, lit { HostPowerPill(actions: actions) }
             } trailing: {
                 Button(action: actions.connect) {
-                    Label(L10n.commonConnect, systemImage: "play.fill").font(.geist(12, .semibold))
+                    Label(connectTitle(status), systemImage: status == .offlineWakes ? "power" : "play.fill")
+                        .font(.geist(12, .semibold))
                 }
+                .accessibilityLabel("\(connectTitle(status)), \(host.displayName)")
                 .glassProminentButtonStyle().disabled(isBusy)
             }
         }
         .padding(12)
+    }
+
+    private func spoken(_ status: HostStatus) -> String {
+        [host.displayName, isDefaultHost ? "Default host" : nil, status.text,
+         HostRouteChip.words(host, isOnline: isOnline), shownPreset?.name]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     private static let corner: CGFloat = 18
@@ -637,6 +655,8 @@ struct HostCardView: View {
             #endif
             #elseif os(macOS)
             .buttonStyle(HostLaunchStyle())
+        .accessibilityLabel(spoken(status))
+        .accessibilityHint(actions.browseLibrary == nil ? connectTitle(status) : String(localized: L10n.hostcardBrowseLibrary))
             .onGeometryChange(for: CGPoint.self) { proxy in
                 let rect = proxy.frame(in: .named("fluxHostWindow"))
                 return CGPoint(x: rect.midX, y: rect.midY)
@@ -653,7 +673,7 @@ struct HostCardView: View {
                 .contextMenuPreview,
                 RoundedRectangle(cornerRadius: m.radius, style: .continuous))
             #endif
-            .contextMenu { menuItems }
+            .contextMenu { menuItems(status) }
             #if os(tvOS)
             // A TV card has no ⓘ: Play/Pause opens the page, as the menu's Host Details… does.
             .onPlayPauseCommand { actions.showDetails?() }
@@ -682,7 +702,7 @@ struct HostCardView: View {
         }
         #if os(macOS)
         .padStop(radius: Self.corner, id: pinnedPreset.map { "\(host.id)|\($0.id)" } ?? host.id.uuidString) { chosen = $0 }
-        .overlay { if lit && !isBusy { macControls.transition(.opacity) } }
+        .overlay { if acts && !isBusy { macControls(status).transition(.opacity) } }
         .onHover { hover = $0 }
         .onChange(of: lit) { if lit { Ambience.shared.color = HostSky.hue(host.id) } }
         .offset(y: lit && !reduced ? -2 : 0)
@@ -709,7 +729,13 @@ struct HostCardView: View {
 
     /// The daily acts (design/apple-touch-ui-overhaul.md §2.3). Setup, diagnostics, power and
     /// removal live on the host page. A pinned card offers only its shortcut's acts.
-    @ViewBuilder private var menuItems: some View {
+    @ViewBuilder private func menuItems(_ status: HostStatus) -> some View {
+        #if os(macOS)
+        if actions.browseLibrary != nil {
+            Button(connectTitle(status), systemImage: status == .offlineWakes ? "power" : "play.fill", action: actions.connect)
+                .disabled(isBusy)
+        }
+        #endif
         if let resume = actions.resume {
             Button(
                 L10n.libResumeTitle(title: resume.title), systemImage: "play.fill",
@@ -984,7 +1010,7 @@ private struct SplitDrops<Leading: View, Trailing: View>: View {
 
     private var row: some View {
         HStack(spacing: 8) {
-            leading.frame(maxWidth: .infinity, alignment: apart || reduceMotion ? .leading : .trailing)
+            HStack { leading }.frame(maxWidth: .infinity, alignment: apart || reduceMotion ? .leading : .trailing)
             trailing
         }
     }

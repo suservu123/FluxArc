@@ -9,7 +9,8 @@ struct UpscaleRow: View {
     @AppStorage(DefaultsKey.streamHeight) private var height = 0
     @AppStorage(DefaultsKey.streamHz) private var hz = 0
     @AppStorage(DefaultsKey.matchWindow) private var matchWindow = false
-    @AppStorage(DefaultsKey.renderScale) private var renderScale = 1.0
+    @AppStorage("clone.competitive") private var competitive = false
+    let showCompetitive: () -> Void
 
     @AppStorage(Upscaler.sharpnessKey) private var sharpness = 0.0
     @AppStorage(Upscaler.key) private var upscaler = Upscaler.metalFX
@@ -31,58 +32,38 @@ struct UpscaleRow: View {
             }
             .padRow()
             if quality != .off {
-                let shown = fits(upscaler) ? upscaler : .metalFX
-                Picker("Upscaler", selection: Binding(get: { shown }, set: { if fits($0) { upscaler = $0 } })) {
+                if competitive { SavedNote(text: SavedNote.competitive, open: showCompetitive) }
+                Picker("Upscaler", selection: Binding(get: { upscaler }, set: { if fits($0) { upscaler = $0 } })) {
                     ForEach(Upscaler.allCases, id: \.self) {
                         Text($0.label(fits: fits($0))).tag($0).selectionDisabled(!fits($0))
                     }
                 }
                 .padRow()
                 .padding(.top, 8)
-                Text(note(shown))
-                    .font(.caption).foregroundStyle(.secondary)
-                if !fits(.anime4K) {
+                Text(note(upscaler))
+                    .settingNote()
+                if !fits(upscaler) {
+                    SavedNote(text: "Saved · MetalFX runs instead at 4K above 60 Hz. Set Refresh rate to 60 Hz to use \(upscaler.label), or pick Anime4K S.")
+                } else if !fits(.anime4K) {
                     Text("Anime4K is locked at 4K above 60 Hz. Set Refresh rate to 60 Hz to use it, or pick Anime4K S.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .settingNote()
                 }
                 Slider(value: $sharpness, in: 0...1) {
                     Text("Sharpness · \(Int((sharpness * 100).rounded()))%")
                 }
                 .padding(.top, 8)
                 Text("Applied after upscaling. 0% turns it off.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .settingNote()
             }
-            if quality != .off && !matchWindow {
-                let sizes = dimensions
-                HStack(spacing: 14) {
-                    resolution("Host stream", sizes.0)
-                    Image(systemName: "arrow.right").foregroundStyle(.tint)
-                    resolution("Display", sizes.1)
-                }.padding(10).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 12))
-            } else {
-                Text(quality == .off ? "Use the full stream resolution." :
-                     "Host stream = window size ÷ \(quality.factor.formatted(.number.precision(.fractionLength(1))))")
-                    .font(.caption).foregroundStyle(.secondary)
+            if quality == .off {
+                Text("Use the full stream resolution.").settingNote()
+            } else if matchWindow {
+                Text("Host stream = window size ÷ \(quality.factor.formatted(.number.precision(.fractionLength(1))))")
+                    .settingNote()
             }
         }
         .padding(.vertical, 5)
         .settingBadge("sparkles", .purple)
-    }
-
-    private func resolution(_ title: String, _ size: String) -> some View {
-        VStack(spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(size).font(.system(.body).weight(.semibold)).monospacedDigit()
-        }.frame(maxWidth: .infinity)
-    }
-
-    private var dimensions: (String, String) {
-        var e = EffectiveSettings(defaults: .standard)
-        e.renderScale = renderScale
-        e.upscaleFactor = quality.factor
-        let out = Upscaler.outputSize(width: width, height: height)
-        let stream = e.streamMode(native: Upscaler.screenSize)
-        return ("\(stream.width) × \(stream.height)", "\(out.width) × \(out.height)")
     }
 }
 
@@ -127,7 +108,7 @@ struct LowLatencyRow: View {
                 Text(competitive
                     ? "Held on by Competitive Mode."
                     : "Keeps FluxArc responsive and submits frames earlier on adaptive displays with Competitive pacing and V-Sync off. Applies next session.")
-                    .font(.geist(11.5, relativeTo: .footnote)).foregroundStyle(.secondary)
+                    .settingNote()
             }
         }
         .disabled(competitive)

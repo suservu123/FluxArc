@@ -43,16 +43,16 @@ struct AboutView: View {
                     .listRowBackground(Color.clear)
             }
             #if os(macOS)
-            if Bundle.main.bundleIdentifier == "io.unom.punktfunk.clone" { FluxUpdateSection() }
+            if Self.flux != nil { FluxUpdateSection() }
             #endif
             Section {
                 shortcutsRow
             }
             Section {
-                linkRow(L10n.aboutDocs, systemImage: "book", url: Destination.docs)
-                linkRow(L10n.appleAboutCommunity, systemImage: "bubble.left.and.bubble.right",
+                linkRow(L10n.aboutDocs, of: "Punktfunk", systemImage: "book", url: Destination.docs)
+                linkRow(L10n.appleAboutCommunity, of: "Punktfunk", systemImage: "bubble.left.and.bubble.right",
                         url: Destination.community)
-                linkRow(L10n.aboutSource, systemImage: "chevron.left.forwardslash.chevron.right",
+                linkRow(L10n.aboutSource, of: "FluxArc", systemImage: "chevron.left.forwardslash.chevron.right",
                         url: Destination.source)
             }
             Section {
@@ -108,7 +108,7 @@ struct AboutView: View {
     private var identity: some View {
         VStack(spacing: 10) {
             AppIconView(side: Self.iconSide)
-            Text(Bundle.main.bundleIdentifier == "io.unom.punktfunk.clone" ? "FluxArc" : "Punktfunk")
+            Text(Self.flux != nil ? "FluxArc" : "Punktfunk")
                 .font(.geist(Self.nameFont, .bold, relativeTo: .largeTitle))
             Text(Self.versionLine)
                 .font(.geist(Self.versionFont, relativeTo: .callout))
@@ -125,11 +125,14 @@ struct AboutView: View {
         }
     }
 
+    private static let flux = Bundle.main.infoDictionary.flatMap(FluxVersion.init)
+
     /// "Version 0.21.0 (1)" — the build number only when it says something the version doesn't.
     /// A bug report is worth more with it, which is why it's selectable above.
     private static var versionLine: String {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? "—"
+        if let flux { return flux.line(version: short) }
         let build = info?["CFBundleVersion"] as? String
         guard let build, !build.isEmpty, build != short else {
             return L10n.aboutVersionLine(version: short)
@@ -141,11 +144,11 @@ struct AboutView: View {
 
     #if !os(tvOS)
     private func linkRow(
-        _ title: LocalizedStringResource, systemImage: String, url: URL
+        _ title: LocalizedStringResource, of project: String, systemImage: String, url: URL
     ) -> some View {
         Link(destination: url) {
             HStack {
-                Label(title, systemImage: systemImage)
+                Label("\(String(localized: title)) (\(project))", systemImage: systemImage)
                 Spacer(minLength: 8)
                 Image(systemName: "arrow.up.right")
                     .font(.footnote.weight(.semibold))

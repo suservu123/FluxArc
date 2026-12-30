@@ -12,6 +12,8 @@ struct AddHostSheet: View {
     #if os(macOS)
     var onMoonlight: (String) -> Void = { _ in }
     @State private var moonlight = false
+    @State private var advanced = false
+    @FocusState private var addressFocused: Bool
     #endif
 
     @State private var name = ""
@@ -44,12 +46,6 @@ struct AddHostSheet: View {
     #endif
 
     @ViewBuilder private var extraRows: some View {
-        #if os(macOS)
-        TextField(
-            String(localized: L10n.hostsFieldPort), text: $port,
-            prompt: Text(verbatim: String(HostFormDraft.defaultPort)))
-            .accessibilityLabel(L10n.hostsFieldPort)
-        #endif
         TextField(
             String(localized: L10n.hostsFieldMac), text: $mac,
             prompt: Text(L10n.hostsFieldMacPlaceholder))
@@ -62,6 +58,44 @@ struct AddHostSheet: View {
         Toggle(L10n.hostsClipboard, isOn: $clipboardSync)
         #endif
     }
+
+    #if !os(tvOS)
+    private var addressField: some View {
+        TextField(
+            String(localized: L10n.hostsFieldAddress), text: $address,
+            prompt: Text(L10n.hostsFieldAddressPlaceholder))
+            .accessibilityLabel(L10n.hostsFieldAddress)
+            .autocorrectionDisabled()
+            #if os(iOS) || os(visionOS)
+            .textInputAutocapitalization(.never)
+            .keyboardType(.URL)
+            #endif
+    }
+    #endif
+
+    #if os(macOS)
+    @ViewBuilder private var macAdvanced: some View {
+        TextField(
+            String(localized: L10n.hostsFieldPort), text: $port,
+            prompt: Text(verbatim: String(HostFormDraft.defaultPort)))
+            .accessibilityLabel(L10n.hostsFieldPort)
+        VStack(alignment: .leading, spacing: 6) {
+            TextField(String(localized: L10n.hostsFieldMac), text: $mac, prompt: Text(verbatim: "aa:bb:cc:dd:ee:ff"))
+                .accessibilityLabel(L10n.hostsFieldMac)
+                .autocorrectionDisabled()
+            Text("Optional. FluxArc uses it to wake the PC, and learns it by itself when it finds the PC on your network.")
+                .settingNote()
+        }
+    }
+
+    private var missing: String? {
+        switch draft.problem {
+        case .emptyAddress: "Enter the PC's address first."
+        case .badPort: "The port must be between 1 and 65535."
+        case nil: nil
+        }
+    }
+    #endif
 
     /// One rule for every host form (see `HostFormDraft`): a blank port means the default, an
     /// out-of-range one is refused rather than silently clamped, and a pasted `address:port` is
@@ -154,10 +188,14 @@ struct AddHostSheet: View {
             Form {
                 #if os(macOS)
                 TailnetSection(name: $name, address: $address)
-                Picker(selection: $moonlight) {
-                    Text(verbatim: "FluxArc").tag(false)
-                    Text(verbatim: "Moonlight (Sunshine, Apollo)").tag(true)
-                } label: { Text(verbatim: "Host type") }
+                addressField.focused($addressFocused)
+                VStack(alignment: .leading, spacing: 5) {
+                    Picker(selection: $moonlight) {
+                        Text(verbatim: "Punktfunk (FluxArc)").tag(false)
+                        Text(verbatim: "Moonlight (Sunshine, Apollo)").tag(true)
+                    } label: { Text(verbatim: "Host type") }
+                    Text("Pick the program that runs on the PC: Punktfunk, or Sunshine or Apollo.").settingNote()
+                }
                 #endif
                 if showsHostRows {
                     TextField(
@@ -165,16 +203,8 @@ struct AddHostSheet: View {
                         prompt: Text(L10n.hostsFieldNamePlaceholder))
                         .accessibilityLabel(L10n.hostsFieldName)
                 }
-                TextField(
-                    String(localized: L10n.hostsFieldAddress), text: $address,
-                    prompt: Text(L10n.hostsFieldAddressPlaceholder))
-                    .accessibilityLabel(L10n.hostsFieldAddress)
-                    .autocorrectionDisabled()
-                    #if os(iOS) || os(visionOS)
-                    .textInputAutocapitalization(.never)
-                    .keyboardType(.URL)
-                    #endif
                 #if !os(macOS)
+                addressField
                 TextField(
                     String(localized: L10n.hostsFieldPort), text: $port,
                     prompt: Text(verbatim: String(HostFormDraft.defaultPort)))
@@ -183,7 +213,14 @@ struct AddHostSheet: View {
                     .keyboardType(.numberPad)
                     #endif
                 #endif
-                if showsHostRows { extraRows }
+                #if os(macOS)
+                if showsHostRows {
+                    Toggle(L10n.hostsClipboard, isOn: $clipboardSync)
+                    DisclosureGroup(isExpanded: $advanced) { macAdvanced } label: { Text("Advanced").foldLabel($advanced) }
+                }
+                #else
+                extraRows
+                #endif
             }
             #if !os(tvOS)
             .formStyle(.grouped).dsFormBackdrop()
@@ -218,6 +255,10 @@ struct AddHostSheet: View {
                 Button(L10n.commonCancel, role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Spacer()
+                if let missing {
+                    Text(missing).font(.geist(12, relativeTo: .footnote)).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing)
+                }
                 Button(L10n.hostsAddConfirm) { save() }
                     .glassProminentButtonStyle()
                     .keyboardShortcut(.defaultAction)
@@ -244,7 +285,8 @@ struct AddHostSheet: View {
         .presentationSizing(.form.fitted(horizontal: false, vertical: true))
         #endif
         #if os(macOS)
-        .frame(width: 400)
+        .frame(width: 440)
+        .onAppear { addressFocused = true }
         .fixedSize(horizontal: false, vertical: true)
         #endif
         #endif

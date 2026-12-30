@@ -61,7 +61,10 @@ extension SettingsView {
             Button(L10n.appleUseDisplayMode) { fillFromMainScreen() }
             #elseif os(macOS)
             macResolutionRows
-            UpscaleRow()
+            UpscaleRow {
+                pageOffsets.y[MacTab.general] = 0
+                macTab = .general
+            }
             NeuralRow()
             DisplayProfileRows()
             LowLatencyRow()
@@ -186,6 +189,17 @@ extension SettingsView {
     #endif
 
     #if os(macOS)
+    private var resolutionNote: String {
+        StreamPreview.here(activePreset).sizeNote ?? String(localized: L10n.playerResolutionHint)
+    }
+
+    private var hdrNote: String {
+        let hint = "Request HDR when connecting on a compatible display. Reconnect after moving between HDR and SDR screens."
+        guard effective.hdrEnabled else { return hint }
+        if competitiveDisplay { return SavedNote.competitive }
+        return StreamPreview.screenHasHDR ? hint : "Saved · This screen has no HDR, so a stream on it uses SDR."
+    }
+
     /// The desktop layout, as on Linux and Windows: the aspect switch over Native, this display's
     /// notch-safe mode, the family's sizes and Custom…, which shows the typed width and height.
     @ViewBuilder private var macResolutionRows: some View {
@@ -196,7 +210,7 @@ extension SettingsView {
         }
         .padding(.vertical, 5)
         .settingBadge("aspectratio", .blue)
-        described(L10n.playerResolutionHint, field: OverlayField.resolution,
+        described(resolutionNote, field: OverlayField.resolution,
                   icon: SettingIcon(symbol: "display", tint: .blue)) {
             Picker(L10n.playerResolution, selection: resolutionSelection) {
                 ForEach(resolutionChoices, id: \.tag) { choice in
@@ -445,8 +459,7 @@ extension SettingsView {
             bitrateRows
             #endif
             #if os(macOS)
-            described("Request HDR when connecting on a compatible display. Reconnect after moving between HDR and SDR screens.",
-                      field: "hdr_enabled") {
+            described(hdrNote, field: "hdr_enabled") {
                 Toggle("Auto HDR", isOn: scoped(SettingsFields.hdrEnabled))
             }
             #else
@@ -1422,6 +1435,7 @@ extension SettingsView {
             #endif
             #if os(macOS)
             if !inPresetScope {
+                VStack(alignment: .leading, spacing: 5) {
                 Picker(L10n.playerMicDevice, selection: $micUID) {
                     Text(L10n.playerMicDeviceSystem).tag("")
                     ForEach(inputDevices) { device in
@@ -1433,6 +1447,10 @@ extension SettingsView {
                     }
                 }
                 .disabled(!effective.micEnabled)
+                if !effective.micEnabled {
+                    Text("Turn on Stream microphone above to choose a microphone.").settingNote()
+                }
+                }
                 .settingBadge("mic.fill", .red)
                 // Multi-channel interfaces only: the mic sits on ONE discrete input, so let the
                 // user pick it. Auto sums every channel (a lone hot mic still passes at full
@@ -1472,7 +1490,10 @@ extension SettingsView {
                     selection: scoped(SettingsFields.audioOutput))
             }
             #if !os(tvOS)
-            described(echoCancelCaption, field: "echo_cancel") {
+            described(
+                effective.micEnabled ? echoCancelCaption : echoCancelCaption + " Needs Stream microphone.",
+                field: "echo_cancel"
+            ) {
                 Toggle(L10n.playerEchoCancel, isOn: scoped(SettingsFields.echoCancel))
                     .disabled(!effective.micEnabled)
             }
@@ -1545,8 +1566,12 @@ extension SettingsView {
             // about THIS device (tier G) — only the virtual pad the host creates is presetable.
             if !inPresetScope {
                 if gamepads.controllers.isEmpty {
+                    #if os(macOS)
+                    Text("These are the defaults for every controller you connect later.").settingNote()
+                    #else
                     Text(L10n.padNoneDetected)
                         .foregroundStyle(.secondary)
+                    #endif
                     if sc2Surfaced && !sc2TypeChosen { sc2CaptureRows }
                 } else {
                     ForEach(gamepads.controllers) { controller in
@@ -1561,6 +1586,12 @@ extension SettingsView {
                     selection: scoped(SettingsFields.gamepadType))
                     .disabled(!effective.gamepadForwarding)
             }
+            #if os(macOS)
+            if !effective.gamepadForwarding {
+                Label("Controllers aren't sent to the PC. Turn on controller forwarding under Advanced to change these.", systemImage: "lock.fill")
+                    .settingNote()
+            }
+            #endif
             if sc2TypeChosen { sc2CaptureRows }
             if !inPresetScope {
                 described(L10n.playerPadRumbleHint, icon: SettingIcon(symbol: "waveform", tint: .green)) {

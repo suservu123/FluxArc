@@ -67,13 +67,16 @@ struct AirDropPermissionAsk: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task(id: idle) {
-                guard idle, !asked, !pauseAirDrop,
+                guard idle, pauseAirDrop ? AirRadio.permission == .oldHelper : !asked,
                       Bundle.main.bundleIdentifier == "io.unom.punktfunk.clone" else { return }
                 try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled, !asked else { return }
+                guard !Task.isCancelled else { return }
                 asking = true
             }
-            .sheet(isPresented: $asking, onDismiss: { asked = true }) {
+            .sheet(isPresented: $asking, onDismiss: {
+                asked = true
+                if AirRadio.permission == .oldHelper { pauseAirDrop = false }
+            }) {
                 AirDropPermissionSheet {
                     pauseAirDrop = true
                     _ = AirRadio.allow()

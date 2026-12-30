@@ -63,18 +63,11 @@ struct HostRouteChip: View {
         Group {
             switch route {
             case .tailnet:
-                let path = isOnline ? TailnetModel.shared.path(forAddress: host.address) : .idle
-                let suffix = path == .direct ? " · Direct" : path == .relay ? " · Relay" : ""
-                chip(
-                    symbol: "circle.grid.3x3.fill",
-                    tint: isOnline && path == .relay ? Color(red: 1, green: 0.62, blue: 0.04) : quiet,
-                    text: (isOnline
-                        ? bench.speed(of: host.id) ?? "Tailscale"
-                        : SpeedTestView.mbpsLabel(kbps: 0)) + suffix)
+                let relay = isOnline && TailnetModel.shared.path(forAddress: host.address) == .relay
+                chip(symbol: "circle.grid.3x3.fill", tint: relay || Self.tailscaleDown(isOnline) ? warm : quiet,
+                     text: Self.words(host, isOnline: isOnline))
             case .lan:
-                chip(symbol: "house.fill", tint: quiet, text: "LAN" + (isOnline
-                    ? bench.speed(of: host.id).map { " · " + $0 } ?? ""
-                    : " · " + SpeedTestView.mbpsLabel(kbps: 0)))
+                chip(symbol: "house.fill", tint: quiet, text: Self.words(host, isOnline: isOnline))
             case .other:
                 EmptyView()
             }
@@ -84,7 +77,26 @@ struct HostRouteChip: View {
             + ". A speed with an age (5m, 3h) is from an earlier stream.")
     }
 
-    private let quiet = Color.white.opacity(0.6)
+    private let quiet = Color.white.opacity(0.78)
+    private let warm = Color(red: 1, green: 0.62, blue: 0.04)
+
+    private static func tailscaleDown(_ isOnline: Bool) -> Bool {
+        !isOnline && TailnetModel.shared.badge != .signedIn
+    }
+
+    static func words(_ host: StoredHost, isOnline: Bool) -> String {
+        let route = HostRoute.of(host.address)
+        let label = route.label(speed: isOnline ? LinkBench.shared.speed(of: host.id) : nil)
+        guard route == .tailnet else { return label }
+        if tailscaleDown(isOnline) {
+            return TailnetModel.shared.badge == .working ? "Tailscale connecting…" : "Tailscale off in FluxArc"
+        }
+        switch isOnline ? TailnetModel.shared.path(forAddress: host.address) : .idle {
+        case .direct: return label + " · Direct"
+        case .relay: return label + " · Relay"
+        default: return label
+        }
+    }
 
     private func chip(symbol: String, tint: Color, text: String) -> some View {
         HStack(spacing: 4) {

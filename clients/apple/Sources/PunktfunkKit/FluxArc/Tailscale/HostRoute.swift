@@ -9,6 +9,22 @@ public enum HostRoute: Sendable {
         return host.isTailnet ? .tailnet : host.isLocal ? .lan : .other
     }
 
+    public func label(speed: String?) -> String {
+        switch self {
+        case .tailnet: speed ?? "Tailscale"
+        case .lan: speed.map { "LAN · " + $0 } ?? "LAN"
+        case .other: speed ?? ""
+        }
+    }
+
+    public func promisesWake(_ macs: [String], autoWake: Bool) -> Bool {
+        self == .lan && WakePolicy.autoWakes(macs, autoWake: autoWake)
+    }
+
+    public static func connectTitle(online: Bool, wakes: Bool) -> String {
+        online ? "Connect" : wakes ? "Wake and Connect" : "Try to Connect"
+    }
+
     public static func lanFirst(
         _ order: (first: [HostEndpoint], rest: [HostEndpoint])
     ) -> (first: [HostEndpoint], rest: [HostEndpoint]) {

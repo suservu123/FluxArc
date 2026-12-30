@@ -15,6 +15,7 @@ struct NeuralRow: View {
     @State private var size = NeuralModels.size
     @State private var removing = false
     @State private var choosing = false
+    @State private var showsModel = false
     @State private var copying = false
     @State private var problem: String?
 
@@ -30,31 +31,18 @@ struct NeuralRow: View {
                 .padRow()
             }
             note(installed ? summary : "This has no effect until you add the AI model yourself. FluxArc does not include it.")
-            if !installed {
-                HStack {
-                    Button(copying ? "Copying…" : "Choose Model…") { choosing = true }
-                        .disabled(copying)
-                    Link("How to Get the Model…", destination: Self.modelGuide)
-                }
-                note("The model belongs to NVIDIA, so there is no download here. You have to find your own copy of "
-                    + "nvngx_dlssnr.dll, which comes with games that support DLSS 5.")
-                note("Supported versions of nvngx_dlssnr.dll:\n"
-                    + "• 310.9.16.0: all modes (recommended)\n"
-                    + "• 310.8.0.0: large model only, so Performance is heavier")
-                note("The guide turns that file into .dlssmodel files. Choose one of them, or the folder that holds them.")
+            if !installed, mode == .off, problem == nil {
+                DisclosureGroup(isExpanded: $showsModel) { chooser } label: { Text("Add the AI model").foldLabel($showsModel) }
+            } else if !installed {
+                chooser
             }
             if size > 0 {
-                Button("Remove Model (\(size.formatted(.byteCount(style: .file))))…", role: .destructive) { removing = true }
-                    .disabled(copying)
-                    .confirmationDialog("Remove the FluxArc Filter model from this Mac?", isPresented: $removing) {
-                        Button("Remove Model", role: .destructive, action: remove)
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text("This turns the filter off and frees \(size.formatted(.byteCount(style: .file))). "
-                            + "To use it again, choose the model again.")
-                    }
+                DisclosureGroup(isExpanded: $showsModel) { removal } label: {
+                    Label("Model installed · \(size.formatted(.byteCount(style: .file)))", systemImage: "checkmark.circle")
+                        .foldLabel($showsModel)
+                }
             }
-            if let problem { Text(problem).font(.caption).foregroundStyle(.orange) }
+            if let problem { Text(problem).settingNote().foregroundStyle(.orange) }
             if mode != .off {
                 share("Filter Strength", $strength, upTo: 2)
                 note("120% is a good balance. Higher can turn skin red or orange.")
@@ -91,6 +79,40 @@ struct NeuralRow: View {
         }
     }
 
+    private var chooser: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Button(copying ? "Copying…" : "Choose Model…") { choosing = true }
+                    .disabled(copying)
+                Link("How to Get the Model…", destination: Self.modelGuide)
+            }
+            note("The model belongs to NVIDIA, so there is no download here. You have to find your own copy of "
+                + "nvngx_dlssnr.dll, which comes with games that support DLSS 5.")
+            note("Supported versions of nvngx_dlssnr.dll:\n"
+                + "• 310.9.16.0: all modes (recommended)\n"
+                + "• 310.8.0.0: large model only, so Performance is heavier")
+            note("The guide turns that file into .dlssmodel files. Choose one of them, or the folder that holds them.")
+        }
+        .padding(.top, 6)
+    }
+
+    private var removal: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            note("The model stays on this Mac while the filter is off.")
+            Button("Remove Model…", role: .destructive) { removing = true }
+                .disabled(copying)
+                .confirmationDialog("Remove the FluxArc Filter model from this Mac?", isPresented: $removing) {
+                    Button("Remove Model", role: .destructive, action: remove)
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("This turns the filter off and frees \(size.formatted(.byteCount(style: .file))). "
+                        + "To use it again, choose the model again.")
+                }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 6)
+    }
+
     private func remove() {
         problem = nil
         do {
@@ -121,7 +143,7 @@ struct NeuralRow: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.caption).foregroundStyle(.secondary)
+        Text(text).settingNote()
     }
 }
 #endif

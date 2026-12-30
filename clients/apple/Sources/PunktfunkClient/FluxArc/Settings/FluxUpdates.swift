@@ -55,7 +55,7 @@ final class FluxUpdates {
     }
 
     func checkOnOpen() {
-        guard !busy, !SessionModel.anyStreaming else { return }
+        guard !busy, !SessionModel.anyStreaming, Bundle.main.bundleIdentifier == "io.unom.punktfunk.clone" else { return }
         request("check")
     }
 
@@ -206,32 +206,35 @@ struct FluxUpdateSection: View {
     @State private var showsHistory = false
     var body: some View {
         if let check = SparkleUpdates.check {
-            Section("FluxArc updates") { Button("Check for Updates…", action: check) }
+            Section("FluxArc updates") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Button("Check for Updates…", action: check)
+                    Text("Checks FluxArc releases on GitHub.").settingNote()
+                }
+            }
         } else {
             localUpdates
         }
     }
 
     @ViewBuilder private var localUpdates: some View {
-        Section("FluxArc updates") {
+        Section("Upstream updates (Punktfunk)") {
+            Text("This copy was built on this Mac. It follows Punktfunk, the project FluxArc is based on, and doesn't check FluxArc releases on GitHub.")
+                .settingNote()
             VStack(alignment: .leading, spacing: 9) {
                 HStack {
                     Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
                         .font(.title2).foregroundStyle(.mint)
-                    Text("Upstream · main").font(.headline)
+                    Text("Punktfunk · main").font(.headline)
                     Spacer()
                     Text(String(model.installed.prefix(9))).font(.system(.caption, design: .monospaced))
                 }
-                if let build = Bundle.main.object(forInfoDictionaryKey: "FluxArcBuild") as? String {
-                    Text("FluxArc changes: build \(build), on upstream \(String(model.installed.prefix(9)))")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
                 if model.busy { ProgressView(value: model.progress) }
                 if model.isCurrent {
-                    Label("Đã cập nhật · Bạn đang dùng bản mới nhất", systemImage: "checkmark.circle.fill")
+                    Label("No new Punktfunk changes", systemImage: "checkmark.circle.fill")
                         .font(.callout).foregroundStyle(.green)
                 } else {
-                    Text(model.notice ?? model.status?.message ?? "Check for changes to the original project.")
+                    Text(model.notice ?? model.status?.message ?? "Check for new Punktfunk changes.")
                         .font(.callout).foregroundStyle(model.status?.step == "error" && !model.busy ? Color.orange : .secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -241,7 +244,7 @@ struct FluxUpdateSection: View {
                         .buttonStyle(.borderedProminent)
                         .tint(model.isCurrent ? Color.gray : Color.accentColor)
                         .disabled(model.isCurrent)
-                        .help(model.isCurrent ? "Đã cập nhật" : "Build and install the latest version")
+                        .help(model.isCurrent ? "No new upstream changes" : "Build and install the latest version")
                     Spacer()
                     Button("Rollback") { confirm = "rollback" }.disabled(model.status?.rollback == false)
                 }.disabled(model.busy)
@@ -250,7 +253,7 @@ struct FluxUpdateSection: View {
             Toggle("Auto Update", isOn: $auto).disabled(model.busy)
                 .onChange(of: auto) { _, _ in model.scheduleAuto() }
             Text("While FluxArc is open, build changes from GitHub main once a day when idle. Installation restarts FluxArc. Your local source stays intact.")
-                .font(.caption).foregroundStyle(.secondary)
+                .settingNote()
             DisclosureGroup(isExpanded: $showsHistory) {
                 if model.history.isEmpty { Text("No installs or failures yet.").foregroundStyle(.secondary) }
                 ForEach(model.history, id: \.id) { item in

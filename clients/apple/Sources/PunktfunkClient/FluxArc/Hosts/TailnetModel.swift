@@ -39,6 +39,13 @@ final class TailnetModel {
             .appendingPathComponent("Tailnet", isDirectory: true)
     }
 
+    #if DEBUG
+    func showDemo() {
+        poller?.cancel()
+        (enabled, status) = (true, .demo)
+    }
+    #endif
+
     func launch() { if enabled { connect() } }
 
     func connect() {

@@ -15,6 +15,7 @@ import SwiftUINavigationTransitions
 struct HomeView: View {
     #if os(macOS)
     @ObservedObject private var gamepads = GamepadManager.shared
+    @AutoWake private var autoWake
     #endif
     @ObservedObject var store: HostStore
     @ObservedObject var model: SessionModel
@@ -91,6 +92,7 @@ struct HomeView: View {
     @AppStorage(MoonlightHosts.key) private var moonlightSaved = ""
     @State private var moonlightOpen: String?
     @State private var moonlightAdded: String?
+    @FocusState private var addFocused: Bool
     #endif
 
     var body: some View {
@@ -122,7 +124,12 @@ struct HomeView: View {
                                             hostCard(card.host, pinned: card.pinned)
                                         }
                                     }
+                                    .frame(maxWidth: gridWidth ?? .infinity, alignment: .leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 }
+                                #if os(macOS)
+                                if isAlone { aloneHint }
+                                #endif
                             }
                             .padding()
                             #if os(macOS)
@@ -247,7 +254,7 @@ struct HomeView: View {
                                 .dropItem("arrange")
                         }
                         refreshButton.help(L10n.hostsRescanHint).dropItem("refresh")
-                        addHostButton.help(L10n.hostsAddTileHint).dropItem("add")
+                        addHostButton.focused($addFocused).help(L10n.hostsAddTileHint).dropItem("add")
                         Button { SettingsPanel.shared.toggle() } label: {
                             Label(L10n.hostsOpenSettings, systemImage: "gearshape")
                         }
@@ -333,7 +340,7 @@ struct HomeView: View {
         .sheet(item: $profileSwitch.ask) { ProfilePickerView(ask: $0).dsSheetGlass() }
         #if !os(tvOS)
         #if os(macOS)
-        .sheet(isPresented: $showAddHost, onDismiss: { moonlightOpen = moonlightAdded; moonlightAdded = nil }) {
+        .sheet(isPresented: $showAddHost, onDismiss: { moonlightOpen = moonlightAdded; moonlightAdded = nil; addFocused = true }) {
             AddHostSheet(onSave: { addTyped($0) }, onMoonlight: { moonlightAdded = $0 })
         }
         .sheet(isPresented: Binding(get: { moonlightOpen != nil }, set: { if !$0 { moonlightOpen = nil } })) {
@@ -418,7 +425,8 @@ struct HomeView: View {
             isBusy: model.isBusy,
             actions: hostActions(for: host, pinned: pinned),
             pinnedPreset: pinned,
-            nowPlaying: nowPlaying.title(for: host))
+            nowPlaying: nowPlaying.title(for: host),
+            alone: isAlone)
     }
 
     /// Everything a card and the host page can do for `host`, run on this grid's sheets; a copied
@@ -494,6 +502,8 @@ struct HomeView: View {
                 MoonlightCard(address: address) { moonlightOpen = address }.disabled(model.isBusy)
             }
         }
+        .frame(maxWidth: gridWidth ?? .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding([.horizontal, .bottom])
         .padding(.top, store.hosts.isEmpty ? 16 : 0)
     }
@@ -514,6 +524,8 @@ struct HomeView: View {
                         onConnect: { connectDiscovered(discovered) })
                 }
             }
+            .frame(maxWidth: gridWidth ?? .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding([.horizontal, .bottom])
         .padding(.top, store.hosts.isEmpty ? 16 : 8)
@@ -629,6 +641,45 @@ struct HomeView: View {
     /// The columns fill the width everywhere, so no window width leaves a gutter beside the cards:
     /// adaptive packs as many as fit and widens them to close the gap, which keeps a card under
     /// twice the minimum. Touch-first on iOS: one column on iPhone portrait, 3–4 on iPad.
+    private var gridWidth: CGFloat? {
+        #if os(macOS)
+        isAlone ? (couch ? 620 : 440) : nil
+        #else
+        nil
+        #endif
+    }
+
+    private var isAlone: Bool {
+        hostGroups.reduce(0) { $0 + $1.cards.count } + moonlightHosts.count + discoveredUnsaved.count == 1
+    }
+
+    #if os(macOS)
+    private var aloneHint: some View {
+        let pad = InputKind.shared.isPad
+        let card = hostGroups.first?.cards.first
+        let library = card.map { hostActions(for: $0.host, pinned: $0.pinned).browseLibrary != nil } ?? false
+        let online = card.map { isOnline($0.host) } ?? false
+        let wakes = card.map { HostRoute.of($0.host.address).promisesWake($0.host.wakeMacs, autoWake: autoWake) } ?? false
+        let connect = HostRoute.connectTitle(online: online, wakes: wakes)
+        let effect = online ? "starts the stream" : wakes ? "wakes the PC, then starts the stream" : "starts the stream if the PC answers"
+        return VStack(alignment: .leading, spacing: 5) {
+            Label(card == nil ? (pad ? "Open" : "Click to open") : library ? "\(pad ? "Open" : "Click the card") to see its games" : "\(pad ? "Open" : "Click the card"): \(effect)",
+                  systemImage: pad ? buttonGlyph(\.buttonA, fallback: "a.circle") : "cursorarrow.click")
+            if library {
+                Label("\(connect)\(pad ? " in the menu" : ""): \(effect)",
+                      systemImage: pad ? buttonGlyph(\.buttonX, fallback: "x.circle") : wakes && !online ? "power" : "play.fill")
+            }
+            if !pad || !library {
+                Label(pad ? "Menu" : "Right-click for more",
+                      systemImage: pad ? buttonGlyph(\.buttonX, fallback: "x.circle") : "contextualmenu.and.cursorarrow")
+            }
+        }
+        .font(.geist(12.5, relativeTo: .footnote)).foregroundStyle(.white.opacity(0.78))
+        .shadow(color: .black.opacity(0.6), radius: 3)
+        .padding(.horizontal, 6)
+    }
+    #endif
+
     private var gridColumns: [GridItem] {
         #if os(macOS)
         [GridItem(.adaptive(minimum: couch ? 480 : 316), spacing: couch ? 28 : 16)]

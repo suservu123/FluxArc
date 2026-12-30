@@ -359,6 +359,15 @@ enum ShotMock {
         // Which cards read ONLINE. Seeded, because presence is a live probe and a capture has no
         // network — the same three hosts `discovery()` advertises, so both halves agree.
         store.debugSetProbedOnline([battlestationID, livingRoomID, officeID])
+        switch ProcessInfo.processInfo.environment["PUNKTFUNK_SHOT_HOSTS"] {
+        case "none": store.hosts = []
+        case "online": store.hosts = store.hosts.filter { $0.id == battlestationID }
+        case "asleep": store.hosts = store.hosts.filter { $0.id == workshopID }
+        case "tailnet":
+            store.hosts = store.hosts.filter { $0.id == workshopID }
+            store.hosts[0].address = "100.64.0.7"
+        default: break
+        }
         return store
     }
 
@@ -370,6 +379,7 @@ enum ShotMock {
     /// machine's LAN into the App Store listing.
     static func discovery() -> HostDiscovery {
         let discovery = HostDiscovery()
+        if ProcessInfo.processInfo.environment["PUNKTFUNK_SHOT_HOSTS"] != nil { return discovery }
         discovery.debugSet([
             HostDiscovery.debugAdvert(
                 id: "battlestation", name: "Battlestation", host: "192.168.1.20",

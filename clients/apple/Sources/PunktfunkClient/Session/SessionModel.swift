@@ -1561,7 +1561,7 @@ final class SessionModel: ObservableObject {
             let boost = FluxBoost(bridge: conn.usesTailnetBridge)
             resources.add(boost, stop: boost.stop)
         }
-        if UserDefaults.standard.bool(forKey: AirRadio.settingKey), let address = activeHost?.address {
+        if let address = activeHost?.address {
             let radio = AirRadio(address: address, bridged: conn.usesTailnetBridge)
             resources.add(radio, stop: radio.stop)
         }

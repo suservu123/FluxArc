@@ -62,6 +62,8 @@ public enum UpscaleQuality: String, CaseIterable, Sendable {
         }
     }
 
+    public var name: String { label.components(separatedBy: " (")[0] }
+
     public static func stored(_ defaults: UserDefaults = .standard) -> UpscaleQuality {
         defaults.string(forKey: DefaultsKey.upscaleQuality).flatMap(UpscaleQuality.init) ?? .off
     }

@@ -85,6 +85,11 @@ extension View {
 
 #if os(macOS)
 extension View {
+    func settingNote() -> some View {
+        font(.geist(12.5, relativeTo: .footnote)).foregroundStyle(.white.opacity(0.72))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     func foldLabel(_ open: Binding<Bool>) -> some View {
         frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
