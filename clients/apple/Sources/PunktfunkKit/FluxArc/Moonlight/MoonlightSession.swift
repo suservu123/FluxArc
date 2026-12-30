@@ -10,6 +10,7 @@ final class MoonlightSession: SessionBackend, @unchecked Sendable {
     let width: Int, height: Int, fps: Int
     private(set) var codecByte = PunktfunkConnection.codecH264
     private(set) var isEnded = false
+    private(set) var endReason = PunktfunkConnection.SessionEndReason.none
 
     private let video = HandOff<AccessUnit>(capacity: 6)
     private let audio = HandOff<(samples: [Float], frames: Int)>(capacity: 40)
@@ -37,7 +38,7 @@ final class MoonlightSession: SessionBackend, @unchecked Sendable {
 
     static func start(
         host: MoonlightHost, app: MoonlightApp, width: Int, height: Int, fps: Int,
-        bitrateKbps: Int, hevc: Bool
+        bitrateKbps: Int, hevc: Bool, resuming: Bool = false
     ) throws -> MoonlightSession {
         let plan = bitrateKbps > 0 ? nil
             : MoonlightRatePlan.toward(host.address, width: width, height: height, fps: fps, hevc: hevc)
@@ -47,9 +48,9 @@ final class MoonlightSession: SessionBackend, @unchecked Sendable {
         let busy = current != nil
         if !busy { current = session }
         lock.unlock()
-        guard !busy else { throw MoonlightError("Another Moonlight stream is still open.") }
+        guard !busy else { throw MoonlightError("Another Moonlight stream is still open.", .refused) }
         do {
-            try session.connect(host: host, app: app, bitrateKbps: session.fixedKbps, hevc: hevc)
+            try session.connect(host: host, app: app, bitrateKbps: session.fixedKbps, hevc: hevc, resuming: resuming)
             if let plan { session.adapt(plan, host: host) }
         } catch {
             session.close()
@@ -58,8 +59,8 @@ final class MoonlightSession: SessionBackend, @unchecked Sendable {
         return session
     }
 
-    private func connect(host: MoonlightHost, app: MoonlightApp, bitrateKbps: Int, hevc: Bool) throws {
-        let launch = try host.launch(app, width: width, height: height, fps: fps)
+    private func connect(host: MoonlightHost, app: MoonlightApp, bitrateKbps: Int, hevc: Bool, resuming: Bool) throws {
+        let launch = try host.launch(app, width: width, height: height, fps: fps, resuming: resuming)
 
         var config = STREAM_CONFIGURATION()
         LiInitializeStreamConfiguration(&config)
@@ -122,7 +123,7 @@ final class MoonlightSession: SessionBackend, @unchecked Sendable {
             MoonlightSession.current?.stageError =
                 "\(String(cString: LiGetStageName(stage))) failed (\(code))"
         }
-        listener.connectionTerminated = { _ in MoonlightSession.current?.end() }
+        listener.connectionTerminated = { code in MoonlightSession.current?.end(MoonlightSession.reason(terminated: code)) }
         listener.rumble = { pad, low, high in
             MoonlightSession.current?.motor(pad) { $0.low = low; $0.high = high }
         }
@@ -145,8 +146,8 @@ final class MoonlightSession: SessionBackend, @unchecked Sendable {
 
         guard LiStartConnection(&server, &config, &listener, &videoCallbacks, &audioCallbacks,
                                 nil, 0, nil, 0) == 0 else {
-            throw MoonlightError("Could not start the stream: \(stageError ?? "no answer from the host"). "
-                + "Check that UDP 47998-48010 is open on the host.")
+            throw MoonlightError("Couldn't start the stream: \(stageError ?? "no answer from the host"). "
+                + "Check that UDP 47998-48010 is open on the host.", .unreachable)
         }
     }
 
@@ -169,7 +170,7 @@ final class MoonlightSession: SessionBackend, @unchecked Sendable {
 
     private var adapting: MoonlightRate? { statsLock.withLock { adaptive } }
 
-    var rate: (kbps: Int, automatic: Bool) { adapting?.now ?? (fixedKbps, false) }
+    var rate: MoonlightRateState { adapting?.now ?? MoonlightRateState(kbps: fixedKbps, mode: .fixed) }
     var wantsDecodeLatency: Bool { adapting != nil }
     func reportDecode(us: UInt32) { adapting?.decoded(us: us) }
     func holdBitrateGrowth() { adapting?.hold() }
@@ -215,7 +216,16 @@ final class MoonlightSession: SessionBackend, @unchecked Sendable {
         return DR_NEED_IDR
     }
 
-    private func end() {
+    static func reason(terminated code: Int32) -> PunktfunkConnection.SessionEndReason {
+        switch code {
+        case ML_ERROR_GRACEFUL_TERMINATION: .hostEnded
+        case ML_ERROR_UNEXPECTED_EARLY_TERMINATION, ML_ERROR_PROTECTED_CONTENT, ML_ERROR_FRAME_CONVERSION: .hostError
+        default: .lost
+        }
+    }
+
+    private func end(_ reason: PunktfunkConnection.SessionEndReason = .local) {
+        if endReason == .none { endReason = reason }
         isEnded = true
         for queue in [video.close, audio.close, rumble.close, hid.close] { queue() }
     }

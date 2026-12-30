@@ -496,7 +496,9 @@ fragment float4 pf_restore_pq(float4 pos [[position]], texture2d<float, access::
 // Contrast-adaptive sharpen over MetalFX's output (AMD CAS, 5 taps). It works on encoded values,
 // so an HDR frame is taken to PQ first and this pass replaces pf_restore_pq. The strength is
 // proportional to `amount`: sharpening also magnifies shimmer on moving edges.
-struct Sharpen { float amount; uint pq; };
+// MetalFX draws fine detail about 1.5 times stronger than the source, so distant detail trembles.
+// `calm` is the share of a plain bilinear enlargement of `plain` mixed back in.
+struct Sharpen { float amount; uint pq; float calm; };
 static float3 pf_tap(texture2d<float, access::read> src, int2 p, uint pq) {
     int2 hi = int2(src.get_width(), src.get_height()) - 1;
     float3 v = src.read(uint2(clamp(p, int2(0), hi))).rgb;
@@ -504,10 +506,21 @@ static float3 pf_tap(texture2d<float, access::read> src, int2 p, uint pq) {
     v *= 203.0 / 10000.0;
     return float3(pqOetf(v.r), pqOetf(v.g), pqOetf(v.b));
 }
+static float3 pf_plain(texture2d<float> plain, float2 uv, uint pq) {
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    float3 v = plain.sample(s, uv).rgb;
+    if (pq == 0) return saturate(v);
+    v *= 203.0 / 10000.0;
+    return float3(pqOetf(v.r), pqOetf(v.g), pqOetf(v.b));
+}
 fragment float4 pf_sharpen(float4 pos [[position]], texture2d<float, access::read> src [[texture(0)]],
-                           constant Sharpen& s [[buffer(0)]]) {
+                           texture2d<float> plain [[texture(1)]], constant Sharpen& s [[buffer(0)]]) {
     int2 p = int2(pos.xy);
     float3 c = pf_tap(src, p, s.pq);
+    if (s.calm > 0.0) {
+        c = mix(c, pf_plain(plain, pos.xy / float2(src.get_width(), src.get_height()), s.pq), s.calm);
+        if (s.amount <= 0.0) return float4(c, 1.0);
+    }
     float3 n = pf_tap(src, p + int2(0, -1), s.pq), w = pf_tap(src, p + int2(-1, 0), s.pq);
     float3 e = pf_tap(src, p + int2(1, 0), s.pq), so = pf_tap(src, p + int2(0, 1), s.pq);
     float3 mn = min(c, min(min(n, w), min(e, so))), mx = max(c, max(max(n, w), max(e, so)));
@@ -1622,7 +1635,10 @@ public final class MetalVideoPresenter {
     #if os(macOS)
     func configureScale(_ preset: UpscaleQuality, upscaler: Upscaler = .metalFX, sharpness: Double = 0,
                         hz: Double = 60) {
-        anime4K = preset != .off && upscaler == .anime4K ? Anime4K(device: device, hz: hz) : nil
+        scaleHz = hz
+        self.upscaler = upscaler
+        anime4K = preset != .off && upscaler != .metalFX
+            ? Anime4K(device: device, light: upscaler == .anime4KS) : nil
         self.sharpness = sharpness
         scaleRequested = preset != .off
         useSpatial = scaleRequested &&
@@ -1653,6 +1669,8 @@ public final class MetalVideoPresenter {
         var failure: String?
     }
     var sharpness = 0.0
+    private var scaleHz = 60.0
+    private var upscaler = Upscaler.metalFX
     private let directScale = ScaleCache()
     private let latchScale = ScaleCache()
     private var anime4K: Anime4K?
@@ -1668,12 +1686,15 @@ public final class MetalVideoPresenter {
         return SpatialStage(input: input, conversion: nil) { buffer in
             guard upscaler.encode(buffer, textures, to: textures.output ?? target) else { return false }
             guard let sharpener, let output = textures.output else { return true }
-            return Self.finish(buffer, sharpener, from: output, to: target, sharpness: amount, linear: false)
+            return Self.finish(buffer, sharpener, from: output, to: target,
+                               .init(amount: Float(amount), pq: 0, calm: 0))
         }
     }
 
+    private struct Finish { var amount: Float, pq: UInt32, calm: Float }
+
     private static func finish(_ buffer: MTLCommandBuffer, _ state: MTLRenderPipelineState, from source: MTLTexture,
-                               to target: MTLTexture, sharpness: Double, linear: Bool) -> Bool {
+                               to target: MTLTexture, plain: MTLTexture? = nil, _ settings: Finish) -> Bool {
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = target
         pass.colorAttachments[0].loadAction = .dontCare
@@ -1681,8 +1702,9 @@ public final class MetalVideoPresenter {
         guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
         encoder.setRenderPipelineState(state)
         encoder.setFragmentTexture(source, index: 0)
-        var uniforms = (Float(sharpness), UInt32(linear ? 1 : 0))
-        encoder.setFragmentBytes(&uniforms, length: MemoryLayout.size(ofValue: uniforms), index: 0)
+        encoder.setFragmentTexture(plain ?? source, index: 1)
+        var uniforms = settings
+        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Finish>.size, index: 0)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
         return true
@@ -1715,14 +1737,15 @@ public final class MetalVideoPresenter {
         guard abs(Double(ow) / Double(oh) - Double(iw) / Double(ih)) < 0.01 else { return skip("aspect ratio") }
         guard !scaleFailed.withLock({ $0 }) else { return skip("GPU error") }
         let pq = hdrActive && HdrMode.current == .pq
-        if let anime4K, pq || !hdrActive {
+        if let anime4K, pq || !hdrActive, upscaler.fits(width: ow, height: oh, hz: scaleHz) {
             return anime4KStage(anime4K, parked ? anime4K.parked : anime4K.direct, pixels: (iw, ih), target: target)
                 ?? skip("texture allocation")
         }
         let pipelines = pq ? Self.pipelines?.pqScale : nil
         if pq && pipelines == nil { return skip("HDR pipeline") }
         let amount = sharpness
-        let sharpener = amount > 0 ? Self.pipelines?.sharpen[target.pixelFormat] : nil
+        let calm = pq || !hdrActive ? 0.45 * (1 - amount) : 0
+        let sharpener = amount > 0 || calm > 0 ? Self.pipelines?.sharpen[target.pixelFormat] : nil
         let key = ScaleKey(iw: iw, ih: ih, ow: ow, oh: oh, format: layerFormat, hdr: hdrActive,
                            sharpen: sharpener != nil)
         let cache = parked ? latchScale : directScale
@@ -1765,11 +1788,12 @@ public final class MetalVideoPresenter {
         scaler.colorTexture = input
         scaler.outputTexture = output
         let conversion = parked ? pipelines?.latched : (planar ? pipelines?.planar : pipelines?.video)
-        scaleStatus.algorithm = sharpener == nil ? "MetalFX" : "MetalFX + sharpen"
+        scaleStatus.algorithm = amount > 0 && sharpener != nil ? "MetalFX + sharpen" : "MetalFX"
         return SpatialStage(input: input, conversion: conversion) { buffer in
             scaler.encode(commandBuffer: buffer)
             if let draw = sharpener ?? pipelines?.restore {
-                return Self.finish(buffer, draw, from: output, to: target, sharpness: amount, linear: pq)
+                return Self.finish(buffer, draw, from: output, to: target, plain: input,
+                                   .init(amount: Float(amount), pq: pq ? 1 : 0, calm: Float(calm)))
             } else if output !== target {
                 guard let blit = buffer.makeBlitCommandEncoder() else { return false }
                 blit.copy(from: output, to: target)

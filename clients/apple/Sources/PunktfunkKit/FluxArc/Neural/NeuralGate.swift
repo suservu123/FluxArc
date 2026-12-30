@@ -15,6 +15,7 @@ public final class NeuralGate: @unchecked Sendable {
     private var hz = 60.0
     private var fitted = NeuralMode.off
     private var closed = false
+    private var hidden = false
 
     init() {}
 
@@ -71,17 +72,29 @@ public final class NeuralGate: @unchecked Sendable {
         old?.stop()
     }
 
+    public func toggle(remembering defaults: UserDefaults = .standard) {
+        let mode = lock.withLock { () -> NeuralMode in
+            if settings.mode == .off { settings.mode = .auto } else { hidden.toggle() }
+            return hidden ? .off : settings.mode
+        }
+        defaults.set(mode.rawValue, forKey: NeuralSettings.modeKey)
+    }
+
     func pass(_ frame: ReadyFrame, to show: @escaping @Sendable (ReadyFrame) -> Void) {
         guard case .video(let image, let isHDR) = frame.image,
               let stage = stage(width: CVPixelBufferGetWidth(image)) else {
             return show(frame)
         }
-        stage.submit(image, isHDR: isHDR) { show(frame.showing(.video($0, isHDR: isHDR))) }
+        stage.submit(image, isHDR: isHDR, enhance: !lock.withLock { hidden }) { show(frame.showing(.video($0, isHDR: isHDR))) }
     }
 
     public func reading(over seconds: Double) -> NeuralReading? {
-        let (stage, settings, fitted) = lock.withLock { (stage, settings, fitted) }
+        let (stage, settings, fitted, hidden) = lock.withLock { (stage, settings, fitted, hidden) }
         guard settings.mode != .off else { return nil }
+        if hidden {
+            _ = stage?.drain()
+            return nil
+        }
         var reading = NeuralReading(mode: fitted.label, state: "No model")
         if let stage { reading = NeuralReading(stage.drain(), mode: fitted, over: seconds) }
         gateLog.info("\(reading.summary, privacy: .public) · \(reading.detail, privacy: .public)")

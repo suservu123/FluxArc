@@ -34,7 +34,6 @@ final class Anime4K {
         }
     }
 
-    static let smoothestHz = 60.0
     let name: String
     let direct = Textures(), parked = Textures()
     private let device: MTLDevice
@@ -44,8 +43,8 @@ final class Anime4K {
     private let layerCount: Int
     private let lastReadsAll: Bool
 
-    init?(device: MTLDevice, hz: Double) {
-        let detailed = hz <= Self.smoothestHz + 0.5
+    init?(device: MTLDevice, light: Bool) {
+        let detailed = !light
         let model = detailed ? "M" : "S"
         guard let url = Bundle.module.url(forResource: model, withExtension: "bin", subdirectory: "Anime4K"),
               let data = try? Data(contentsOf: url),

@@ -34,8 +34,12 @@ struct StreamQuickMenu: View {
                     ForEach(UpscaleQuality.allCases, id: \.rawValue) { Text(Self.name($0)).tag($0.rawValue) }
                 }
                 .disabled(competitive)
-                Picker("Upscaler", selection: $upscaler) {
-                    ForEach(Upscaler.allCases, id: \.self) { Text($0.label).tag($0) }
+                Picker("Upscaler", selection: Binding(
+                    get: { upscaler.fitsHere() ? upscaler : .metalFX },
+                    set: { if $0.fitsHere() { upscaler = $0 } })) {
+                    ForEach(Upscaler.allCases, id: \.self) {
+                        Text($0.label(fits: $0.fitsHere())).tag($0).selectionDisabled(!$0.fitsHere())
+                    }
                 }
                 .disabled(competitive || UpscaleQuality(rawValue: upscale) ?? .off == .off)
             }

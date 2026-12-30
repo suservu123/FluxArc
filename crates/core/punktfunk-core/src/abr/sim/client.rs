@@ -100,6 +100,9 @@ pub(super) struct ClientCfg {
     pub ports: Option<(u32, u32)>,
     /// After the scenario's injected lost frame, another this often. `0` = once.
     pub dead_every_ms: u64,
+    /// The next frame after each of these moments, ms, ascending, dies whatever the link
+    /// does: a recorded session's losses, replayed.
+    pub dead_at_ms: Vec<u64>,
     /// From here the decoder shows nothing: it reports no decode time and asks
     /// for a re-anchor every [`STARVED_ASK_MS`], counted as starved asks.
     pub starved_from_ms: Option<u64>,
@@ -153,6 +156,7 @@ impl Default for ClientCfg {
             repair: Repair::Rfi,
             ports: None,
             dead_every_ms: 0,
+            dead_at_ms: Vec::new(),
             starved_from_ms: None,
             probe_hold_ms: 0,
             decoder_rebuilds: Vec::new(),
@@ -285,6 +289,8 @@ pub(super) struct Client {
     recovery: RecoveryDriver,
     rebuilding: bool,
     force_loss_at_ms: Option<u64>,
+    /// Entries of [`ClientCfg::dead_at_ms`] already spent.
+    dead_spent: usize,
     /// A burst is in flight, how long it lasts, and what its filler
     /// delivered while it was.
     probing: bool,
@@ -379,6 +385,7 @@ impl Client {
             recovery: RecoveryDriver::default(),
             rebuilding: false,
             force_loss_at_ms: None,
+            dead_spent: 0,
             probing: false,
             probe_duration_ms: 0,
             probe_bytes: 0,
@@ -434,8 +441,11 @@ impl Client {
 
     /// A frame left the host: the client now knows what to wait for.
     pub(super) fn expect(&mut self, f: &Frame, now_ms: u64) {
-        let forced = matches!(self.force_loss_at_ms, Some(t) if now_ms >= t);
-        if forced {
+        let replayed = (self.cfg.dead_at_ms.get(self.dead_spent)).is_some_and(|&t| now_ms >= t);
+        self.dead_spent += usize::from(replayed);
+        let due = matches!(self.force_loss_at_ms, Some(t) if now_ms >= t);
+        let forced = due || replayed;
+        if due {
             let every = self.cfg.dead_every_ms;
             self.force_loss_at_ms = (every > 0).then_some(now_ms + every);
         }

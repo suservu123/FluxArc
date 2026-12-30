@@ -273,6 +273,11 @@ enum ShotScenes {
             })
         })
         #endif
+        #if os(macOS)
+        scenes.append(ShotScene(name: "31-airdrop-permission", orientation: .natural, colorScheme: .dark) {
+            AnyView(AirDropPermissionSheet(allow: {}).background(DS.surface))
+        })
+        #endif
         return scenes
     }
 }

@@ -2,21 +2,27 @@
 import CommonCrypto
 import CryptoKit
 import Foundation
+import PunktfunkShared
 import Security
 
 public struct MoonlightError: LocalizedError {
+    public enum Kind: Sendable { case refused, unreachable, final }
     public let errorDescription: String?
-    init(_ text: String) { errorDescription = text }
+    public let kind: Kind
+    init(_ text: String, _ kind: Kind = .final) { (errorDescription, self.kind) = (text, kind) }
 }
 
 public struct MoonlightApp: Identifiable, Hashable, Sendable {
     public let id: String
     public let name: String
+
+    public init(id: String, name: String) { (self.id, self.name) = (id, name) }
 }
 
 public struct MoonlightHost: Sendable {
     public let address: String
     let directory: URL
+    var answer: (@Sendable (_ path: String, _ query: [(String, String)]) throws -> String)?
 
     public init(address: String, directory: URL? = nil) {
         self.address = address
@@ -44,6 +50,7 @@ public struct MoonlightHost: Sendable {
     }
 
     func get(_ path: String, _ query: [(String, String)] = [], https: Bool, wait: Int = 10) throws -> String {
+        if let answer { return try answer(path, query) }
         var url = URLComponents()
         url.scheme = https ? "https" : "http"
         url.host = address
@@ -59,13 +66,33 @@ public struct MoonlightHost: Sendable {
             let pin = Self.sha(Self.pemBody(String(decoding: spki, as: UTF8.self))).base64EncodedString()
             args += ["-k", "--pinnedpubkey", "sha256//" + pin, "--cert", certPath, "--key", keyPath]
         }
-        let body = String(decoding: try Self.run("/usr/bin/curl", args + [string]), as: UTF8.self)
+        let body: String
+        do {
+            body = String(decoding: try Self.run("/usr/bin/curl", args + [string]), as: UTF8.self)
+        } catch let error as MoonlightError where error.kind == .unreachable && needsTailscaleApp {
+            throw MoonlightError("Moonlight can't use FluxArc's built-in Tailscale. Open the Tailscale app on this Mac, connect it, then try again.", .unreachable)
+        }
         guard body.contains("status_code=\"200\"") else {
             let message = body.components(separatedBy: "status_message=\"").dropFirst().first?
                 .components(separatedBy: "\"").first
-            throw MoonlightError("The host refused /\(path)" + (message.map { ": " + Self.unescaped($0) } ?? "."))
+            throw MoonlightError("The host refused /\(path)" + (message.map { ": " + Self.unescaped($0) } ?? "."), .refused)
         }
         return body
+    }
+
+    private var needsTailscaleApp: Bool {
+        guard HostRoute.of(address) == .tailnet else { return false }
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return false }
+        defer { freeifaddrs(list) }
+        return !sequence(first: list, next: { $0?.pointee.ifa_next }).prefix(while: { $0 != nil }).contains { item in
+            guard let item = item?.pointee, let address = item.ifa_addr,
+                  String(cString: item.ifa_name).hasPrefix("utun") else { return false }
+            var text = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(address, socklen_t(address.pointee.sa_len), &text, socklen_t(text.count),
+                              nil, 0, NI_NUMERICHOST) == 0 else { return false }
+            return HostAddress(String(cString: text)).isTailnet
+        }
     }
 
     public func pair(showPIN: (String) -> Void) throws {
@@ -111,7 +138,7 @@ public struct MoonlightHost: Sendable {
         }
         guard let mine = SecKeyCreateSignature(
             try privateKey(), .rsaSignatureMessagePKCS1v15SHA256, secret as CFData, nil) as Data?
-        else { throw MoonlightError("Could not sign with this Mac's key.") }
+        else { throw MoonlightError("Couldn't sign with this Mac's key.") }
         _ = try step([("clientpairingsecret", Self.hex(secret + mine))])
         try serverPEM.write(toFile: serverCertPath, atomically: true, encoding: .utf8)
         do {
@@ -129,7 +156,7 @@ public struct MoonlightHost: Sendable {
         let der = Self.pemBody(try String(contentsOfFile: keyPath, encoding: .utf8))
         guard let key = SecKeyCreateWithData(der as CFData, [
             kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeyClass: kSecAttrKeyClassPrivate,
-        ] as CFDictionary, nil) else { throw MoonlightError("Could not read this Mac's key.") }
+        ] as CFDictionary, nil) else { throw MoonlightError("Couldn't read this Mac's key.") }
         return key
     }
 
@@ -144,7 +171,20 @@ public struct MoonlightHost: Sendable {
         }
     }
 
-    public func quitApp() throws { _ = try get("cancel", https: true, wait: 30) }
+    public func quitApp(id: String) throws {
+        guard try runningAppID() == id else {
+            throw MoonlightError("The host is no longer running that app. Nothing was closed.")
+        }
+        _ = try get("cancel", https: true, wait: 30)
+    }
+
+    public func runningAppID() throws -> String? {
+        Self.runningAppID(in: try get("serverinfo", https: true))
+    }
+
+    static func runningAppID(in xml: String) -> String? {
+        values(xml, "currentgame").first.flatMap { $0 == "0" || $0.isEmpty ? nil : $0 }
+    }
 
     struct Launch {
         let appVersion: String
@@ -155,13 +195,14 @@ public struct MoonlightHost: Sendable {
         let keyID: Int32
     }
 
-    func launch(_ app: MoonlightApp, width: Int, height: Int, fps: Int) throws -> Launch {
+    func launch(_ app: MoonlightApp, width: Int, height: Int, fps: Int, resuming: Bool = false) throws -> Launch {
         let info = try get("serverinfo", https: true)
         let running = Self.values(info, "currentgame").first ?? "0"
         let key = Self.random(16), keyID = Int32.random(in: 1...Int32.max)
         var query = [("rikey", Self.hex(key)), ("rikeyid", "\(keyID)"), ("localAudioPlayMode", "0"),
                      ("surroundAudioInfo", "196610"), ("gcmap", "0")]
         if running == "0" {
+            if resuming { throw MoonlightError("\(app.name) closed on the host while the connection was lost.") }
             query += [("appid", app.id), ("mode", "\(width)x\(height)x\(fps)"),
                       ("additionalStates", "1"), ("sops", "0")]
         } else if running != app.id {
@@ -232,7 +273,9 @@ public struct MoonlightHost: Sendable {
         p.waitUntilExit()
         guard p.terminationStatus == 0 else {
             throw MoonlightError(String(decoding: error, as: UTF8.self)
-                .trimmingCharacters(in: .whitespacesAndNewlines))
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+                tool.hasSuffix("curl") && [5, 6, 7, 28, 35, 52, 55, 56].contains(p.terminationStatus)
+                    ? .unreachable : .final)
         }
         return data
     }

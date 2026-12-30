@@ -43,13 +43,15 @@ mod tests {
         );
     }
 
-    /// Rows where `Smooth` costs frames: paths under about three times the bitrate,
-    /// where pacing at 3× the budget is itself a sustained overrun (the shared
-    /// 18 Mbit/s tunnel, the WAN and cellular rows, PyroWave's 1.5 Gbit/s wall and 600 Mbit/s on
-    /// 1 GbE). `Smooth` is for a LAN receiver that drops the head of a line-rate burst;
-    /// a real host takes it only from `PUNKTFUNK_DELIVERY`, never from a client.
+    /// Rows where `Smooth` costs frames: paths under about three times the bitrate, where
+    /// pacing at 3× the budget is itself a sustained overrun. Those are the shared 18 Mbit/s
+    /// tunnel, crowded Wi-Fi while its air is full, a hotspot after a handoff, the WAN and
+    /// cellular rows, and PyroWave's 1.5 Gbit/s wall and 600 Mbit/s on 1 GbE. `Smooth` is for
+    /// a LAN receiver that drops the head of a line-rate burst; a real host takes it only
+    /// from `PUNKTFUNK_DELIVERY`, never from a client.
     const SMOOTH_COSTS: &[&str] = &[
         "decoder_noise",
+        "handoff_120",
         "lte_variable",
         "pyrowave_auto_floor",
         "pyrowave_auto_wall_moves",
@@ -58,6 +60,8 @@ mod tests {
         "wan_brownout",
         "wan_shallow_wall",
         "wan_wg_12_legacy",
+        "wifi_crowded",
+        "wifi_crowded_120",
     ];
 
     /// The same table with every host on the `Smooth` delivery profile: on every

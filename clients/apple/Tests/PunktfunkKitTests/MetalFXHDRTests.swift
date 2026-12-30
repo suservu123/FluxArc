@@ -44,12 +44,17 @@ final class MetalFXHDRTests: XCTestCase {
 
     func testBalancedHDRRoundTripAndFormatChanges() throws { try roundTrip("MetalFX") }
     func testAnime4KKeepsFlatColoursInSDRAndPQ() throws { try roundTrip("Anime4K-M", .anime4K) }
-    func testAnime4KPicksTheLightModelAbove60() throws { try roundTrip("Anime4K-S", .anime4K, hz: 120) }
+    func testAnime4KSRunsAt4KAbove60() throws { try roundTrip("Anime4K-S", .anime4KS, hz: 120) }
+    func testAnime4KSKeepsItsModelAt60() throws { try roundTrip("Anime4K-S", .anime4KS) }
+    func testAnime4KKeepsItsModelAbove60BelowAbout4K() throws {
+        try roundTrip("Anime4K-M", .anime4K, hz: 120, size: CGSize(width: 2540, height: 1642))
+    }
+    func testAnime4KGivesWayToMetalFXAt4KAbove60() throws { try roundTrip("MetalFX", .anime4K, hz: 120) }
 
-    private func roundTrip(_ algorithm: String, _ upscaler: Upscaler = .metalFX, hz: Double = 60) throws {
+    private func roundTrip(_ algorithm: String, _ upscaler: Upscaler = .metalFX, hz: Double = 60,
+                           size: CGSize = CGSize(width: 3456, height: 2234)) throws {
         guard hdrDrawable == .bgr10a2Unorm, HdrMode.current == .pq else { throw XCTSkip("PQ output only") }
         let p = try presenter(upscaler, hz: hz), pb = try source()
-        let size = CGSize(width: 3456, height: 2234)
         p.layer.drawableSize = size
         p.setDrawableTarget(size)
         for hdr in [false, true, true, false] {
@@ -65,7 +70,7 @@ final class MetalFXHDRTests: XCTestCase {
                 wait(for: [done], timeout: 5)
                 XCTAssertEqual(p.scaleStatus.algorithm, algorithm, p.scaleStatus.reason ?? "")
                 XCTAssertEqual(p.scaleStatus.hdr, hdr)
-                XCTAssertEqual(p.scaleStatus.ow, 3456)
+                XCTAssertEqual(p.scaleStatus.ow, Int(size.width))
                 XCTAssertEqual(p.scaleStatus.iw, 2032)
                 let device = d.texture.device
                 let dst = try XCTUnwrap(device.makeBuffer(length: 1024, options: .storageModeShared))
@@ -73,7 +78,7 @@ final class MetalFXHDRTests: XCTestCase {
                 let blit = try XCTUnwrap(cmd.makeBlitCommandEncoder())
                 for x in 0..<4 {
                     blit.copy(from: d.texture, sourceSlice: 0, sourceLevel: 0,
-                              sourceOrigin: MTLOrigin(x: 432 + 864*x, y: 1117, z: 0),
+                              sourceOrigin: MTLOrigin(x: Int(size.width) * (1 + 2 * x) / 8, y: Int(size.height) / 2, z: 0),
                               sourceSize: MTLSize(width: 1, height: 1, depth: 1),
                               to: dst, destinationOffset: x*256, destinationBytesPerRow: 256,
                               destinationBytesPerImage: 256)
@@ -120,11 +125,13 @@ final class MetalFXHDRTests: XCTestCase {
 
     func testBalancedHDROffscreenCost() throws { try offscreenCost("MetalFX", .metalFX) }
     func testAnime4KHDROffscreenCost() throws { try offscreenCost("Anime4K-M", .anime4K) }
-    func testLightAnime4KHDROffscreenCost() throws { try offscreenCost("Anime4K-S", .anime4K, hz: 120) }
+    func testLightAnime4KHDROffscreenCost() throws {
+        try offscreenCost("Anime4K-S", .anime4KS, hz: 120)
+    }
 
     private func offscreenCost(_ algorithm: String, _ upscaler: Upscaler, hz: Double = 60) throws {
-        let p = try presenter(upscaler, hz: hz), pb = try source()
         let size = CGSize(width: 3456, height: 2234)
+        let p = try presenter(upscaler, hz: hz), pb = try source()
         p.layer.drawableSize = size
         p.setDrawableTarget(size)
         p.configure(hdr: true)

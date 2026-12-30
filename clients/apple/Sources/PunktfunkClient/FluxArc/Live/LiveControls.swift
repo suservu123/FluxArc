@@ -150,17 +150,24 @@ enum LiveKey {
     }
 
     static func load(_ account: String) -> String {
+        if let data = try? SealedStore.shared.read("live-" + account) { return String(decoding: data, as: UTF8.self) }
         var item: CFTypeRef?
         let status = SecItemCopyMatching(
             query(account).merging([kSecReturnData: true]) { $1 } as CFDictionary, &item)
         guard status == errSecSuccess, let data = item as? Data else { return "" }
+        try? SealedStore.shared.write(data, "live-" + account)
         return String(decoding: data, as: UTF8.self)
     }
 
     static func save(_ key: String, _ account: String) {
         SecItemDelete(query(account) as CFDictionary)
-        guard !key.isEmpty else { return }
-        SecItemAdd(query(account).merging([kSecValueData: Data(key.utf8)]) { $1 } as CFDictionary, nil)
+        do {
+            if key.isEmpty { try SealedStore.shared.remove("live-" + account) }
+            else { try SealedStore.shared.write(Data(key.utf8), "live-" + account) }
+        } catch {
+            guard !key.isEmpty else { return }
+            SecItemAdd(query(account).merging([kSecValueData: Data(key.utf8)]) { $1 } as CFDictionary, nil)
+        }
     }
 }
 

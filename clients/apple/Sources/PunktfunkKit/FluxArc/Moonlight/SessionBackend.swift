@@ -1,9 +1,16 @@
 import Foundation
 import PunktfunkCore
 
+public struct MoonlightRateState: Equatable, Sendable {
+    public enum Mode: Sendable { case automatic, fixed, interrupted }
+    public let kbps: Int
+    public let mode: Mode
+}
+
 protocol SessionBackend: AnyObject {
     var codecByte: UInt8 { get }
     var isEnded: Bool { get }
+    var endReason: PunktfunkConnection.SessionEndReason { get }
     func nextVideo(timeoutMs: UInt32) -> AccessUnit?
     func nextAudio(timeoutMs: UInt32) -> (samples: [Float], frames: Int)?
     func nextRumble(timeoutMs: UInt32) -> (pad: UInt16, low: UInt16, high: UInt16, leftTrigger: UInt16, rightTrigger: UInt16)?
@@ -12,7 +19,7 @@ protocol SessionBackend: AnyObject {
     func sendTouchpad(pad: UInt8, finger: UInt8, active: Bool, x: UInt16, y: UInt16)
     func sendMotion(pad: UInt8, gyro: (Int16, Int16, Int16), accel: (Int16, Int16, Int16))
     func requestKeyframe()
-    var rate: (kbps: Int, automatic: Bool) { get }
+    var rate: MoonlightRateState { get }
     var wantsDecodeLatency: Bool { get }
     func reportDecode(us: UInt32)
     func holdBitrateGrowth()

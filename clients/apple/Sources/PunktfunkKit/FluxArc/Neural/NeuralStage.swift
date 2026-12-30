@@ -189,10 +189,11 @@ public final class NeuralStage: @unchecked Sendable {
         }
     }
 
-    public func submit(_ source: CVPixelBuffer, isHDR: Bool, then deliver: @escaping @Sendable (CVPixelBuffer) -> Void) {
+    public func submit(_ source: CVPixelBuffer, isHDR: Bool, enhance: Bool = true,
+                       then deliver: @escaping @Sendable (CVPixelBuffer) -> Void) {
         let started = CACurrentMediaTime()
         lock.lock()
-        guard !stopped, inFlight < 3, prepare(source, isHDR: isHDR), engine != nil,
+        guard enhance, !stopped, inFlight < 3, prepare(source, isHDR: isHDR), engine != nil,
               level > 0 || !governor.isResting(at: started), let output = output(for: source),
               let buffer = queue.makeCommandBuffer(),
               let work = encode(source, into: output, buffer: buffer, at: started)

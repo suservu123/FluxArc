@@ -1733,11 +1733,11 @@ public final class PunktfunkConnection: @unchecked Sendable {
     #if os(macOS)
     public init(
         moonlight host: MoonlightHost, app: MoonlightApp, width: UInt32, height: UInt32,
-        refreshHz: UInt32, bitrateKbps: UInt32, hevc: Bool, settings: EffectiveSettings
+        refreshHz: UInt32, settings: EffectiveSettings, resuming: Bool = false
     ) throws {
         let session = try MoonlightSession.start(
             host: host, app: app, width: Int(width), height: Int(height), fps: Int(refreshHz),
-            bitrateKbps: Int(bitrateKbps), hevc: hevc)
+            bitrateKbps: settings.bitrateKbps, hevc: settings.codec != "h264", resuming: resuming)
         backend = session
         handle = nil
         tailnetRoute = nil
@@ -2212,7 +2212,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
         }
     }
 
-    public var moonlightRate: (kbps: Int, automatic: Bool)? { backend?.rate }
+    public var moonlightRate: MoonlightRateState? { backend?.rate }
 
     public func holdBitrateGrowth() {
         if let backend { return backend.holdBitrateGrowth() }
@@ -3314,6 +3314,7 @@ public final class PunktfunkConnection: @unchecked Sendable {
     /// Read it before tearing the connection down: once `close()` has been requested this reports
     /// `.none`, which is the safe direction (the caller falls back to its normal handling).
     public var sessionEndReason: SessionEndReason {
+        if let backend { return backend.endReason }
         return withLiveHandle(or: .none) { h in
             var out: UInt8 = 0
             guard punktfunk_connection_end_reason(h, &out) == statusOK else { return .none }

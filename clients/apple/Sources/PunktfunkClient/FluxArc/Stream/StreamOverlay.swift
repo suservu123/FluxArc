@@ -309,6 +309,7 @@ struct StreamOverlay: View {
         case .rising: "Rising"
         case .reducing: "Reducing"
         case .fixed: "Fixed"
+        case .retrying: "Retrying"
         }
     }
 
@@ -316,7 +317,7 @@ struct StreamOverlay: View {
         switch readout.rate {
         case .stable, .fixed: .mint
         case .rising: .cyan
-        case .reducing: .orange
+        case .reducing, .retrying: .orange
         }
     }
 

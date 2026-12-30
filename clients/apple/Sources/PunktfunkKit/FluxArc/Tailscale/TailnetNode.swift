@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import PunktfunkShared
 import CTailscale
 
 public final class TailnetNode: @unchecked Sendable {
@@ -218,10 +219,6 @@ public final class TailnetRoute: @unchecked Sendable {
     }
 
     public static func isTailnetAddress(_ host: String) -> Bool {
-        let h = host.lowercased()
-        if h.hasSuffix(".ts.net") || h.hasSuffix(".ts.net.") { return true }
-        if h.hasPrefix("fd7a:115c:a1e0:") { return true }
-        let o = h.split(separator: ".").compactMap { UInt8($0) }
-        return o.count == 4 && o[0] == 100 && (64...127).contains(o[1])
+        HostAddress(host).isTailnet
     }
 }

@@ -48,6 +48,7 @@ struct MoonlightSheet: View {
     @State private var paired = false
     @State private var pin: String?
     @State private var busy = false
+    @State private var ending: MoonlightApp?
     @State private var problem: String?
 
     var body: some View {
@@ -75,6 +76,9 @@ struct MoonlightSheet: View {
                         }
                     }
                     .frame(maxHeight: 220)
+                    .disabled(busy)
+                    Text(verbatim: "Moonlight streams 8-bit SDR. HDR and 4:4:4 settings don't apply.")
+                        .font(.geist(11.5, relativeTo: .footnote)).foregroundStyle(.secondary)
                     HStack {
                         Button { endRunning(selected) } label: { Text(verbatim: "End running app") }
                         Button(role: .destructive) { forget(selected) } label: { Text(verbatim: "Forget host") }
@@ -94,6 +98,15 @@ struct MoonlightSheet: View {
         .dsSecondaryButton()
         .dsSheetGlass()
         .onAppear { open(host) }
+        .confirmationDialog(
+            Text(verbatim: "End \(ending?.name ?? "") on \(host)?"),
+            isPresented: Binding(get: { ending != nil }, set: { if !$0 { ending = nil } }), presenting: ending
+        ) { app in
+            Button(role: .destructive) { end(app) } label: { Text(verbatim: "End \(app.name)") }
+            Button(role: .cancel) {} label: { Text(verbatim: "Cancel") }
+        } message: { _ in
+            Text(verbatim: "The app closes on the host. Progress you haven't saved is lost.")
+        }
     }
 
     private func forget(_ host: String) {
@@ -127,12 +140,23 @@ struct MoonlightSheet: View {
     }
 
     private func endRunning(_ host: String) {
-        run(host) { try MoonlightHost(address: host).quitApp() } then: { _ in }
+        run(host) { try MoonlightHost(address: host).runningAppID() } then: { id in
+            guard let id else {
+                problem = "No app is running on \(host)."
+                return
+            }
+            ending = apps.first { $0.id == id } ?? MoonlightApp(id: id, name: "the running app")
+        }
+    }
+
+    private func end(_ app: MoonlightApp) {
+        run(host) { try MoonlightHost(address: host).quitApp(id: app.id) } then: { _ in }
     }
 
     private func run<T: Sendable>(
         _ host: String, _ work: @escaping @Sendable () throws -> T, then: @escaping @MainActor (T) -> Void
     ) {
+        guard !busy else { return }
         busy = true
         problem = nil
         Task { @MainActor in

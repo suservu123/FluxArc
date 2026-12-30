@@ -741,7 +741,7 @@ public final class StreamViewController: StreamViewControllerBase {
             guard let self else { return }
             self.wasCapturedOnResign = self.captured
             self.setCaptured(false)
-            self.streamView.releasePencil()
+            self.streamView.releaseForBackground()
         })
         // Returning to the foreground restores the capture the user had before leaving —
         // without this the mouse/keyboard stay released and nothing re-grabs them (touch
@@ -1641,14 +1641,12 @@ final class StreamLayerUIView: UIView {
     private var transformRecognizers: [UIGestureRecognizer] = []
     #endif
 
-    /// Wire touch ids per active direct UITouch; ids are reused after the touch ends.
-    private var touchIDs: [ObjectIdentifier: UInt32] = [:]
+    /// What the host still holds for this view: the wire touch id per active direct UITouch, and
+    /// the GameStream button per active indirect-pointer touch.
+    private var held = HeldContacts<ObjectIdentifier>()
     /// Live fingers that landed on a side bezel, for the passthrough dial opener
     /// ([`EdgeDial`]). Only in the `touch` model — every other model has the twist.
     private var edgeTracks: [ObjectIdentifier: EdgeTrack] = [:]
-    /// GameStream button held per active indirect-pointer touch (one click/drag session);
-    /// released when that touch ends.
-    private var pointerButtons: [ObjectIdentifier: UInt32] = [:]
     /// Touch-driven mouse for the trackpad/pointer `TouchInputMode`s (see TouchMouse.swift). In
     /// frame mode the host makes motion and scroll from the contacts, so only what
     /// `FrameMode.passes` allows goes out.
@@ -1708,6 +1706,7 @@ final class StreamLayerUIView: UIView {
     /// Release anything the touch-driven mouse holds and forget gesture state — session stop.
     /// The touch mouse resets first, while frame mode still filters what it releases.
     func resetTouchInput() {
+        releaseHeldContacts()
         touchMouse.reset()
         mutedMouse.reset()
         pencil.reset() // leaves range → the host lifts anything still inked
@@ -1723,8 +1722,19 @@ final class StreamLayerUIView: UIView {
         setSoftKeyboardVisible(false) // a stream that's gone takes its keyboard with it
     }
 
-    /// The app leaves the foreground: the Pencil leaves range, since UIKit may end no hover.
-    func releasePencil() { pencil.reset() }
+    /// The app leaves the foreground: the Pencil leaves range, since UIKit may end no hover, and
+    /// held touches and buttons go up. A finger still down sends nothing more.
+    func releaseForBackground() {
+        releaseHeldContacts()
+        pencil.reset()
+    }
+
+    private func releaseHeldContacts() {
+        let released = held.releaseAll()
+        released.touches.forEach { onTouchEvent?(.touchUp(id: $0)) }
+        released.buttons.forEach { onPointerButton?($0, false) }
+        edgeTracks.removeAll()
+    }
 
     /// The scene holds the pointer lock, where the Pencil's recognizer falls silent: a hover it
     /// started lapses unless the window renews it.
@@ -1994,7 +2004,7 @@ final class StreamLayerUIView: UIView {
             if frames.on { sendTouchpadFrame(at: touches, keep: touchMouse.holdsFingers) }
             #endif
         }
-        if touchIDs.isEmpty, touchMouse.isIdle, mutedMouse.isIdle { fingerRoute = nil }
+        if held.touches.isEmpty, touchMouse.isIdle, mutedMouse.isIdle { fingerRoute = nil }
     }
 
     #if os(iOS)
@@ -2083,20 +2093,22 @@ final class StreamLayerUIView: UIView {
 
     /// An indirect-pointer touch is a button-held click/drag session: forward its position as
     /// an absolute cursor move and its button as a mouse button (down on begin, up on end).
+    /// A press with no picture to place it on is dropped: it would click wherever the cursor was.
     private func handleIndirectPointer(_ touch: UITouch, event: UIEvent?, kind: TouchKind) {
         let key = ObjectIdentifier(touch)
         let host = hostPoint(from: touch.location(in: self))
         switch kind {
         case .down:
+            guard let host else { return }
             let button = Self.gsButton(for: event?.buttonMask ?? .primary)
-            pointerButtons[key] = button
-            if let host { onPointerMoveAbs?(host) } // place the cursor, then press
+            held.press(button, by: key)
+            onPointerMoveAbs?(host) // place the cursor, then press
             onPointerButton?(button, true)
         case .move:
             if let host { onPointerMoveAbs?(host) }
         case .up, .cancel:
             if let host { onPointerMoveAbs?(host) }
-            if let button = pointerButtons.removeValue(forKey: key) {
+            if let button = held.release(key) {
                 onPointerButton?(button, false)
             }
         }
@@ -2106,21 +2118,12 @@ final class StreamLayerUIView: UIView {
         guard onTouchEvent != nil else { return }
         for touch in touches {
             let key = ObjectIdentifier(touch)
-            let id: UInt32
-            switch kind {
-            case .down:
-                id = nextFreeID()
-                touchIDs[key] = id
-            case .move, .up, .cancel:
-                guard let known = touchIDs[key] else { continue }
-                id = known
-            }
-            if kind == .up {
-                touchIDs.removeValue(forKey: key)
-                onTouchEvent?(.touchUp(id: id))
+            if kind == .up || kind == .cancel {
+                if let id = held.endTouch(key) { onTouchEvent?(.touchUp(id: id)) }
                 continue
             }
-            guard let h = hostPoint(from: touch.location(in: self)) else { continue }
+            guard let h = hostPoint(from: touch.location(in: self)),
+                  let id = kind == .down ? held.beginTouch(key) : held.touches[key] else { continue }
             onTouchEvent?(
                 kind == .down
                     ? .touchDown(id: id, x: h.x, y: h.y, surfaceWidth: h.w, surfaceHeight: h.h)
@@ -2152,10 +2155,10 @@ final class StreamLayerUIView: UIView {
             }
             guard let (a, b) = firstCompletedPull() else { return }
             // End the pull's own contacts, by the wire ids they were given. Dropping them from
-            // `touchIDs` is also what makes the rest of this gesture invisible: `forwardTouches`
+            // `held` is also what makes the rest of this gesture invisible: `forwardTouches`
             // skips a touch it has no id for, so the later moves and the real lift send nothing.
             for key in edgeTracks.keys {
-                if let id = touchIDs.removeValue(forKey: key) {
+                if let id = held.endTouch(key) {
                     onTouchEvent?(.touchUp(id: id))
                 }
             }
@@ -2327,11 +2330,6 @@ final class StreamLayerUIView: UIView {
         return 1
     }
 
-    private func nextFreeID() -> UInt32 {
-        var id: UInt32 = 0
-        while touchIDs.values.contains(id) { id += 1 }
-        return id
-    }
     #endif
 }
 

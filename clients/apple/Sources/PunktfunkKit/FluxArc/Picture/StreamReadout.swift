@@ -2,7 +2,7 @@
 import Foundation
 
 public struct StreamReadout: Equatable, Sendable {
-    public enum Rate: Equatable, Sendable { case stable, rising, reducing, fixed }
+    public enum Rate: Equatable, Sendable { case stable, rising, reducing, fixed, retrying }
     public enum Sync: Equatable, Sendable { case off, unsupported, waiting, active }
 
     public struct Part: Equatable, Sendable, Identifiable {

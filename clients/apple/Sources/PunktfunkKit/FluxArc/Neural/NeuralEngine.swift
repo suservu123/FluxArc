@@ -4,6 +4,13 @@ import Foundation
 
 public enum NeuralNetwork: String, CaseIterable, Sendable {
     case small = "Small", ht = "HT"
+
+    var fileNames: [String] {
+        switch self {
+        case .small: ["Small.dlssmodel", "NeuralRendering-Small.dlssmodel"]
+        case .ht: ["HT.dlssmodel", "NeuralRendering.dlssmodel"]
+        }
+    }
 }
 
 public enum NeuralModels {
@@ -22,6 +29,22 @@ public enum NeuralModels {
         parts.allSatisfy { FileManager.default.fileExists(atPath: model.appending(path: $0).path) }
     }
 
+    public static var size: Int64 { size(in: folder) }
+
+    static func size(in folder: URL) -> Int64 {
+        NeuralNetwork.allCases.flatMap { network in parts.map { place(network, in: folder).appending(path: $0) } }
+            .reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+
+    public static func remove() throws { try remove(from: folder) }
+
+    static func remove(from folder: URL) throws {
+        for network in NeuralNetwork.allCases {
+            let model = place(network, in: folder)
+            if FileManager.default.fileExists(atPath: model.path) { try FileManager.default.removeItem(at: model) }
+        }
+    }
+
     public static func copy(from source: URL) throws -> Int {
         try copy(from: source, to: folder)
     }
@@ -30,13 +53,15 @@ public enum NeuralModels {
         let files = FileManager.default
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         var copied = 0
-        for network in NeuralNetwork.allCases where isWhole(place(network, in: source)) {
+        for network in NeuralNetwork.allCases {
+            let choices = network.fileNames.map { source.lastPathComponent == $0 ? source : source.appending(path: $0) }
+            guard let model = choices.first(where: isWhole) else { continue }
             let target = place(network, in: folder)
             let fresh = folder.appending(path: UUID().uuidString)
             defer { try? files.removeItem(at: fresh) }
             try files.createDirectory(at: fresh, withIntermediateDirectories: true)
             for part in parts {
-                try files.copyItem(at: place(network, in: source).appending(path: part).resolvingSymlinksInPath(),
+                try files.copyItem(at: model.appending(path: part).resolvingSymlinksInPath(),
                                    to: fresh.appending(path: part))
             }
             if files.fileExists(atPath: target.path) {

@@ -12,6 +12,8 @@ struct NeuralRow: View {
     @AppStorage(NeuralSettings.debugKey) private var debug = NeuralSettings().debugOverlay
 
     @State private var installed = NeuralStage.isInstalled
+    @State private var size = NeuralModels.size
+    @State private var removing = false
     @State private var choosing = false
     @State private var copying = false
     @State private var problem: String?
@@ -27,16 +29,32 @@ struct NeuralRow: View {
                 }
                 .padRow()
             }
-            note(installed ? summary : "The AI model is not in FluxArc yet, so this has no effect.")
+            note(installed ? summary : "This has no effect until you add the AI model yourself. FluxArc does not include it.")
             if !installed {
                 HStack {
-                    Button(copying ? "Copying…" : "Choose Model Folder…") { choosing = true }
+                    Button(copying ? "Copying…" : "Choose Model…") { choosing = true }
                         .disabled(copying)
-                    Link("Get Model (518 MB)…", destination: Self.modelGuide)
+                    Link("How to Get the Model…", destination: Self.modelGuide)
                 }
-                note("NVIDIA does not offer the model on its own. The page shows how to make it from your copy of nvngx_dlssnr.dll.")
-                if let problem { Text(problem).font(.caption).foregroundStyle(.orange) }
+                note("The model belongs to NVIDIA, so there is no download here. You have to find your own copy of "
+                    + "nvngx_dlssnr.dll, which comes with games that support DLSS 5.")
+                note("Supported versions of nvngx_dlssnr.dll:\n"
+                    + "• 310.9.16.0: all modes (recommended)\n"
+                    + "• 310.8.0.0: large model only, so Performance is heavier")
+                note("The guide turns that file into .dlssmodel files. Choose one of them, or the folder that holds them.")
             }
+            if size > 0 {
+                Button("Remove Model (\(size.formatted(.byteCount(style: .file))))…", role: .destructive) { removing = true }
+                    .disabled(copying)
+                    .confirmationDialog("Remove the FluxArc Filter model from this Mac?", isPresented: $removing) {
+                        Button("Remove Model", role: .destructive, action: remove)
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("This turns the filter off and frees \(size.formatted(.byteCount(style: .file))). "
+                            + "To use it again, choose the model again.")
+                    }
+            }
+            if let problem { Text(problem).font(.caption).foregroundStyle(.orange) }
             if mode != .off {
                 share("Filter Strength", $strength, upTo: 2)
                 note("120% is a good balance. Higher can turn skin red or orange.")
@@ -63,13 +81,26 @@ struct NeuralRow: View {
                 }.value
                 copying = false
                 installed = NeuralStage.isInstalled
+                size = NeuralModels.size
                 switch found {
                 case .failure(let error): problem = error.localizedDescription
-                case .success(0): problem = "That folder has no Small.dlssmodel or HT.dlssmodel."
+                case .success(0): problem = "No model found there. Choose a .dlssmodel file made by the guide, or the folder that holds it."
                 case .success: problem = installed ? nil : "This build of FluxArc has no AI engine inside."
                 }
             }
         }
+    }
+
+    private func remove() {
+        problem = nil
+        do {
+            try NeuralModels.remove()
+            mode = .off
+        } catch {
+            problem = error.localizedDescription
+        }
+        installed = NeuralStage.isInstalled
+        size = NeuralModels.size
     }
 
     private static let modelGuide = URL(string: "https://github.com/iamwavecut/MLX-DLSS#weights")!

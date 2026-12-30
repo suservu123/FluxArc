@@ -29,7 +29,6 @@ rm -rf "$out" && mkdir -p "$out"
 app="$out/FluxArc.app"
 ditto "$cache/xcode/Build/Products/Release/Punktfunk.app" "$app"
 strip -S "$app/Contents/MacOS/Punktfunk"
-if LC_ALL=C grep -rqa "$HOME" "$app"; then echo "error: the app still names $HOME" >&2; exit 1; fi
 set_key() { plutil -replace "$1" "$2" "$3" "$app/Contents/Info.plist"; }
 set_key CFBundleName -string FluxArc
 set_key CFBundleDisplayName -string FluxArc
@@ -46,7 +45,18 @@ for bundle in "$app"/Contents/Resources/*.bundle; do
 done
 
 # The FluxArc Filter engine, when NEURAL_ENGINE names the output of native/neural/build.sh.
-if [ -n "${NEURAL_ENGINE:-}" ]; then ditto "$NEURAL_ENGINE" "$app/Contents/Resources/Neural"; fi
+if [ -n "${NEURAL_ENGINE:-}" ]; then
+    ditto "$NEURAL_ENGINE" "$app/Contents/Resources/Neural"
+    # SwiftPM bakes the checkout path in; the replacement keeps its length.
+    LC_ALL=C perl -pi -e 's/\Q$ENV{HOME}\E/"~" . "\/" x (length($ENV{HOME}) - 1)/ge' "$app/Contents/Resources/Neural/libFluxNeural.dylib"
+fi
+if LC_ALL=C grep -rqa "$HOME" "$app"; then echo "error: the app still names $HOME" >&2; exit 1; fi
+
+# The helper that keeps AirDrop's radio off during a stream.
+radio=io.unom.punktfunk.clone.airdrop
+mkdir -p "$app/Contents/Resources/Radio" "$app/Contents/Library/LaunchDaemons"
+xcrun clang -O2 -Wall -Werror -arch arm64 -mmacosx-version-min=14.0 native/radio/radio.c -o "$app/Contents/Resources/Radio/$radio"
+ditto "native/radio/$radio.plist" "$app/Contents/Library/LaunchDaemons/$radio.plist"
 
 # A shipped binary carries the notices of what is linked into it.
 notices="$(find "$app/Contents/Resources" -name THIRD-PARTY-NOTICES.txt)"
@@ -59,6 +69,7 @@ for part in "$sparkle"/Versions/B/XPCServices/*.xpc "$sparkle/Versions/B/Updater
     codesign --force --sign "$sign_id" --preserve-metadata=entitlements "$part"
 done
 find "$app/Contents" \( -name '*.appex' -o -name '*.dylib' \) -prune -exec codesign --force --sign "$sign_id" {} \;
+codesign --force --sign "$sign_id" --identifier "$radio" "$app/Contents/Resources/Radio/$radio"
 codesign --force --sign "$sign_id" --entitlements release.entitlements "$app"
 codesign --verify --deep --strict "$app"
 

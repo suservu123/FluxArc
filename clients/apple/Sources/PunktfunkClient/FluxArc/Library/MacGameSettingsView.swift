@@ -31,6 +31,11 @@ struct MacGameSettingsView: View {
         return sizes
     }
 
+    private func fits(_ upscaler: Upscaler) -> Bool {
+        upscaler.fitsHere(width: draft.resolution?.width, height: draft.resolution?.height,
+                          hz: draft.refreshHz.map { Int($0) })
+    }
+
     private func strengthPicker(_ title: String, _ value: Binding<Double?>, _ steps: [Double]) -> some View {
         Picker(title, selection: value) {
             Text("Inherit").tag(Double?.none)
@@ -47,9 +52,13 @@ struct MacGameSettingsView: View {
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Form {
                 Section {
-                    Picker("Upscaler", selection: $draft.upscaler) {
+                    Picker("Upscaler", selection: Binding(
+                        get: { draft.upscaler },
+                        set: { if $0.flatMap(Upscaler.init).map(fits) ?? true { draft.upscaler = $0 } })) {
                         Text("Inherit").tag(String?.none)
-                        ForEach(Upscaler.allCases, id: \.rawValue) { Text($0.label).tag(Optional($0.rawValue)) }
+                        ForEach(Upscaler.allCases, id: \.rawValue) {
+                            Text($0.label(fits: fits($0))).tag(Optional($0.rawValue)).selectionDisabled(!fits($0))
+                        }
                     }
                     strengthPicker("Sharpness", $draft.sharpness, [0, 0.25, 0.5, 0.75, 1])
                     Picker("Variable refresh on this display", selection: $draft.allowVRR) {

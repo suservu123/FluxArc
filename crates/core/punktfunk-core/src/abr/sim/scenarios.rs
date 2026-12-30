@@ -843,6 +843,98 @@ pub(super) fn lan_lone_dead_frame() -> Scenario {
     s
 }
 
+/// A busy public Wi-Fi at 60 Hz, eight recorded minutes: collisions take one to four
+/// frames at a time off a link with room to spare, and twice the air really fills. The
+/// first must not cost the rate, the second must.
+pub(super) fn wifi_crowded() -> Scenario {
+    let mut s = wifi_good();
+    s.name = "wifi_crowded";
+    s.seed = 0x7A_5201;
+    s.duration_ms = 481_000;
+    s.link.capacity = vec![
+        (0, 330_000),
+        (266_000, 60_000),
+        (272_000, 330_000),
+        (285_000, 60_000),
+        (288_000, 330_000),
+    ];
+    s.link.wander_pct = 10;
+    s.link.wander_ms = 5_000;
+    s.link.stall_every_ms = 0;
+    s.sessions[0].host.fps = 60;
+    s.sessions[0].client.refresh_hz = 60;
+    s.sessions[0].client.dead_at_ms = vec![
+        10_000, 13_000, 18_000, 19_000, 62_000, 68_000, 68_300, 69_000, 69_300, 69_600, 69_900,
+        152_000, 160_000, 161_000, 164_000, 167_000, 167_300, 168_000, 168_300, 172_000, 209_000,
+        214_000, 218_000, 231_000, 231_300, 231_600, 231_900, 232_000, 232_300, 397_000, 400_000,
+        400_300, 410_000, 410_300, 412_000, 423_000, 424_000, 430_000, 430_300, 474_000,
+    ];
+    s.blip_at_ms = None;
+    s
+}
+
+/// `wifi_crowded` at 120 Hz: the same air, with the losses at the same times.
+pub(super) fn wifi_crowded_120() -> Scenario {
+    let mut s = wifi_crowded();
+    s.name = "wifi_crowded_120";
+    s.sessions[0].host.fps = 120;
+    s.sessions[0].client.refresh_hz = 120;
+    s
+}
+
+/// Wi-Fi at 120 Hz where the air jitters, stalls and drops runs of shards, then really fills
+/// for ten seconds.
+pub(super) fn wifi_bursts_120() -> Scenario {
+    let mut s = wifi_crowded_120();
+    s.name = "wifi_bursts_120";
+    s.seed = 0x7A_5202;
+    s.duration_ms = 240_000;
+    s.link.capacity = vec![(0, 330_000), (120_000, 60_000), (130_000, 330_000)];
+    s.link.wander_pct = 30;
+    s.link.wander_ms = 200;
+    s.link.stall_every_ms = 12_000;
+    s.link.stall_ms = 60;
+    s.link.burst_in_ppm = 1_000;
+    s.link.burst_out_ppm = 300_000;
+    s.link.burst_shards = 24;
+    s.sessions[0].client.dead_at_ms = vec![];
+    s
+}
+
+/// A stream through a relay: a long, narrow and slightly lossy path at 120 Hz.
+pub(super) fn relay_120() -> Scenario {
+    let mut s = wifi_bursts_120();
+    s.name = "relay_120";
+    s.seed = 0x7A_5203;
+    s.link = LinkCfg {
+        capacity: vec![(0, 40_000)],
+        wander_pct: 20,
+        wander_ms: 1_000,
+        base_delay_ms: 45,
+        buffer_ms: 120,
+        loss_ppm: 1_000,
+        ..LinkCfg::default()
+    };
+    s.achievable_kbps = 30_000;
+    s
+}
+
+/// Wi-Fi to a phone hotspot and back at 120 Hz, dark for a second at each change.
+pub(super) fn handoff_120() -> Scenario {
+    let mut s = wifi_bursts_120();
+    s.name = "handoff_120";
+    s.seed = 0x7A_5204;
+    s.link = LinkCfg {
+        capacity: vec![(0, 330_000), (60_000, 35_000), (160_000, 330_000)],
+        wander_pct: 10,
+        wander_ms: 1_000,
+        base_delay_ms: 6,
+        hiccups: vec![(60_000, 1_000), (160_000, 1_000)],
+        ..LinkCfg::default()
+    };
+    s
+}
+
 /// 1 GbE at both ports under a 1080p60 stream: the ramp stops at what the stream needs,
 /// and the ports say the link is 1 Gbit/s before and after it.
 pub(super) fn lan_1g_two_ports() -> Scenario {
@@ -2081,6 +2173,11 @@ pub(super) fn all() -> Vec<Scenario> {
         lan_1g_two_ports(),
         lan_lone_dead_frame(),
         wifi_good(),
+        wifi_crowded(),
+        wifi_crowded_120(),
+        wifi_bursts_120(),
+        relay_120(),
+        handoff_120(),
         wifi_tv(),
         wan_wg_12(0x7A_5500, 180_000),
         lte_variable(),
@@ -3236,38 +3333,15 @@ mod tests {
         );
     }
 
-    /// Content that slows without going still is not the link falling short.
-    /// A burst inside a frame-rate dip costs the blind ×0.7 step a burst costs
-    /// anywhere, not a cut to what the slowed content delivered, and marks no
-    /// wall. Inside a menu that fills a fifth of each frame it costs nothing:
-    /// a cut would not make those frames smaller.
+    /// Content that slows without going still is not the link falling short. A burst inside a
+    /// frame-rate dip silences the wire with no queue behind it, and a menu that fills a fifth
+    /// of each frame would not shrink with the rate: neither costs a cut.
     #[test]
     fn content_that_slows_is_not_short_of_offered() {
-        let menu = run(&with_ramp(wifi_menu_fill()));
-        assert!(menu.cuts().is_empty(), "the menu took a cut");
-        let r = run(&with_ramp(wifi_fps_dip()));
-        let cut = r.cuts()[0];
-        assert!(
-            cut.t_ms > 40_000,
-            "the burst's cut, not one at {} ms",
-            cut.t_ms
-        );
-        let at = cut.cut_from_kbps.unwrap();
-        let next = r.windows[0]
-            .iter()
-            .find(|w| w.t_ms > cut.t_ms)
-            .expect("a window after the cut");
-        assert_eq!(
-            next.rate_kbps,
-            at * 7 / 10,
-            "the blind step at {} ms",
-            cut.t_ms
-        );
-        let before = r.windows[0]
-            .iter()
-            .find(|w| w.t_ms + 750 >= cut.t_ms)
-            .unwrap();
-        assert_eq!(cut.link_mark_kbps, before.link_mark_kbps);
+        for (name, scenario) in [("menu", wifi_menu_fill()), ("dip", wifi_fps_dip())] {
+            let r = run(&with_ramp(scenario));
+            assert!(r.cuts().is_empty(), "the {name} took a cut");
+        }
     }
 
     /// The user's Wi-Fi, 2026-12-27: a quarter second of silence every three, on a link that
@@ -3285,6 +3359,29 @@ mod tests {
                 "{stall_ms} ms pauses: {} cuts, ends at {last} kbps",
                 r.cuts().len()
             );
+        }
+    }
+
+    /// A radio shared with a nearby device: silences seconds apart, with lone packets lost
+    /// between them. Only a link that cannot carry the rate may take it down.
+    #[test]
+    fn loss_between_air_pauses_cuts_only_on_a_full_link() {
+        for every_ms in [1_050, 1_500, 3_000, 4_500] {
+            for (capacity, holds) in [(400_000, true), (20_000, false)] {
+                let mut s = wifi_good();
+                s.link.stall_every_ms = every_ms;
+                s.link.stall_ms = 180;
+                s.link.loss_ppm = 1_500;
+                s.link.capacity = vec![(0, 400_000), (30_000, capacity)];
+                s.blip_at_ms = None;
+                let r = run(&with_ramp(s));
+                let last = r.windows[0].last().unwrap().rate_kbps;
+                assert_eq!(
+                    last > 60_000,
+                    holds,
+                    "every {every_ms} ms at {capacity}: ends at {last} kbps"
+                );
+            }
         }
     }
 

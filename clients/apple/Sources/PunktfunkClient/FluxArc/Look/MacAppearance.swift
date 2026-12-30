@@ -70,6 +70,17 @@ struct AppearanceSection: View {
     @AppStorage("clone.accent") private var accent = MacAccent.iris
     @AppStorage("fluxarc.holiday") private var holiday = ShownTheme.none
     @AppStorage("fluxarc.holidayAuto") private var holidayAuto = true
+    private var shown = ShownTheme()
+
+    private var shownHoliday: Binding<String> {
+        Binding {
+            shown.holiday?.rawValue ?? ShownTheme.none
+        } set: { name in
+            holiday = name
+            if name == ShownTheme.none, HolidayClock.shared.today != nil { holidayAuto = false }
+        }
+    }
+
     var body: some View {
         Section("Appearance") {
             Picker("Theme", selection: $theme) {
@@ -82,7 +93,7 @@ struct AppearanceSection: View {
                         .font(.geist(11.5, relativeTo: .footnote)).foregroundStyle(.secondary)
                 }
             }.settingBadge("calendar", .red)
-            Picker(selection: $holiday) {
+            Picker(selection: shownHoliday) {
                 Text(ShownTheme.none).tag(ShownTheme.none)
                 Divider()
                 ForEach(Holiday.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }

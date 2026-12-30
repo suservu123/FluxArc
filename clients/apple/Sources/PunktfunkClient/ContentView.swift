@@ -178,6 +178,9 @@ struct ContentView: View {
             // Full Keyboard Access is noticed here, before any stream (`FullKeyboardAccessProbe`).
             .background { FullKeyboardAccessProbe() }
             #endif
+            #if os(macOS)
+            .modifier(AirDropPermissionAsk(idle: model.phase == .idle))
+            #endif
             // Informational deep-link outcome (unknown host, a refused preset, already
             // streaming). Not an error.
             .alert(L10n.linkRefusedTitle, isPresented: deepLinkNoticePresented) {
@@ -538,6 +541,11 @@ struct ContentView: View {
             toggleLive: {
                 #if os(macOS)
                 LiveStatus.shared.toggle(model.connection)
+                #endif
+            },
+            toggleFilter: {
+                #if os(macOS)
+                model.connection?.neural?.toggle()
                 #endif
             },
             splitScreen: sides.bridge == nil ? nil : { [sides] in sides.openMap(for: .keyboard) })

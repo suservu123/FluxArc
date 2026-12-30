@@ -92,6 +92,36 @@ final class NeuralTests: XCTestCase {
         XCTAssertEqual(try NeuralModels.copy(from: source, to: target), 1)
         XCTAssertEqual(try String(contentsOf: weights, encoding: .utf8), "two")
         XCTAssertEqual(try files.contentsOfDirectory(atPath: target.path), ["Small.dlssmodel"])
+        let single = root.appending(path: "single")
+        XCTAssertEqual(try NeuralModels.copy(from: NeuralModels.place(.small, in: source), to: single), 1)
+        XCTAssertTrue(NeuralModels.isWhole(NeuralModels.place(.small, in: single)))
+        XCTAssertEqual(try NeuralModels.copy(from: NeuralModels.place(.ht, in: source), to: single), 0)
+
+        let guide = root.appending(path: "guide"), fromGuide = root.appending(path: "fromGuide")
+        for name in ["NeuralRendering.dlssmodel", "NeuralRendering-Small.dlssmodel"] {
+            try files.createDirectory(at: guide, withIntermediateDirectories: true)
+            try files.copyItem(at: NeuralModels.place(.small, in: source), to: guide.appending(path: name))
+        }
+        XCTAssertEqual(try NeuralModels.copy(from: guide, to: fromGuide), 2)
+        XCTAssertTrue(NeuralNetwork.allCases.allSatisfy { NeuralModels.isWhole(NeuralModels.place($0, in: fromGuide)) })
+    }
+
+    func testRemovingTheModelsLeavesOtherFilesAlone() throws {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? files.removeItem(at: folder) }
+        XCTAssertEqual(NeuralModels.size(in: folder), 0)
+        XCTAssertNoThrow(try NeuralModels.remove(from: folder))
+        for network in NeuralNetwork.allCases {
+            let model = NeuralModels.place(network, in: folder)
+            try files.createDirectory(at: model, withIntermediateDirectories: true)
+            for part in NeuralModels.parts { try Data("four".utf8).write(to: model.appending(path: part)) }
+        }
+        try Data("mine".utf8).write(to: folder.appending(path: "notes.txt"))
+        XCTAssertEqual(NeuralModels.size(in: folder), 16)
+        try NeuralModels.remove(from: folder)
+        XCTAssertEqual(NeuralModels.size(in: folder), 0)
+        XCTAssertEqual(try files.contentsOfDirectory(atPath: folder.path), ["notes.txt"])
     }
 
     func testRegionStaysInsideThePictureAndHoldsStill() {
@@ -117,6 +147,26 @@ final class NeuralTests: XCTestCase {
     func testEveryKernelBuildsForEveryPictureKind() throws {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         XCTAssertEqual(NeuralStage.brokenKinds(on: device), [])
+    }
+
+    func testTheShortcutTurnsTheFilterOffAndBackToItsMode() throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let name = "neural-toggle-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        for (start, back) in [(NeuralMode.quality, NeuralMode.quality), (.off, .auto)] {
+            var settings = NeuralSettings()
+            settings.mode = start
+            let gate = NeuralGate()
+            gate.open(device: device, settings: settings, hz: 60)
+            if start == .off { gate.toggle(remembering: defaults) }
+            gate.toggle(remembering: defaults)
+            XCTAssertEqual(NeuralSettings.stored(defaults).mode, .off)
+            XCTAssertNil(gate.reading(over: 1))
+            gate.toggle(remembering: defaults)
+            XCTAssertEqual(NeuralSettings.stored(defaults).mode, back)
+            XCTAssertNotNil(gate.reading(over: 1))
+        }
     }
 
     func testWithoutAModelFramesPassThroughUntouched() throws {

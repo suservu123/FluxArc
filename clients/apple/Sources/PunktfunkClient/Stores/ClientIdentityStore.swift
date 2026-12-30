@@ -132,7 +132,9 @@ final class ClientIdentityStore: @unchecked Sendable {
     }
 
     private func copyStored() -> ReadResult {
-        if localBuild { return read(dataProtection: false) }
+        #if os(macOS)
+        if localBuild { return copySealed() }
+        #endif
         let result = read(dataProtection: true)
         // No entitlement (ad-hoc / unsigned build): the data-protection keychain is
         // unavailable — read the legacy file keychain instead.
@@ -151,6 +153,36 @@ final class ClientIdentityStore: @unchecked Sendable {
         }
         return result
     }
+
+    #if os(macOS)
+    private func copySealed() -> ReadResult {
+        do {
+            if let data = try SealedStore.shared.read(account) {
+                guard let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return .corrupt }
+                return .found(ClientIdentity(certPEM: stored.certPEM, keyPEM: stored.keyPEM))
+            }
+        } catch {
+            Self.log.error("open sealed \(self.account, privacy: .public): \(error, privacy: .public)")
+            return .corrupt
+        }
+        let old = read(dataProtection: false)
+        if case .found(let identity) = old { _ = add(identity) }
+        return old
+    }
+
+    private func seal(_ data: Data) -> OSStatus {
+        do {
+            try SealedStore.shared.write(data, account)
+            Self.log.info("sealed \(self.account, privacy: .public)")
+            return errSecSuccess
+        } catch {
+            Self.log.error("seal \(self.account, privacy: .public): \(error, privacy: .public)")
+            var item = query(dataProtection: false)
+            item[kSecValueData as String] = data
+            return SecItemAdd(item as CFDictionary, nil)
+        }
+    }
+    #endif
 
     private func read(dataProtection: Bool) -> ReadResult {
         var lookup = query(dataProtection: dataProtection)
@@ -175,11 +207,9 @@ final class ClientIdentityStore: @unchecked Sendable {
         guard let data = try? JSONEncoder().encode(
             Stored(certPEM: identity.certPEM, keyPEM: identity.keyPEM))
         else { return errSecParam }
-        if localBuild {
-            var item = query(dataProtection: false)
-            item[kSecValueData as String] = data
-            return SecItemAdd(item as CFDictionary, nil)
-        }
+        #if os(macOS)
+        if localBuild { return seal(data) }
+        #endif
         var add = query(dataProtection: true)
         add[kSecValueData as String] = data
         // After-first-unlock so a background reconnect can still read it, THIS DEVICE ONLY so it

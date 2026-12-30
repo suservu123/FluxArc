@@ -15,10 +15,13 @@ struct UpscaleRow: View {
     @AppStorage(Upscaler.key) private var upscaler = Upscaler.metalFX
 
     private var quality: UpscaleQuality { UpscaleQuality(rawValue: raw) ?? .off }
-    private var modelNote: String {
-        let rate = hz > 0 ? hz : NSScreen.main?.maximumFramesPerSecond ?? 60
-        return rate > 60 ? "At \(rate) Hz it runs the lighter model. Pick 60 Hz for the best picture."
-            : "At \(rate) Hz it runs the best model."
+    private func fits(_ choice: Upscaler) -> Bool { choice.fitsHere(width: width, height: height, hz: hz) }
+    private func note(_ choice: Upscaler) -> String {
+        switch choice {
+        case .metalFX: "Apple's upscaler, the lightest on the GPU. SDR and HDR."
+        case .anime4K: "The best model: cleanest edges, uses the most GPU. SDR, 10-bit and HDR."
+        case .anime4KS: "The lighter model, for high refresh rates. SDR, 10-bit and HDR."
+        }
     }
 
     var body: some View {
@@ -28,15 +31,20 @@ struct UpscaleRow: View {
             }
             .padRow()
             if quality != .off {
-                Picker("Upscaler", selection: $upscaler) {
-                    ForEach(Upscaler.allCases, id: \.self) { Text($0.label).tag($0) }
+                let shown = fits(upscaler) ? upscaler : .metalFX
+                Picker("Upscaler", selection: Binding(get: { shown }, set: { if fits($0) { upscaler = $0 } })) {
+                    ForEach(Upscaler.allCases, id: \.self) {
+                        Text($0.label(fits: fits($0))).tag($0).selectionDisabled(!fits($0))
+                    }
                 }
                 .padRow()
                 .padding(.top, 8)
-                Text(upscaler == .metalFX
-                    ? "Apple's upscaler, the lightest on the GPU. SDR and HDR."
-                    : "Cleaner edges, uses more GPU than MetalFX. SDR, 10-bit and HDR. " + modelNote)
+                Text(note(shown))
                     .font(.caption).foregroundStyle(.secondary)
+                if !fits(.anime4K) {
+                    Text("Anime4K is locked at 4K above 60 Hz. Set Refresh rate to 60 Hz to use it, or pick Anime4K S.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Slider(value: $sharpness, in: 0...1) {
                     Text("Sharpness · \(Int((sharpness * 100).rounded()))%")
                 }
@@ -69,20 +77,43 @@ struct UpscaleRow: View {
     }
 
     private var dimensions: (String, String) {
-        let screen = NSScreen.main
-        let scale = screen?.backingScaleFactor ?? 2
-        let native = (
-            width: Int((screen?.frame.width ?? 1512) * scale),
-            height: Int((screen?.frame.height ?? 982) * scale), hz: 60)
         var e = EffectiveSettings(defaults: .standard)
         e.renderScale = renderScale
         e.upscaleFactor = quality.factor
-        let out = RenderScale.apply(
-            baseWidth: width == 0 ? native.width : width,
-            baseHeight: height == 0 ? native.height : height, scale: renderScale, maxDimension: 8192)
-        let stream = e.streamMode(native: native)
+        let out = Upscaler.outputSize(width: width, height: height)
+        let stream = e.streamMode(native: Upscaler.screenSize)
         return ("\(stream.width) × \(stream.height)", "\(out.width) × \(out.height)")
     }
+}
+
+@MainActor
+extension Upscaler {
+    static var screenSize: (width: Int, height: Int, hz: Int) {
+        let screen = NSScreen.main
+        let scale = screen?.backingScaleFactor ?? 2
+        return (Int((screen?.frame.width ?? 1512) * scale), Int((screen?.frame.height ?? 982) * scale), 60)
+    }
+
+    static func outputSize(width: Int, height: Int) -> (width: Int, height: Int) {
+        let defaults = UserDefaults.standard
+        let fixed = !defaults.bool(forKey: DefaultsKey.matchWindow)
+        let out = RenderScale.apply(
+            baseWidth: fixed && width > 0 ? width : screenSize.width,
+            baseHeight: fixed && height > 0 ? height : screenSize.height,
+            scale: defaults.object(forKey: DefaultsKey.renderScale) as? Double ?? 1, maxDimension: 8192)
+        return (Int(out.width), Int(out.height))
+    }
+
+    func fitsHere(width: Int? = nil, height: Int? = nil, hz: Int? = nil) -> Bool {
+        let defaults = UserDefaults.standard
+        let out = Self.outputSize(width: width ?? defaults.integer(forKey: DefaultsKey.streamWidth),
+                                  height: height ?? defaults.integer(forKey: DefaultsKey.streamHeight))
+        let rate = hz ?? defaults.integer(forKey: DefaultsKey.streamHz)
+        return fits(width: out.width, height: out.height,
+                    hz: Double(rate > 0 ? rate : NSScreen.main?.maximumFramesPerSecond ?? 60))
+    }
+
+    func label(fits: Bool) -> String { fits ? label : "\(label) (60 Hz only at 4K)" }
 }
 
 struct LowLatencyRow: View {

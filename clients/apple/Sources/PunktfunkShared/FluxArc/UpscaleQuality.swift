@@ -1,7 +1,7 @@
 import Foundation
 
 public enum Upscaler: String, CaseIterable, Sendable {
-    case metalFX, anime4K
+    case metalFX, anime4K, anime4KS
 
     public static let key = "fluxarc.upscaler"
 
@@ -9,11 +9,16 @@ public enum Upscaler: String, CaseIterable, Sendable {
         switch self {
         case .metalFX: "MetalFX"
         case .anime4K: "Anime4K"
+        case .anime4KS: "Anime4K S"
         }
     }
 
     public static func stored(_ defaults: UserDefaults = .standard) -> Upscaler {
         defaults.string(forKey: key).flatMap(Upscaler.init) ?? .metalFX
+    }
+
+    public func fits(width: Int, height: Int, hz: Double) -> Bool {
+        self != .anime4K || hz <= 60.5 || width * height <= 6_000_000
     }
 
     public static let sharpnessKey = "fluxarc.sharpness"

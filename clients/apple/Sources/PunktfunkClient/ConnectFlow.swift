@@ -421,16 +421,14 @@ struct ConnectFlow {
             }
             #if os(macOS)
             var overrides = overrides
-            let defaults = UserDefaults.standard
-            let network = defaults.string(forKey: "clone.networkPolicy").flatMap(NetworkPolicy.init(rawValue:)) ?? .inherited
-            network.apply(to: &effective, tailnet: HostRoute.of(host.address) == .tailnet)
-            effective.inheritedLive = effective.live
-            let local = MacGameOverrides.apply(to: &effective, hostID: host.id, gameID: launchID)
-            if local.resolution != nil {
-                overrides?.lines = nil
-                if local.upscale == nil { effective.upscaleQuality = .off }
+            SessionPolicy.apply(to: &effective, address: host.address) { effective in
+                let local = MacGameOverrides.apply(to: &effective, hostID: host.id, gameID: launchID)
+                if local.resolution != nil {
+                    overrides?.lines = nil
+                    if local.upscale == nil { effective.upscaleQuality = .off }
+                }
+                return local.competitive
             }
-            if local.competitive ?? defaults.bool(forKey: "clone.competitive") { effective.prioritizeInput() }
             #endif
             model.connect(
                 to: host,

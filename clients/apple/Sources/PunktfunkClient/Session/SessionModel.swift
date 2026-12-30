@@ -243,6 +243,9 @@ final class SessionModel: ObservableObject {
         /// When that host first refused; nil until it has.
         var wakeSince: ContinuousClock.Instant?
         var mode: (width: UInt32, height: UInt32, hz: UInt32)?
+        #if os(macOS)
+        var moonlight: (host: MoonlightHost, app: MoonlightApp)?
+        #endif
     }
     /// The last connect's arguments.
     private var lastDial: Redial?
@@ -813,13 +816,23 @@ final class SessionModel: ObservableObject {
     /// live, blurred stream (rule 3a); any other is closed and refused (rule 3b), and the caller
     /// routes it to pairing.
     #if os(macOS)
-    func connectMoonlight(to moonlight: MoonlightHost, app: MoonlightApp, effective: EffectiveSettings) {
+    func connectMoonlight(
+        to moonlight: MoonlightHost, app: MoonlightApp, effective: EffectiveSettings, budget: RedialBudget? = nil
+    ) {
         guard phase == .idle else { return }
         connectSeq += 1
         let attempt = connectSeq
         let host = StoredHost(name: "\(app.name) · \(moonlight.address)", address: moonlight.address)
-        lastDial = nil
-        redial = nil
+        var effective = effective
+        if budget == nil {
+            resumeWait?.cancel()
+            resumeWait = nil
+            redial = nil
+            SessionPolicy.apply(to: &effective, address: moonlight.address)
+        }
+        lastDial = Redial(
+            host: host, effective: effective, gamepad: .auto, overrides: nil, launchID: nil, profileID: nil,
+            shelf: nil, budget: budget ?? RedialBudget(), moonlight: (moonlight, app))
         phase = .connecting
         activeHost = host
         launchedTitleID = nil
@@ -830,12 +843,12 @@ final class SessionModel: ObservableObject {
         hostOverrides = false
         statsVerbosity = StatsVerbosity(rawValue: effective.statsVerbosity) ?? .normal
         let mode = effective.streamMode(native: NativeDisplay.mode)
+        let settings = effective, resuming = budget != nil
         Task.detached(priority: .userInitiated) {
             let result = Result {
                 try PunktfunkConnection(
                     moonlight: moonlight, app: app, width: mode.width, height: mode.height,
-                    refreshHz: mode.hz, bitrateKbps: UInt32(clamping: effective.bitrateKbps),
-                    hevc: effective.codec != "h264", settings: effective)
+                    refreshHz: mode.hz, settings: settings, resuming: resuming)
             }
             await MainActor.run { [weak self] in
                 guard let self, self.connectSeq == attempt, self.phase == .connecting else {
@@ -848,7 +861,12 @@ final class SessionModel: ObservableObject {
                 case let .failure(error):
                     self.phase = .idle
                     self.activeHost = nil
-                    self.errorMessage = error.localizedDescription
+                    if let plan = self.redial, plan.moonlight != nil, (error as? MoonlightError)?.kind != .final {
+                        self.redialAfterLoss(plan)
+                    } else {
+                        self.redial = nil
+                        self.errorMessage = error.localizedDescription
+                    }
                 }
             }
         }
@@ -1346,6 +1364,11 @@ final class SessionModel: ObservableObject {
                 self.endLossRecovery(plan)
                 return
             }
+            if let moonlight = plan.moonlight {
+                self.connectMoonlight(
+                    to: moonlight.host, app: moonlight.app, effective: plan.effective, budget: plan.budget)
+                return
+            }
             #endif
             self.connect(
                 to: plan.host.redialed(
@@ -1537,6 +1560,10 @@ final class SessionModel: ObservableObject {
         if UserDefaults.standard.object(forKey: "fluxarc.boost") as? Bool ?? true {
             let boost = FluxBoost(bridge: conn.usesTailnetBridge)
             resources.add(boost, stop: boost.stop)
+        }
+        if UserDefaults.standard.bool(forKey: AirRadio.settingKey), let address = activeHost?.address {
+            let radio = AirRadio(address: address, bridged: conn.usesTailnetBridge)
+            resources.add(radio, stop: radio.stop)
         }
         if let host = activeHost?.id {
             let watch = Task { @MainActor [weak conn] in
@@ -1811,10 +1838,11 @@ final class SessionModel: ObservableObject {
             (r.input, r.rttMs) = (conn.drainInput() ?? measured.input, n.rttMs)
             r.lowLatency = conn.stages.lowLatency
         } else {
-            let rate = conn.moonlightRate ?? (0, false)
-            r.targetMbps = Double(rate.kbps) / 1000
+            let rate = conn.moonlightRate
+            r.targetMbps = Double(rate?.kbps ?? 0) / 1000
             targets = Array(targets.suffix(3)) + [r.targetMbps]
-            r.rate = StreamReadout.rate(targets: targets, automatic: rate.automatic)
+            r.rate = rate?.mode == .interrupted
+                ? .retrying : StreamReadout.rate(targets: targets, automatic: rate?.mode == .automatic)
             (r.stages.decode, r.stages.display) = (window?.decode ?? 0, window?.display ?? 0)
         }
         r.thermal = ProcessInfo.processInfo.thermalState

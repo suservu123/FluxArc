@@ -23,6 +23,33 @@ final class FluxPolicyTests: XCTestCase {
         XCTAssertEqual(saved.upscaleQuality, .performance)
     }
 
+    #if os(macOS)
+    func testEverySessionStartReadsTheSameSavedPolicy() throws {
+        let name = "fluxarc.policy.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        func started(_ policy: NetworkPolicy?, _ address: String, game: Bool? = nil) -> EffectiveSettings {
+            defaults.set(policy?.rawValue, forKey: "clone.networkPolicy")
+            var settings = EffectiveSettings()
+            (settings.bitrateKbps, settings.hdrEnabled) = (80_000, true)
+            SessionPolicy.apply(to: &settings, address: address, defaults: defaults) { _ in game }
+            return settings
+        }
+        XCTAssertEqual(started(nil, "100.100.1.2").bitrateKbps, 80_000)
+        XCTAssertEqual(started(.inherited, "192.168.1.20").bitrateKbps, 80_000)
+        XCTAssertEqual(started(.adaptive, "192.168.1.20").bitrateKbps, 0)
+        XCTAssertEqual(started(.remote, "192.168.1.20").bitrateKbps, 80_000)
+        XCTAssertEqual(started(.remote, "pc.tail1234.ts.net").bitrateKbps, 0)
+        XCTAssertEqual(started(.remote, "fd-host.example.org").bitrateKbps, 80_000)
+        defaults.set(true, forKey: "clone.competitive")
+        let fast = started(.inherited, "192.168.1.20")
+        XCTAssertEqual([fast.bitrateKbps, fast.smoothBuffer], [0, 0])
+        XCTAssertFalse(fast.hdrEnabled || fast.vsync)
+        XCTAssertEqual(fast.presentPriority, "latency")
+        XCTAssertEqual(started(.inherited, "192.168.1.20", game: false).bitrateKbps, 80_000)
+    }
+    #endif
+
     func testBudgetRecoversWithoutChangingStreamSize() {
         XCTAssertEqual(UpscaleQuality(rawValue: "smart"), .performance)
         XCTAssertEqual(UpscaleQuality(rawValue: "vsr"), .performance)

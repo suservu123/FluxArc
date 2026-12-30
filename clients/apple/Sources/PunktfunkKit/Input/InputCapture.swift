@@ -388,6 +388,9 @@ public final class InputCapture {
             if self.forwarding, flags == [.control, .command], event.keyCode == 3 /* F */ {
                 return take(0x46, self.onToggleFullscreen) // VK_F
             }
+            if self.forwarding, flags == [.control, .option, .shift], event.keyCode == 3 {
+                return take(0x46) { self.connection.neural?.toggle() }
+            }
             return event
         }
         #endif

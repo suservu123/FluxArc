@@ -35,6 +35,7 @@ struct SessionFocus {
     var toggleQuickActions: () -> Void
     var disconnect: () -> Void
     var toggleLive: () -> Void = {}
+    var toggleFilter: () -> Void = {}
     /// Opens the map of the window's sides for the keyboard. Nil where the device offers one side.
     var splitScreen: (() -> Void)?
 }
@@ -117,6 +118,9 @@ struct StreamCommands: Commands {
             }
             #endif
             #if os(macOS)
+            Button("Toggle FluxArc Filter") { session?.toggleFilter() }
+                .keyboardShortcut(chord("f"))
+                .disabled(session?.isStreaming != true)
             Button("Live Panel") { LivePanelWindow.shared.toggle() }
             Button(live.isOn ? "End Live" : "Go Live") { session?.toggleLive() }
                 .disabled(session?.isStreaming != true)

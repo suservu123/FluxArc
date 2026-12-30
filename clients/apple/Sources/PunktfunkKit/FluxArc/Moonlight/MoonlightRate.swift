@@ -24,7 +24,8 @@ struct MoonlightRatePlan: Equatable {
 }
 
 final class MoonlightRate: @unchecked Sendable {
-    typealias Ask = @Sendable (Int) -> Int?
+    enum Answer: Equatable { case granted(Int), unsupported, unanswered }
+    typealias Ask = @Sendable (Int) -> Answer
 
     private let queue = DispatchQueue(label: "fluxarc.moonlight.rate", qos: .utility)
     private let lock = NSLock()
@@ -36,7 +37,8 @@ final class MoonlightRate: @unchecked Sendable {
     private var timer: DispatchSourceTimer?
     private var totals = PunktfunkRateTotals()
     private var last = RTP_VIDEO_STATS()
-    private var tries = 0, failures = 0
+    private var refusals = 0, silences = 0
+    private var askAgain = DispatchTime.now()
     private var decode: (sum: UInt64, count: UInt32) = (0, 0)
     private var kbps: Int
     private var stopped = false
@@ -50,7 +52,12 @@ final class MoonlightRate: @unchecked Sendable {
 
     deinit { if let driver { punktfunk_rate_free(driver) } }
 
-    var now: (kbps: Int, automatic: Bool) { lock.withLock { (kbps, driver != nil) } }
+    var now: MoonlightRateState {
+        lock.withLock {
+            MoonlightRateState(
+                kbps: kbps, mode: silences > 0 ? .interrupted : driver == nil ? .fixed : .automatic)
+        }
+    }
 
     func start() {
         queue.async { [weak self] in self?.offer() }
@@ -81,9 +88,9 @@ final class MoonlightRate: @unchecked Sendable {
 
     private func offer() {
         guard !lock.withLock({ stopped }) else { return }
-        tries += 1
-        guard let granted = ask(plan.startKbps) else {
-            if tries < 3 { queue.asyncAfter(deadline: .now() + 1) { [weak self] in self?.offer() } }
+        guard case let .granted(granted) = hear(ask(plan.startKbps)) else {
+            guard lock.withLock({ refusals < 3 }) else { return }
+            queue.asyncAfter(deadline: lock.withLock { askAgain }) { [weak self] in self?.offer() }
             return
         }
         lock.withLock {
@@ -110,16 +117,34 @@ final class MoonlightRate: @unchecked Sendable {
             return punktfunk_rate_tick(driver, &totals)
         }
         guard wanted > 0 else { return }
-        let granted = ask(Int(wanted))
+        let answer = lock.withLock({ askAgain }) > .now() ? nil : hear(ask(Int(wanted)))
         lock.withLock {
-            punktfunk_rate_answer(driver, wanted, UInt32(granted ?? 0))
-            if let granted { (kbps, failures) = (granted, 0) } else { failures += 1 }
-            guard failures >= 3 else { return }
+            var granted = 0
+            if case let .granted(rate) = answer { (kbps, granted) = (rate, rate) }
+            punktfunk_rate_answer(driver, wanted, UInt32(granted))
+            guard refusals >= 3 else { return }
             timer?.cancel()
             timer = nil
             punktfunk_rate_free(driver)
             driver = nil
         }
+    }
+
+    private func hear(_ answer: Answer) -> Answer {
+        lock.withLock {
+            switch answer {
+            case .granted: (refusals, silences) = (0, 0)
+            case .unsupported: (refusals, silences) = (refusals + 1, 0)
+            case .unanswered: silences += 1
+            }
+            askAgain = .now() + Self.wait(refusals: refusals, silences: silences)
+        }
+        return answer
+    }
+
+    static func wait(refusals: Int, silences: Int) -> Double {
+        if silences > 0 { return min(8, pow(2, Double(silences - 1))) }
+        return refusals > 0 ? 1 : 0
     }
 }
 
@@ -134,13 +159,18 @@ extension PunktfunkRateTotals {
 }
 
 extension MoonlightHost {
-    func setBitrate(_ kbps: Int) -> Int? {
+    func setBitrate(_ kbps: Int) -> MoonlightRate.Answer {
         let encoder = kbps * 4 / 5
-        guard let reply = try? get(
-            "bitrate", [("bitrate", "\(encoder)"), ("clientname", "FluxArc")], https: true, wait: 3)
-        else { return nil }
-        let applied = Self.values(reply, "bitrate").first.flatMap { Int($0) } ?? encoder
-        return applied > 0 ? applied * 5 / 4 : nil
+        do {
+            let reply = try get(
+                "bitrate", [("bitrate", "\(encoder)"), ("clientname", "FluxArc")], https: true, wait: 3)
+            let applied = Self.values(reply, "bitrate").first.flatMap { Int($0) } ?? encoder
+            return applied > 0 ? .granted(applied * 5 / 4) : .unsupported
+        } catch let error as MoonlightError where error.kind == .unreachable {
+            return .unanswered
+        } catch {
+            return .unsupported
+        }
     }
 }
 #endif

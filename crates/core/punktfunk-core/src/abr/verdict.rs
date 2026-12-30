@@ -31,6 +31,12 @@ pub(super) const BLIP_CLEAN_WINDOWS: u32 = 8;
 /// Lone dead frames a flat link may lose as blips in a minute, in percent of the frames
 /// it carried: 36 at 60 Hz, a frame every two seconds.
 pub(super) const LONE_DEAD_PER_MIN_PCT: u64 = 1;
+/// Dead frames one window may hold and still count as lone. One Wi-Fi collision takes a
+/// frame and the next one that referenced it.
+const LONE_DEAD_MAX: u64 = 2;
+/// Blip windows running after which a lone dead frame is judged as loss. One collision
+/// near a window's edge is counted in both windows; a third says it goes on.
+const LONE_DEAD_RUN: u32 = 2;
 /// Tail loss that names a filling queue: at least this many shards from the frames' tails
 /// and their parity…
 pub(super) const TAIL_MIN: u32 = 4;
@@ -67,6 +73,9 @@ const ENCODE_SEVERE_US: i64 = 12_000;
 /// AUs describes the interruption). Far below the ×¾ climb bar; the band
 /// between them stays ambiguous on purpose.
 const STARVED_DELIVERY_DIV: u32 = 4;
+/// Windows (12 s) after a silence in which a lost frame is still put down to the air. A radio
+/// shared with a nearby device stops for under [`WindowSample::silent`]'s floor in between.
+const UNSTEADY_AIR_WINDOWS: u32 = 16;
 /// Rolling window (~30 s at 750 ms) whose minimum mean is the latency
 /// baseline. Long enough to remember the uncongested floor.
 const BASELINE_WINDOWS: usize = 40;
@@ -175,9 +184,10 @@ pub(crate) struct Baselines {
     encode: VecDeque<i64>,
     /// Windows of the last minute that lost frames: when, and how many.
     dead: VecDeque<(std::time::Instant, u64)>,
-    /// The last window was a blip: the next one is judged without the lone-frame rule.
-    last_blip: bool,
-    last_silent: bool,
+    /// Blip windows running, for [`LONE_DEAD_RUN`].
+    blip_run: u32,
+    /// Windows since the air last stopped.
+    since_silent: u32,
     /// The delay of the rise [`tiny_frames`] is waiting out. `None` = the delay is down.
     tiny_rise_us: Option<i64>,
 }
@@ -189,16 +199,17 @@ impl Baselines {
             decode: VecDeque::with_capacity(BASELINE_WINDOWS),
             encode: VecDeque::with_capacity(BASELINE_WINDOWS),
             dead: VecDeque::new(),
-            last_blip: false,
-            last_silent: false,
+            blip_run: 0,
+            since_silent: u32::MAX,
             tiny_rise_us: None,
         }
     }
 
-    /// A lone dead frame on a flat link, within the minute's budget: frames lost over the
-    /// last minute, this one included, stay under [`LONE_DEAD_PER_MIN_PCT`] of the frames
-    /// the minute carries at this refresh. Not in the window right after a blip, and not
-    /// in a window whose loss has a filling queue's shape.
+    /// Up to [`LONE_DEAD_MAX`] dead frames on a flat link, within the minute's budget:
+    /// frames lost over the last minute, these included, stay under
+    /// [`LONE_DEAD_PER_MIN_PCT`] of the frames the minute carries at this refresh. Not
+    /// after [`LONE_DEAD_RUN`] blip windows running, and not in a window whose loss has a
+    /// filling queue's shape.
     fn lone_dead(&self, w: &WindowSample, dropped: u64, frame_budget_us: Option<i64>) -> bool {
         let Some(budget_us) = frame_budget_us.filter(|&b| b > 0) else {
             return false;
@@ -211,12 +222,12 @@ impl Baselines {
             .map(|(_, n)| n)
             .sum();
         let frames = minute.as_micros() as u64 / budget_us as u64;
-        dropped == 1
-            && !self.last_blip
+        (1..=LONE_DEAD_MAX).contains(&dropped)
+            && self.blip_run < LONE_DEAD_RUN
             && !tails(w.head, w.mid, w.tail)
             && w.delay
                 .is_some_and(|d| d.rise_us < super::controller::DRAIN_FALL_US)
-            && (recent + 1) * 100 < frames * LONE_DEAD_PER_MIN_PCT
+            && (recent + dropped) * 100 < frames * LONE_DEAD_PER_MIN_PCT
     }
 
     /// Every signal is a property of the mode that produced it.
@@ -307,13 +318,22 @@ impl Baselines {
         // The air stopped and came back: what waited arrives late in one lump, and a frame is
         // lost with it. A cut shortens no such pause. A frame at the floor delay beside it says
         // that no queue stands, which a link asked for too much always has.
-        let pause = (w.silent || self.last_silent)
+        self.since_silent = if w.silent {
+            0
+        } else {
+            self.since_silent.saturating_add(1)
+        };
+        let no_queue = !w.flushed
             && self.owd.iter().min().is_some_and(|base| {
                 w.owd_min_us
                     .is_some_and(|us| us <= base.saturating_add(OWD_RISE_US))
-            })
-            && !w.flushed;
-        self.last_silent = w.silent;
+            });
+        // Past the window beside the silence, only light loss without a queue's shape is the air's.
+        let unsteady = self.since_silent <= UNSTEADY_AIR_WINDOWS
+            && w.loss_ppm < HEAVY_LOSS_PPM
+            && !tail_signature(w)
+            && !link_signature(w);
+        let pause = no_queue && (self.since_silent <= 1 || unsteady);
         let owd_bad = owd_rise && !draining && !wandering && !pause;
         // Decode rise ends slow start immediately; a far-past-baseline
         // excursion is severe (one window). Sized in frame budgets. Stood
@@ -352,7 +372,12 @@ impl Baselines {
         let head = head_signature(w);
         let lone = self.lone_dead(w, dropped, frame_budget_us);
         let hurt = dropped > 0 || loss_ppm >= HEAVY_LOSS_PPM || link_sig;
-        let paused = pause && hurt && !decode_bad && !encode_bad && w.recovery_kf < RECOVERY_KF_BAD;
+        // The keyframe asks beside a lost frame are that frame's.
+        let paused = pause
+            && hurt
+            && !decode_bad
+            && !encode_bad
+            && (dropped > 0 || w.recovery_kf < RECOVERY_KF_BAD);
         let blip = paused
             || dropped > 0
                 && (clean_run >= BLIP_CLEAN_WINDOWS || link_vouches || lone || head)
@@ -362,7 +387,7 @@ impl Baselines {
                 && !owd_bad
                 && !decode_bad
                 && !encode_bad
-                && w.recovery_kf < RECOVERY_KF_BAD;
+                && (w.recovery_kf < RECOVERY_KF_BAD || lone && u64::from(w.recovery_kf) <= dropped);
         // Severe: one window. Ordinary congestion: two consecutive.
         let severe = !blip
             && (dropped > 0
@@ -402,7 +427,7 @@ impl Baselines {
             };
             reason(&seen, owd_bad, &v)
         };
-        self.last_blip = blip;
+        self.blip_run = if blip { self.blip_run + 1 } else { 0 };
         if dropped > 0 {
             self.dead.push_back((w.now, dropped));
         }
@@ -543,6 +568,55 @@ mod tests {
         );
     }
 
+    /// A nearby device's radio took this Mac's Wi-Fi away every second or so, 2026-12-29: the
+    /// windows between two long silences lost a frame too, and each took 30 % off the rate.
+    #[test]
+    fn lost_frames_between_silences_hold_the_rate_unless_a_queue_stands() {
+        // dropped, loss_ppm, mean delay, keyframe asks, silent
+        let spell = [
+            (10, 1_204, 43_178, 0, true),
+            (6, 533, 27_400, 2, false),
+            (6, 1_497, 33_204, 0, true),
+            (12, 552, 204_253, 0, true),
+            (4, 687, 43_752, 0, false),
+            (8, 351, 24_173, 0, false),
+            (3, 733, 17_742, 0, false),
+            (2, 436, 24_797, 0, false),
+            (1, 0, 24_148, 0, false),
+        ];
+        for (floor_us, holds) in [(6_000, true), (60_000, false)] {
+            let mut c = BitrateController::new(60_000, None);
+            c.set_frame_budget(60);
+            let t0 = Instant::now();
+            run_clean(&mut c, t0, 0, 6);
+            let before = c.current_kbps;
+            let mut lowest = before;
+            for (i, &(dropped, loss_ppm, mean, recovery_kf, silent)) in
+                spell.iter().cycle().take(36).enumerate()
+            {
+                let asked = c.on_window(&WindowSample {
+                    dropped,
+                    loss_ppm,
+                    owd_mean_us: Some(mean.max(floor_us)),
+                    owd_min_us: Some(floor_us),
+                    recovery_kf,
+                    silent,
+                    actual_kbps: c.current_kbps,
+                    ..WindowSample::at(ticks(t0, 6 + i as u32))
+                });
+                if let Some(kbps) = asked {
+                    c.on_ack(kbps, None);
+                    lowest = lowest.min(kbps);
+                }
+            }
+            assert_eq!(
+                lowest >= before,
+                holds,
+                "floor {floor_us}: {before} to {lowest}"
+            );
+        }
+    }
+
     /// The delay floor moves with the clock's step: the level it learned is no rise in the
     /// new frame, and a rise in it still is.
     #[test]
@@ -565,8 +639,9 @@ mod tests {
     }
 
     /// A lone dead frame on a flat link is a blip while the minute's dead frames stay
-    /// under [`LONE_DEAD_PER_MIN_PCT`] of the refresh. Two windows running, a frame dying at
-    /// its tail, or the budget spent is damage the rate answers; frames dying at their
+    /// under [`LONE_DEAD_PER_MIN_PCT`] of the refresh. Three windows running, three frames
+    /// in one window, a frame dying at its tail, or the budget spent is damage the rate
+    /// answers; frames dying at their
     /// heads are a waking receiver's, however heavy.
     #[test]
     fn lone_dead_frames_are_blips_within_the_minutes_budget() {
@@ -603,8 +678,33 @@ mod tests {
         );
 
         let mut c = fresh();
-        assert_eq!(c.on_window(&flat(0, 1, 0)), None);
-        assert!(c.on_window(&flat(1, 1, 0)).is_some(), "two windows running");
+        let asked = WindowSample {
+            recovery_kf: 2,
+            ..flat(0, 2, 0)
+        };
+        assert_eq!(
+            c.on_window(&asked),
+            None,
+            "a frame, its dependent, their asks"
+        );
+        assert_eq!(c.on_window(&flat(1, 1, 0)), None, "over a window's edge");
+        assert!(
+            c.on_window(&flat(2, 1, 0)).is_some(),
+            "three windows running"
+        );
+
+        let mut c = fresh();
+        assert!(c.on_window(&flat(0, 3, 0)).is_some(), "three in one window");
+
+        let mut c = fresh();
+        let queued = WindowSample {
+            delay: Some(crate::abr::DelayTrend {
+                rise_us: 6_000,
+                ..level
+            }),
+            ..flat(0, 1, 0)
+        };
+        assert!(c.on_window(&queued).is_some(), "the delay is climbing");
 
         let mut c = fresh();
         assert_eq!(c.on_window(&flat(0, 1, 0)), None);
