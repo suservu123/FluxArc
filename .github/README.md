@@ -12,13 +12,15 @@ Needs a Mac with **Apple silicon**, **macOS 14 or later** and **a gaming PC**.<b
 
 [**Download FluxArc.zip**](https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip) · [Install](#start-in-3-steps) · [Release notes](https://github.com/suservu123/FluxArc/releases/latest)
 
-<sub>69 MB. Not notarised by Apple, so macOS blocks the first launch: [how to open it](#start-in-3-steps). Link not working? See [all releases](https://github.com/suservu123/FluxArc/releases).</sub>
-
-<a href="fluxarc/library.png"><picture><source media="(max-width: 600px)" srcset="fluxarc/hero-phone.jpg"><img src="fluxarc/hero.jpg" width="900" alt="FluxArc library: six PCs along the top, one running game and a row of game covers with a menu open"></picture></a>
+<sub>75 MB. Not notarised by Apple, so macOS blocks the first launch: [how to open it](#start-in-3-steps). Link not working? See [all releases](https://github.com/suservu123/FluxArc/releases).</sub>
 
 [Controllers](#controllers) · [Picture](#picture) · [Connection](#connection) · [Install](#start-in-3-steps) · [Build](#build-it-yourself)
 
 </div>
+
+https://github.com/user-attachments/assets/65902e75-7616-43f4-9550-209f6ca36af9
+
+A one-minute video, with sound.
 
 > [!NOTE]
 > Pictures and videos use sample PCs and games.
@@ -35,15 +37,11 @@ Needs a Mac with **Apple silicon**, **macOS 14 or later** and **a gaming PC**.<b
 
 Later versions install from **Settings → About → Check for Updates**.
 
-## Take the tour
-
-A one-minute video, with sound.
-
-https://github.com/user-attachments/assets/65902e75-7616-43f4-9550-209f6ca36af9
-
 ## Your library
 
 Covers from Steam, Heroic, GOG and emulators in one place. Pick up a running game, or give one game its own resolution, codec and bitrate.
+
+<a href="fluxarc/library.png"><picture><source media="(max-width: 600px)" srcset="fluxarc/hero-phone.jpg"><img src="fluxarc/hero.jpg" width="900" alt="FluxArc library: six PCs along the top, one running game and a row of game covers with a menu open"></picture></a>
 
 Move through every screen with the controller. Need to type? This keyboard appears for controllers only, never when you use a real one.
 

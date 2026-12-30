@@ -12,30 +12,13 @@ Cần máy Mac chip **Apple silicon**, **macOS 14 trở lên** và **một PC ch
 
 [**Tải FluxArc.zip**](https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip) · [Cài đặt](#bắt-đầu-trong-3-bước) · [Có gì mới](https://github.com/suservu123/FluxArc/releases/latest)
 
-<sub>69 MB. App chưa được Apple chứng thực nên macOS chặn lần mở đầu: [cách mở](#bắt-đầu-trong-3-bước). Link không chạy? Xem [mọi bản phát hành](https://github.com/suservu123/FluxArc/releases).</sub>
-
-<a href="fluxarc/library.png"><picture><source media="(max-width: 600px)" srcset="fluxarc/hero-phone.jpg"><img src="fluxarc/hero.jpg" width="900" alt="Thư viện FluxArc: sáu PC ở trên, một game đang chạy và một hàng bìa game với menu đang mở"></picture></a>
+<sub>75 MB. App chưa được Apple chứng thực nên macOS chặn lần mở đầu: [cách mở](#bắt-đầu-trong-3-bước). Link không chạy? Xem [mọi bản phát hành](https://github.com/suservu123/FluxArc/releases).</sub>
 
 [Tay cầm](#tay-cầm) · [Hình ảnh](#hình-ảnh) · [Kết nối](#kết-nối) · [Cài đặt](#bắt-đầu-trong-3-bước) · [Tự build](#tự-build)
 
 </div>
 
-> [!NOTE]
-> Ảnh và video dùng tên máy và game mẫu.
-
-## Bắt đầu trong 3 bước
-
-1. **Chuẩn bị PC.**
-   - *Đã có Sunshine, Apollo hoặc host GameStream khác?* Cứ giữ nguyên. Phần này mới hỗ trợ bước đầu, chưa thử với PC thật.
-   - *Chưa có gì?* Cài [host Punktfunk](https://docs.punktfunk.unom.io/docs/quickstart). FluxArc được thử với host này.
-2. **Mở FluxArc trên Mac.** Giải nén [FluxArc.zip](https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip), chuyển FluxArc vào Applications rồi mở. Lần đầu macOS sẽ chặn: vào **System Settings → Privacy & Security → Open Anyway**.
-3. **Thêm PC và ghép đôi.** PC Punktfunk trong cùng mạng tự hiện ra. Với Sunshine, bấm **+**, chọn **Host type** là **Moonlight (Sunshine, Apollo)**, nhập địa chỉ, rồi gõ mã PIN của FluxArc vào trang web của Sunshine.
-
-**Chơi khi xa nhà:** đăng nhập Tailscale ngay trong FluxArc để vào PC Punktfunk. PC Sunshine thì cần app Tailscale riêng trên Mac.
-
-Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
-
-## Xem thử một vòng
+https://github.com/user-attachments/assets/65902e75-7616-43f4-9550-209f6ca36af9
 
 Video dài 1 phút, có tiếng, chữ tiếng Anh.
 
@@ -62,11 +45,26 @@ Video dài 1 phút, có tiếng, chữ tiếng Anh.
 
 </details>
 
-https://github.com/user-attachments/assets/65902e75-7616-43f4-9550-209f6ca36af9
+> [!NOTE]
+> Ảnh và video dùng tên máy và game mẫu.
+
+## Bắt đầu trong 3 bước
+
+1. **Chuẩn bị PC.**
+   - *Đã có Sunshine, Apollo hoặc host GameStream khác?* Cứ giữ nguyên. Phần này mới hỗ trợ bước đầu, chưa thử với PC thật.
+   - *Chưa có gì?* Cài [host Punktfunk](https://docs.punktfunk.unom.io/docs/quickstart). FluxArc được thử với host này.
+2. **Mở FluxArc trên Mac.** Giải nén [FluxArc.zip](https://github.com/suservu123/FluxArc/releases/latest/download/FluxArc.zip), chuyển FluxArc vào Applications rồi mở. Lần đầu macOS sẽ chặn: vào **System Settings → Privacy & Security → Open Anyway**.
+3. **Thêm PC và ghép đôi.** PC Punktfunk trong cùng mạng tự hiện ra. Với Sunshine, bấm **+**, chọn **Host type** là **Moonlight (Sunshine, Apollo)**, nhập địa chỉ, rồi gõ mã PIN của FluxArc vào trang web của Sunshine.
+
+**Chơi khi xa nhà:** đăng nhập Tailscale ngay trong FluxArc để vào PC Punktfunk. PC Sunshine thì cần app Tailscale riêng trên Mac.
+
+Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
 
 ## Thư viện game
 
 Game từ Steam, Heroic, GOG và giả lập nằm chung một chỗ. Chơi tiếp game đang mở, hoặc đặt riêng độ phân giải, codec và bitrate cho từng game.
+
+<a href="fluxarc/library.png"><picture><source media="(max-width: 600px)" srcset="fluxarc/hero-phone.jpg"><img src="fluxarc/hero.jpg" width="900" alt="Thư viện FluxArc: sáu PC ở trên, một game đang chạy và một hàng bìa game với menu đang mở"></picture></a>
 
 Đi qua mọi màn hình bằng tay cầm. Cần gõ chữ thì bàn phím ảo tự hiện, còn dùng bàn phím thật thì không.
 
