@@ -37,9 +37,9 @@ Later versions install from **Settings → About → Check for Updates**.
 
 ## Take the tour
 
-A video of 1 minute 40 seconds, with sound.
+A one-minute video, with sound.
 
-https://github.com/user-attachments/assets/4b30e40c-0380-49ad-a983-0706d09533cf
+https://github.com/user-attachments/assets/65902e75-7616-43f4-9550-209f6ca36af9
 
 ## Your library
 
@@ -57,6 +57,7 @@ Move through every screen with the controller. Need to type? This keyboard appea
 | **Tailscale built in** | Sign in inside the app and play away from home. It only affects FluxArc. |
 | **Steadier Auto bitrate** | Holds its rate through quiet scenes and short network pauses, and measures the link again when it loses the figure. |
 | **Steadier on bad Wi-Fi** | One lost packet no longer drops the Tailscale path, and reconnecting to a Punktfunk PC keeps your game open. |
+| **AirDrop pause** | AirDrop shares the Wi-Fi radio and can make a stream stutter. FluxArc can pause it while you play and bring it back after. macOS asks for your permission once. |
 | **Sunshine and GameStream PCs** | Sit next to Punktfunk ones. Automatic bitrate adapts on hosts that allow it. Early support. |
 
 The stream overlay splits **frame time**, **on-screen latency** and **input latency** into their parts, so you can tell the PC, the network and the Mac apart. Numbers shown are samples.
@@ -115,7 +116,7 @@ Pick a plain theme, or let FluxArc change into an animated one when a holiday co
 
 ## FluxArc Filter, an experiment
 
-**Not in the download yet: it is only in the source here.** Version 0.9.1 (build 202612272252) does not have it.
+**In the download, but the AI model is not.** You supply that file yourself. Settings lists the versions that work.
 
 https://github.com/user-attachments/assets/dd5bb600-0005-4e96-87e2-51af7f6557cd
 
@@ -158,4 +159,5 @@ open clients/apple/Punktfunk.xcodeproj
 - Other games in the FluxArc Filter video and the tour, picture and sound: [Heavy Rain - PC Launch Trailer](https://commons.wikimedia.org/wiki/File:Heavy_Rain_-_PC_Launch_Trailer_%28FR%29.webm) by Quantic Dream, [Detroit: Become Human - PC Release Date Trailer](https://commons.wikimedia.org/wiki/File:Detroit_Become_Human_-_PC_Release_Date_Trailer_-_Quantic_Dream.webm) by Quantic Dream, [Resident Evil 4 - Story Trailer](https://commons.wikimedia.org/wiki/File:Resident_Evil_4_-_Story_Trailer_-_PS5,_PS4,_Xbox_SX-S,_PC_%28Steam%29.webm) by Capcom France, [Hogwarts Legacy - Official 4K Reveal Trailer](https://commons.wikimedia.org/wiki/File:Hogwarts_Legacy_%E2%80%93_Official_4K_Reveal_Trailer.webm) by Hogwarts Legacy, [MK11 Official Spawn Gameplay Trailer](https://commons.wikimedia.org/wiki/File:MK11_Official_Spawn_Gameplay_Trailer.webm) by Mortal Kombat, all [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Shortened, cropped, enlarged, run through FluxArc Filter, with a divider and labels added. Quiet music added. These games belong to their owners, who do not endorse FluxArc.
 - The FluxArc Filter engine is [MLX-DLSS](https://github.com/iamwavecut/MLX-DLSS) (Apache-2.0). NVIDIA and DLSS are trademarks of NVIDIA, which is not involved in FluxArc.
 - 3D models shown, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and split into moving parts: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) by AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) by umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) by Ranguel.
+- Logos in the tour belong to their projects: [Punktfunk](https://github.com/punktfunk/punktfunk), [Sunshine](https://github.com/SunshineStream/Sunshine), [Apollo](https://github.com/ClassicOldSong/Apollo), [Foundation Sunshine](https://github.com/AlkaidLab/foundation-sunshine), [Wolf](https://github.com/games-on-whales/wolf), [Moonshine](https://github.com/hgaiser/moonshine), [Moonlight](https://github.com/moonlight-stream/moonlight-qt), [Moonlight V+](https://github.com/qiin2333/moonlight-vplus), [Tailscale](https://tailscale.com). FluxArc is not affiliated with them.
 - Controller names and designs are trademarks of Sony, Microsoft, Nintendo, Valve and 8BitDo.

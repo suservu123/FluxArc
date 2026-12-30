@@ -37,9 +37,32 @@ Bản sau cập nhật ngay trong **Settings → About → Check for Updates**.
 
 ## Xem thử một vòng
 
-Video dài 1 phút 40 giây, có tiếng.
+Video dài 1 phút, có tiếng, chữ tiếng Anh.
 
-https://github.com/user-attachments/assets/a3b5f0da-18f2-4b02-b8dc-b76e101893e2
+<details>
+<summary><b>Dịch sang tiếng Việt</b></summary>
+
+| Trong video | Nghĩa |
+|---|---|
+| Your games live on a PC. You're over here. | Game nằm ở PC. Bạn thì ngồi ở đây. |
+| A host sends. A client plays. FluxArc is the client | Host gửi hình, client nhận để chơi. FluxArc là client: chạy với Punktfunk, host tương thích Moonlight mới hỗ trợ bước đầu |
+| At home, over your LAN | Ở nhà: hình đi thẳng từ PC sang Mac qua mạng LAN |
+| Going out? | Ra ngoài? Mất mạng LAN |
+| Tailscale reconnects you | Tailscale nối lại. Có sẵn trong app cho Punktfunk, host khác cần cài app Tailscale |
+| Play your PC games on a Mac | Chơi game PC trên máy Mac |
+| Pick a PC, pick a game, play | Chọn máy, chọn game, chơi |
+| Picture from the PC, pad on the Mac | Hình từ PC, tay cầm ở Mac |
+| Rumble in each grip | Rung tới từng báng: DualSense Edge, Xbox Elite 2, Steam Controller |
+| Looks soft? Anime4K sharpens it | Hình bị mờ? Anime4K làm nét lại (ví dụ từ hình 640×360) |
+| Still looks plain? Add FluxArc Filter | Chưa có gì đặc biệt? Bật FluxArc Filter. Đây là bản thử nghiệm, có game sẽ không thấy khác, và bạn phải tự kiếm model AI |
+| How is it running? Open the overlay | Game chạy ra sao? Mở overlay: chậm do PC, do mạng hay do Mac, nhìn là biết |
+| Unstable network? Simulated: frames drop and latency jumps | Mạng chập chờn? Cảnh giả lập: hình khựng, độ trễ tăng vọt |
+| Back to smooth. Auto lowers the bitrate. Boost holds it until it settles | Mượt trở lại. Auto hạ bitrate, Boost giữ mức đó tới khi mạng ổn |
+| Free and open source | Miễn phí, mã nguồn mở |
+
+</details>
+
+https://github.com/user-attachments/assets/65902e75-7616-43f4-9550-209f6ca36af9
 
 ## Thư viện game
 
@@ -57,6 +80,7 @@ Game từ Steam, Heroic, GOG và giả lập nằm chung một chỗ. Chơi ti�
 | **Có sẵn Tailscale** | Đăng nhập trong app để chơi khi xa nhà. Chỉ ảnh hưởng FluxArc. |
 | **Bitrate tự động ổn định hơn** | Giữ mức khi hình đứng yên hoặc mạng khựng ngắn, tự đo lại đường truyền khi mất số đo. |
 | **Đỡ rớt khi Wi-Fi yếu** | Mất một gói không làm rớt đường Tailscale, kết nối lại PC Punktfunk vẫn giữ game đang mở. |
+| **Tắt sóng AirDrop khi chơi** | AirDrop dùng chung sóng Wi-Fi nên có thể làm stream khựng. FluxArc tạm tắt lúc bạn chơi rồi bật lại sau đó. macOS hỏi bạn cho phép một lần. |
 | **PC Sunshine và GameStream** | Nằm cạnh máy Punktfunk. Bitrate tự động tăng giảm với máy cho phép. Mới hỗ trợ bước đầu. |
 
 Bảng thông số tách **thời gian khung hình**, **độ trễ hình** và **độ trễ điều khiển** thành từng phần, nhìn là biết chậm do PC, do mạng hay do Mac. Số trong ảnh là số mẫu.
@@ -115,7 +139,7 @@ Chọn một theme trơn, hoặc để FluxArc tự đổi sang theme chuyển �
 
 ## FluxArc Filter, bản thử nghiệm
 
-**Bản tải về chưa có, hiện chỉ có trong mã nguồn ở đây.** Bản 0.9.1 (build 202612272252) chưa có phần này.
+**Bản tải về đã có phần này, nhưng không kèm model AI.** Bạn phải tự kiếm file đó. Phần cài đặt ghi rõ những phiên bản dùng được.
 
 https://github.com/user-attachments/assets/2e3a9dd3-6115-48e2-b918-0634fef91e66
 
@@ -158,4 +182,5 @@ open clients/apple/Punktfunk.xcodeproj
 - Các game khác trong video FluxArc Filter và video tổng thể, cả hình lẫn tiếng: [Heavy Rain - PC Launch Trailer](https://commons.wikimedia.org/wiki/File:Heavy_Rain_-_PC_Launch_Trailer_%28FR%29.webm) của Quantic Dream, [Detroit: Become Human - PC Release Date Trailer](https://commons.wikimedia.org/wiki/File:Detroit_Become_Human_-_PC_Release_Date_Trailer_-_Quantic_Dream.webm) của Quantic Dream, [Resident Evil 4 - Story Trailer](https://commons.wikimedia.org/wiki/File:Resident_Evil_4_-_Story_Trailer_-_PS5,_PS4,_Xbox_SX-S,_PC_%28Steam%29.webm) của Capcom France, [Hogwarts Legacy - Official 4K Reveal Trailer](https://commons.wikimedia.org/wiki/File:Hogwarts_Legacy_%E2%80%93_Official_4K_Reveal_Trailer.webm) của Hogwarts Legacy, [MK11 Official Spawn Gameplay Trailer](https://commons.wikimedia.org/wiki/File:MK11_Official_Spawn_Gameplay_Trailer.webm) của Mortal Kombat, đều theo [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Đã cắt ngắn, cắt khung, phóng to, chạy qua FluxArc Filter, thêm vạch chia và nhãn. Có thêm nhạc nền nhỏ. Các game thuộc về chủ sở hữu của chúng, họ không bảo trợ FluxArc.
 - Engine của FluxArc Filter là [MLX-DLSS](https://github.com/iamwavecut/MLX-DLSS) (Apache-2.0). NVIDIA và DLSS là nhãn hiệu của NVIDIA, hãng không liên quan tới FluxArc.
 - Model 3D trong ảnh, đều theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) và đã tách thành các phần chuyển động: [DualSense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936) của AHarmlessPotato, [Xbox Controller](https://sketchfab.com/3d-models/32d17951703b4e05abed11a1c65f5909) của umkhero, [Steam Controller 2025](https://sketchfab.com/3d-models/fe10b1da83e54dae953f15d898ad6197) của Ranguel.
+- Logo trong video tổng thể thuộc về từng dự án: [Punktfunk](https://github.com/punktfunk/punktfunk), [Sunshine](https://github.com/SunshineStream/Sunshine), [Apollo](https://github.com/ClassicOldSong/Apollo), [Foundation Sunshine](https://github.com/AlkaidLab/foundation-sunshine), [Wolf](https://github.com/games-on-whales/wolf), [Moonshine](https://github.com/hgaiser/moonshine), [Moonlight](https://github.com/moonlight-stream/moonlight-qt), [Moonlight V+](https://github.com/qiin2333/moonlight-vplus), [Tailscale](https://tailscale.com). FluxArc không liên kết với các dự án này.
 - Tên và kiểu dáng tay cầm là nhãn hiệu của Sony, Microsoft, Nintendo, Valve và 8BitDo.
