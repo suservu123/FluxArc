@@ -134,7 +134,19 @@ final class StreamPreviewTests: XCTestCase {
     }
 
     func testAirDropNeverClaimsToPauseWithoutTheHelper() {
-        XCTAssertNil(AirDropStatus(wanted: false, permission: .off, radio: .idle))
+        for permission in [AirRadio.Permission.off, .oldHelper, .failed] {
+            XCTAssertNil(AirDropStatus(wanted: false, permission: permission, radio: .noHelper))
+            XCTAssertEqual(AirDropStatus(wanted: false, permission: permission, radio: .restoreFailed)?.tone, .blocked)
+            XCTAssertNil(AirDropStatus(wanted: false, permission: permission, radio: .restoreFailed)?.action)
+        }
+        for permission in [AirRadio.Permission.allowed, .needsApproval] {
+            XCTAssertEqual(AirDropStatus(wanted: false, permission: permission, radio: .idle)?.action, .retry)
+            let both = AirDropStatus(wanted: false, permission: permission, radio: .restoreFailed)
+            XCTAssertEqual(both?.title, "Couldn't turn AirDrop back on")
+            XCTAssertTrue(both?.detail.contains("permission") == true)
+            XCTAssertEqual(both?.action, .retry)
+            XCTAssertNil(AirDropStatus(wanted: true, permission: .allowed, radio: .restoreFailed)?.action)
+        }
         for permission in [AirRadio.Permission.off, .oldHelper, .needsApproval, .failed] {
             let status = AirDropStatus(wanted: true, permission: permission, radio: .paused)
             XCTAssertEqual(status?.tone, .blocked)

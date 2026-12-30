@@ -19,7 +19,7 @@ struct AirDropPermissionSheet: View {
             }
             point("wifi", "Why", "A nearby iPhone or iPad can take over your Mac's Wi-Fi for a moment. Your stream then freezes and loses quality.")
             point("pause.circle", "What it does", "During a stream over Wi-Fi, AirDrop, Handoff and iPhone syncing stop working. They come back when the stream ends or FluxArc quits.")
-            point("key", "Why a password", "macOS lets only an administrator change this. Turn on FluxArc in System Settings, then enter your Mac password or use Touch ID if macOS asks.")
+            point("key", "Why a password", "macOS lets only an administrator change this. System Settings opens at Login Items & Extensions: scroll to the list of background apps, turn on FluxArc, then enter your Mac password or use Touch ID if macOS asks.")
             point("hand.raised", "Your privacy", "Only macOS sees your password. FluxArc never sees, stores or sends it, and doesn't collect information about you.")
             Text("You can choose Not Now and turn this on later in Settings. Turning it off there also removes the permission.")
                 .font(.geist(12, relativeTo: .footnote)).foregroundStyle(.secondary)
@@ -63,25 +63,36 @@ struct AirDropPermissionAsk: ViewModifier {
     @AppStorage(AirRadio.askedKey) private var asked = false
     @AppStorage(AirRadio.settingKey) private var pauseAirDrop = false
     @State private var asking = false
+    @State private var answer: AirRadio.Permission?
+    @State private var refused = false
 
     func body(content: Content) -> some View {
         content
             .task(id: idle) {
-                guard idle, pauseAirDrop ? AirRadio.permission == .oldHelper : !asked,
-                      Bundle.main.bundleIdentifier == "io.unom.punktfunk.clone" else { return }
+                guard idle, Bundle.main.bundleIdentifier == "io.unom.punktfunk.clone" else { return }
+                let renewed = pauseAirDrop ? await AirRadio.renewAfterUpdate() : nil
+                guard pauseAirDrop ? AirRadio.permission == .oldHelper || renewed == .needsApproval : !asked
+                else { return }
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
+                answer = nil
                 asking = true
             }
             .sheet(isPresented: $asking, onDismiss: {
                 asked = true
-                if AirRadio.permission == .oldHelper { pauseAirDrop = false }
+                if answer == nil { pauseAirDrop = false }
+                refused = answer == .failed
             }) {
                 AirDropPermissionSheet {
                     pauseAirDrop = true
-                    _ = AirRadio.allow()
+                    answer = AirRadio.allow()
                 }
                 .dsSheetGlass()
+            }
+            .alert("macOS didn't register the helper", isPresented: $refused) {
+                Button("OK") {}
+            } message: {
+                Text("AirDrop stays on. You can try again in Settings → General.")
             }
     }
 }

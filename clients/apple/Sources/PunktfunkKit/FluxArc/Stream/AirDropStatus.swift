@@ -11,9 +11,22 @@ public struct AirDropStatus: Equatable, Sendable {
     public let action: Action?
 
     public init?(wanted: Bool, permission: AirRadio.Permission, radio: AirRadioChannel.State) {
-        guard wanted else { return nil }
         let text: (String, String, Tone, Action?)
+        let permissionStays = !wanted && (permission == .allowed || permission == .needsApproval)
         switch permission {
+        case _ where !wanted && radio != .restoring && radio != .restoreFailed:
+            guard permissionStays else { return nil }
+            text = ("Off · Permission is still there",
+                    "FluxArc no longer pauses AirDrop, but macOS didn't remove the permission. Try again, or turn off FluxArc in Login Items & Extensions.",
+                    .blocked, .retry)
+        case _ where radio == .restoring:
+            text = ("Turning AirDrop back on", "This takes a moment.", .quiet, nil)
+        case _ where radio == .restoreFailed && permissionStays:
+            text = ("Couldn't turn AirDrop back on",
+                    "Restart your Mac to bring it back. macOS also didn't remove the permission: try again, or turn off FluxArc in Login Items & Extensions.",
+                    .blocked, .retry)
+        case _ where radio == .restoreFailed:
+            text = ("Couldn't turn AirDrop back on", "Restart your Mac to bring it back.", .blocked, nil)
         case .off:
             text = ("Not active · Needs permission", "AirDrop stays on until you allow FluxArc to pause it.", .blocked, .allow)
         case .oldHelper:
@@ -21,7 +34,7 @@ public struct AirDropStatus: Equatable, Sendable {
                     "An older AirDrop helper is still installed. Allow the new one and it removes the old one.", .blocked, .allow)
         case .needsApproval:
             text = ("Not active · Waiting for your approval",
-                    "Turn on FluxArc under Allow in the Background. macOS asks for this once.", .blocked, .openSettings)
+                    "In Login Items & Extensions, scroll to the list of background apps, then turn on FluxArc.", .blocked, .openSettings)
         case .failed:
             text = ("Not active · macOS didn't register the helper",
                     "AirDrop stays on. If trying again doesn't help, restart your Mac.", .blocked, .retry)
@@ -35,9 +48,8 @@ public struct AirDropStatus: Equatable, Sendable {
             case .paused: text = ("Paused now", "AirDrop, Handoff and iPhone syncing come back when the stream ends.", .active, nil)
             case .alreadyOff: text = ("AirDrop was already off", "FluxArc leaves it off after the stream.", .quiet, nil)
             case .noRadio: text = ("Not needed on this Mac", "This Mac has no AirDrop radio to pause.", .quiet, nil)
-            case .restoring: text = ("Turning AirDrop back on", "This takes a moment.", .quiet, nil)
             case .pauseFailed: text = ("Couldn't pause AirDrop", "Your stream continues with it on.", .blocked, nil)
-            case .restoreFailed: text = ("Couldn't turn AirDrop back on", "Restart your Mac to bring it back.", .blocked, nil)
+            case .restoring, .restoreFailed: return nil
             }
         }
         (title, detail, tone, action) = text

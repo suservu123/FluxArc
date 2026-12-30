@@ -3,7 +3,9 @@ import Darwin.C
 import Foundation
 import Network
 import notify
+import os
 import PunktfunkCore
+import Security
 import ServiceManagement
 
 public final class AirRadio: @unchecked Sendable {
@@ -12,34 +14,29 @@ public final class AirRadio: @unchecked Sendable {
 
     public enum Permission: Equatable { case off, oldHelper, needsApproval, allowed, failed }
 
-    private static let service = SMAppService.daemon(plistName: "io.unom.punktfunk.clone.airdrop.plist")
+    private static let access = AirRadioAccess(
+        service: SMAppService.daemon(plistName: "io.unom.punktfunk.clone.airdrop.plist"),
+        oldHelper: { FileManager.default.fileExists(atPath: "/Library/LaunchDaemons/io.unom.punktfunk.clone.radio.plist") },
+        helper: { AirRadioHelper.fingerprint }, defaults: .standard)
 
-    public static var permission: Permission {
-        permission(service.status, oldHelper: FileManager.default.fileExists(
-            atPath: "/Library/LaunchDaemons/io.unom.punktfunk.clone.radio.plist"))
-    }
-
-    static func permission(_ status: SMAppService.Status, oldHelper: Bool) -> Permission {
-        switch status {
-        case .enabled: return .allowed
-        case .requiresApproval: return .needsApproval
-        case .notRegistered: return oldHelper ? .oldHelper : .off
-        case .notFound: return oldHelper ? .oldHelper : .failed
-        @unknown default: return .failed
-        }
-    }
+    public static var permission: Permission { access.permission }
 
     public static func allow() -> Permission {
-        if permission != .allowed { try? service.register() }
+        let permission = access.allow()
         if permission == .needsApproval { SMAppService.openSystemSettingsLoginItems() }
+        AirRadioChannel.live.refresh()
+        return permission
+    }
+
+    public static func renewAfterUpdate() async -> Permission? {
+        guard let permission = await access.renewAfterUpdate() else { return nil }
         AirRadioChannel.live.refresh()
         return permission
     }
 
     public static func remove() async -> Permission {
         AirRadioChannel.live.refresh()
-        try? await service.unregister()
-        return permission
+        return await access.remove()
     }
 
     public enum Link: Sendable { case wifi, wired, other }
@@ -102,10 +99,90 @@ public final class AirRadio: @unchecked Sendable {
     deinit { stop() }
 }
 
+protocol AirRadioService {
+    var status: SMAppService.Status { get }
+    func register() throws
+    func unregister() async throws
+}
+
+extension SMAppService: AirRadioService {}
+
+final class AirRadioAccess: @unchecked Sendable {
+    private static let log = Logger(subsystem: "io.unom.punktfunk", category: "airdrop")
+    private let service: any AirRadioService
+    private let oldHelper: () -> Bool
+    private let helper: () -> String?
+    private let defaults: UserDefaults
+    static let helperKey = "fluxarc.airDropHelper"
+    private let lock = NSLock()
+    private var refused = false
+
+    init(
+        service: any AirRadioService, oldHelper: @escaping () -> Bool, helper: @escaping () -> String?,
+        defaults: UserDefaults
+    ) {
+        self.service = service
+        self.oldHelper = oldHelper
+        self.helper = helper
+        self.defaults = defaults
+    }
+
+    var permission: AirRadio.Permission {
+        switch service.status {
+        case .enabled: return .allowed
+        case .requiresApproval: return .needsApproval
+        case .notRegistered, .notFound:
+            if lock.withLock({ refused }) { return .failed }
+            if oldHelper() { return .oldHelper }
+            return service.status == .notFound ? .failed : .off
+        @unknown default: return .failed
+        }
+    }
+
+    func allow() -> AirRadio.Permission {
+        guard permission != .allowed else { return .allowed }
+        do {
+            try service.register()
+            lock.withLock { refused = false }
+        } catch {
+            lock.withLock { refused = true }
+            if permission == .failed { Self.log.error("register the AirDrop helper: \(error, privacy: .public)") }
+        }
+        if permission != .failed { defaults.set(helper(), forKey: Self.helperKey) }
+        return permission
+    }
+
+    func renewAfterUpdate() async -> AirRadio.Permission? {
+        guard permission == .allowed, let now = helper(), now != defaults.string(forKey: Self.helperKey) else { return nil }
+        let removed = await remove()
+        guard removed != .allowed else { return removed }
+        let renewed = allow()
+        Self.log.info("the AirDrop helper changed, registered again: \(String(describing: renewed), privacy: .public)")
+        return renewed
+    }
+
+    func remove() async -> AirRadio.Permission {
+        do { try await service.unregister() } catch {
+            Self.log.error("unregister the AirDrop helper: \(error, privacy: .public)")
+        }
+        lock.withLock { refused = false }
+        return permission
+    }
+}
+
 enum AirRadioHelper {
     static let protocolVersion: UInt64 = 2
     private static let program = Bundle.main.bundleURL
         .appendingPathComponent("Contents/Resources/Radio/io.unom.punktfunk.clone.airdrop")
+
+    static var fingerprint: String? {
+        var code: SecStaticCode?, info: CFDictionary?
+        guard SecStaticCodeCreateWithPath(program as CFURL, [], &code) == errSecSuccess, let code,
+              SecCodeCopySigningInformation(code, [], &info) == errSecSuccess,
+              let hash = (info as? [String: Any])?[kSecCodeInfoUnique as String] as? Data
+        else { return nil }
+        return hash.map { String(format: "%02x", $0) }.joined()
+    }
 
     static func isOurs(_ ready: UInt64) -> Bool {
         guard ready & 0xff == protocolVersion, let pid = pid_t(exactly: ready >> 8), pid > 1 else { return false }
@@ -197,14 +274,14 @@ public final class AirRadioChannel: @unchecked Sendable {
     static func state(
         answer: UInt64, helper: Bool, routes: [AirRadio.Route], pid: UInt64, radioOn: Bool?
     ) -> State {
-        guard helper else { return .noHelper }
         let code = answer & 0xff
+        if answer >> 8 == 0 {
+            if code == 7, radioOn == false { return .restoreFailed }
+            if helper, code == 5 { return .restoring }
+        }
+        guard helper else { return .noHelper }
         if !routes.contains(.wifi) {
-            switch code {
-            case 5: return .restoring
-            case 7: return .restoreFailed
-            default: return routes.isEmpty ? .idle : routes.contains(.unknown) ? .unknownRoute : .notNeeded
-            }
+            return routes.isEmpty ? .idle : routes.contains(.unknown) ? .unknownRoute : .notNeeded
         }
         guard answer >> 8 == pid else { return .waiting }
         switch code {

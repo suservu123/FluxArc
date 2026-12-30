@@ -132,3 +132,27 @@ mv "$work/radio-helper" "$work/previous"; cp "$work/previous" "$work/radio-helpe
 [ "$(radio)" = up ] && [ "$("$work/hold" ready)" = 0.0 ] || { echo "FAIL a replaced helper leaves the radio off"; exit 1; }
 begin; expect "the updated helper takes the pause over" "down status=$PAUSED owes=yes"
 hold 0; expect "and gives it back" "up status=$IDLE owes=no"
+
+apps="$(cd "$work" && pwd -P)"
+for a in A B; do mkdir -p "$apps/$a.app/Contents/MacOS"; cc -x c - -o "$apps/$a.app/Contents/MacOS/Punktfunk" <<'C'
+#include <unistd.h>
+int main(void) { alarm(30); pause(); }
+C
+done
+cat > "$work/own.c" <<C
+#define main helper_main
+#include "$here/radio.c"
+#undef main
+#include <stdlib.h>
+int main(int c, char **v) { strlcpy(program, v[1], sizeof program); return c == 3 && is_fluxarc(atoi(v[2])) ? 0 : 1; }
+C
+cc "$work/own.c" -o "$work/own"
+"$apps/A.app/Contents/MacOS/Punktfunk" & mine=$!
+"$apps/B.app/Contents/MacOS/Punktfunk" & theirs=$!
+sleep 0.3; inside="$apps/A.app/Contents/Resources/Radio/helper"
+ours=no others=no
+"$work/own" "$inside" $mine && ours=yes
+"$work/own" "$inside" $theirs && others=yes
+kill $mine $theirs
+[ "$ours $others" = "yes no" ] || { echo "FAIL own app=$ours another copy=$others"; exit 1; }
+echo "ok only the app around the helper is heard"

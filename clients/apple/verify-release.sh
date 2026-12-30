@@ -33,6 +33,7 @@ key() { plutil -extract "$1" raw "$app/Contents/Info.plist"; }
 check "app build" "$(key CFBundleVersion)" "$build"
 check "app update feed" "$(key SUFeedURL)" "https://github.com/$repo/releases/latest/download/appcast.xml"
 check "signature" "$(codesign --verify --deep --strict "$app" 2>&1 && echo valid)" valid
+check "AirDrop helper sandboxed" "$(codesign -d --entitlements - --xml "$app/Contents/Resources/Radio/io.unom.punktfunk.clone.airdrop" 2>/dev/null | grep -c app-sandbox)" 1
 check "model files" "$(find "$app" -name '*.dlssmodel' -o -name '*.safetensors' -o -name '*nvngx*' | wc -l | tr -d ' ')" 0
 check "home folder paths" "$(grep -rlaE '/Users/[a-z]+/STREAMAC' "$app" | wc -l | tr -d ' ')" 0
 

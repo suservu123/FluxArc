@@ -55,7 +55,8 @@ if LC_ALL=C grep -rqa "$HOME" "$app"; then echo "error: the app still names $HOM
 # The helper that keeps AirDrop's radio off during a stream.
 radio=io.unom.punktfunk.clone.airdrop
 mkdir -p "$app/Contents/Resources/Radio" "$app/Contents/Library/LaunchDaemons"
-xcrun clang -O2 -Wall -Werror -arch arm64 -mmacosx-version-min=14.0 native/radio/radio.c -o "$app/Contents/Resources/Radio/$radio"
+xcrun clang -O2 -Wall -Werror -arch arm64 -mmacosx-version-min=14.0 native/radio/radio.c \
+    -sectcreate __TEXT __info_plist native/radio/Info.plist -o "$app/Contents/Resources/Radio/$radio"
 ditto "native/radio/$radio.plist" "$app/Contents/Library/LaunchDaemons/$radio.plist"
 
 # A shipped binary carries the notices of what is linked into it.
@@ -69,7 +70,8 @@ for part in "$sparkle"/Versions/B/XPCServices/*.xpc "$sparkle/Versions/B/Updater
     codesign --force --sign "$sign_id" --preserve-metadata=entitlements "$part"
 done
 find "$app/Contents" \( -name '*.appex' -o -name '*.dylib' \) -prune -exec codesign --force --sign "$sign_id" {} \;
-codesign --force --sign "$sign_id" --identifier "$radio" "$app/Contents/Resources/Radio/$radio"
+codesign --force --sign "$sign_id" --identifier "$radio" --entitlements native/radio/radio.entitlements \
+    "$app/Contents/Resources/Radio/$radio"
 codesign --force --sign "$sign_id" --entitlements release.entitlements "$app"
 codesign --verify --deep --strict "$app"
 

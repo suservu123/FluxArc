@@ -176,11 +176,12 @@ static bool is_fluxarc(pid_t pid) {
 #ifdef FAKE
     return kill(pid, 0) == 0;
 #else
-    char path[PROC_PIDPATHINFO_MAXSIZE] = {0};
-    const char *tail = "/Contents/MacOS/Punktfunk";
-    int n = proc_pidpath(pid, path, sizeof path);
-    size_t t = strlen(tail);
-    return n > (int)t && strcmp(path + n - t, tail) == 0;
+    char path[PROC_PIDPATHINFO_MAXSIZE] = {0}, app[PROC_PIDPATHINFO_MAXSIZE];
+    strlcpy(app, program, sizeof app);
+    char *inside = strstr(app, "/Contents/Resources/Radio/");
+    if (!inside) return false;
+    strlcpy(inside, "/Contents/MacOS/Punktfunk", sizeof app - (size_t)(inside - app));
+    return proc_pidpath(pid, path, sizeof path) > 0 && strcmp(path, app) == 0;
 #endif
 }
 

@@ -12,6 +12,7 @@ struct StreamPolicySection: View {
     @AppStorage(AirRadio.settingKey) private var pauseAirDrop = false
     @State private var permission = AirRadio.permission
     @State private var explaining = false
+    @State private var removing = false
     @State private var radio = AirRadioChannel.live.state
     var body: some View {
         Section {
@@ -19,10 +20,12 @@ struct StreamPolicySection: View {
                 Toggle("FluxArc Boost", isOn: $boost)
             }.settingBadge("bolt.shield.fill", .purple)
             VStack(alignment: .leading, spacing: 6) {
-                Toggle("Pause AirDrop While Streaming", isOn: pauseChoice).frame(minHeight: 22)
-                if let status = AirDropStatus(wanted: pauseAirDrop, permission: permission, radio: radio) {
+                Toggle("Pause AirDrop While Streaming", isOn: pauseChoice).frame(minHeight: 22).disabled(removing)
+                if let status = AirDropStatus(wanted: pauseAirDrop, permission: removing ? .off : permission, radio: radio) {
                     AirDropStatusLine(status: status) {
-                        if status.action == .openSettings { permission = AirRadio.allow() } else { explaining = true }
+                        if !pauseAirDrop { remove() }
+                        else if status.action == .openSettings { permission = AirRadio.allow() }
+                        else { explaining = true }
                     }
                 } else {
                     Text("Nearby Apple devices can interrupt your Wi-Fi. This pauses AirDrop, Handoff and iPhone syncing during a stream.")
@@ -41,8 +44,8 @@ struct StreamPolicySection: View {
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 permission = AirRadio.permission
             }
-            .task(id: pauseAirDrop) {
-                while pauseAirDrop, !Task.isCancelled {
+            .task {
+                while !Task.isCancelled {
                     radio = AirRadioChannel.live.state
                     try? await Task.sleep(for: .seconds(1))
                 }
@@ -73,7 +76,7 @@ struct StreamPolicySection: View {
         Binding(get: { pauseAirDrop }, set: { on in
             if !on {
                 pauseAirDrop = false
-                Task { permission = await AirRadio.remove() }
+                remove()
             } else if permission == .allowed {
                 pauseAirDrop = true
                 AirRadioChannel.live.refresh()
@@ -81,6 +84,14 @@ struct StreamPolicySection: View {
                 explaining = true
             }
         })
+    }
+
+    private func remove() {
+        removing = true
+        Task {
+            permission = await AirRadio.remove()
+            removing = false
+        }
     }
 
     private func row(_ caption: String, @ViewBuilder control: () -> some View) -> some View {
