@@ -156,6 +156,20 @@ Pick a plain theme, or let FluxArc change into an animated one when a holiday co
 
 ## Build it yourself
 
+### Where the code is
+
+| Looking for | Open |
+| --- | --- |
+| Design: file tree, what each part does, how to fix a fault | [DESIGN_SYSTEM.md](../clients/apple/DESIGN_SYSTEM.md) |
+| The app's screens | [PunktfunkClient](../clients/apple/Sources/PunktfunkClient) |
+| Video, sound, controllers, connection | [PunktfunkKit](../clients/apple/Sources/PunktfunkKit) |
+| What FluxArc adds | [PunktfunkKit/FluxArc](../clients/apple/Sources/PunktfunkKit/FluxArc), [PunktfunkClient/FluxArc](../clients/apple/Sources/PunktfunkClient/FluxArc) |
+| Network protocol and codecs (Rust) | [crates](../crates) |
+| Tests | [Tests](../clients/apple/Tests) |
+
+
+### How to build
+
 Needs Xcode, Rust and Go.
 
 ```bash

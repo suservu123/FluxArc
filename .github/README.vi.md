@@ -179,6 +179,20 @@ Chọn một theme trơn, hoặc để FluxArc tự đổi sang theme chuyển �
 
 ## Tự build
 
+### Mã nguồn nằm ở đâu
+
+| Muốn xem | Mở ở đây |
+| --- | --- |
+| Thiết kế: sơ đồ cây, mỗi phần làm gì, cách sửa lỗi (tiếng Anh) | [DESIGN_SYSTEM.md](../clients/apple/DESIGN_SYSTEM.md) |
+| Giao diện của app | [PunktfunkClient](../clients/apple/Sources/PunktfunkClient) |
+| Phần lõi: hình, tiếng, tay cầm, kết nối | [PunktfunkKit](../clients/apple/Sources/PunktfunkKit) |
+| Tính năng riêng của FluxArc | [PunktfunkKit/FluxArc](../clients/apple/Sources/PunktfunkKit/FluxArc), [PunktfunkClient/FluxArc](../clients/apple/Sources/PunktfunkClient/FluxArc) |
+| Mạng và giải mã (Rust) | [crates](../crates) |
+| Test | [Tests](../clients/apple/Tests) |
+
+
+### Cách build
+
 Cần Xcode, Rust và Go.
 
 ```bash
