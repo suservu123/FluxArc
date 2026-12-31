@@ -3,6 +3,8 @@
 For anyone who reads or fixes the code. The code says what each block does; this file says why the
 hard parts are the way they are. When you change a part, update its section here.
 
+Paths and commands below start in [`clients/apple/`](clients/apple/).
+
 ## 1. What FluxArc does
 A gaming PC (the **host**) sends picture and sound over the network. The Mac receives, decodes and
 shows them, then sends keyboard, mouse and controller input back.
