@@ -1,5 +1,7 @@
 import Foundation
 
+// MARK: - LiveSettings
+// Settings that may change during a stream. Links: UpscaleQuality.swift, EffectiveSettings.swift.
 public struct LiveSettings: Equatable, Sendable {
     public var upscaler: Upscaler
     public var sharpness: Double
@@ -23,3 +25,4 @@ extension EffectiveSettings {
         }
     }
 }
+// End: LiveSettings

@@ -21,15 +21,14 @@
 #define MARKER "/var/run/io.unom.punktfunk.clone.airdrop.down"
 #endif
 #ifndef SPACE
+// Link: "io.unom.punktfunk.clone.airdrop" is also used in AirRadioChannel.swift.
 #define SPACE "io.unom.punktfunk.clone.airdrop"
 #endif
 #ifndef RETRY_MS
 #define RETRY_MS 1000
 #endif
 #define RETRIES 5
-/* AirRadioHelper.protocolVersion in AirRadio.swift is the same number. */
 #define PROTOCOL 2
-/* What launchctl print exits with. */
 #define NO_SUCH_SERVICE 113
 
 #ifndef OLD_PLIST
@@ -40,6 +39,8 @@
 #define LAUNCHCTL "/bin/launchctl"
 #endif
 
+// MARK: - status
+// Root helper that pauses the AirDrop radio for FluxArc.
 enum status { IDLE = 1, PAUSED, ALREADY_OFF, NO_RADIO, RESTORING, PAUSE_FAILED, RESTORE_FAILED };
 enum radio { RADIO_OFF, RADIO_ON, RADIO_MISSING, RADIO_UNREADABLE };
 
@@ -50,8 +51,12 @@ static dispatch_source_t holder;
 static bool owed;
 static int tries;
 static uint64_t turn;
+// End: status
 
 #ifdef FAKE
+
+// MARK: - read_radio
+// Read and write the awdl0 interface.
 static enum radio read_radio(void) {
     char text[16] = {0};
     if (access(FAKE "/fail-read", F_OK) == 0) return RADIO_UNREADABLE;
@@ -92,13 +97,19 @@ static bool set_radio(bool up) {
     write_radio(up);
     return read_radio() == (up ? RADIO_ON : RADIO_OFF);
 }
+// End: read_radio
 
+// MARK: - tell
+// Reports the state to the app.
 static void tell(enum status status) {
     uint64_t pid = holder ? dispatch_source_get_handle(holder) : 0;
     notify_set_state(status_token, pid << 8 | status);
     notify_post(SPACE ".status");
 }
+// End: tell
 
+// MARK: - remember
+// Marker on disk: the radio is owed back to the user.
 static bool remember(void) {
     int f = open(MARKER, O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
     if (f < 0) return false;
@@ -119,9 +130,10 @@ static void after_retry(void (*step)(void)) {
         if (mine == turn) step();
     });
 }
+// End: remember
 
-/* The radio is owed back only when this helper took it from on to off, so the marker is on disk
- * before the change and stays until the radio reads on again. */
+// MARK: - pause_radio
+// Pause and restore the radio.
 static void pause_radio(void) {
     if (!holder) return;
     switch (read_radio()) {
@@ -157,7 +169,10 @@ static void restore_radio(void) {
     tell(more ? RESTORING : RESTORE_FAILED);
     if (more) after_retry(restore_radio);
 }
+// End: pause_radio
 
+// MARK: - drop_holder
+// Who holds the pause: only the FluxArc process.
 static void drop_holder(void) {
     if (!holder) return;
     dispatch_source_cancel(holder);
@@ -221,7 +236,10 @@ static void radio_changed(void) {
         restore_radio();
     }
 }
+// End: drop_holder
 
+// MARK: - launchctl
+// Removes the old helper of build 253.
 static int launchctl(char *verb) {
     char *args[] = {"launchctl", verb, OLD_SERVICE, NULL};
     char *env[] = {NULL};
@@ -232,10 +250,6 @@ static int launchctl(char *verb) {
     return WIFEXITED(code) ? WEXITSTATUS(code) : -1;
 }
 
-/* Build 253 installed its helper with a script. The plist goes last, so a removal that stops
- * halfway starts over at the next launch. The old helper switches its own pause back on when it
- * is told to quit. Its marker does not say whether the radio was on before, so nothing is
- * switched on for it here. */
 static void remove_build_253_helper(void) {
     if (access(OLD_PLIST, F_OK) != 0) return;
     launchctl("bootout");
@@ -244,8 +258,10 @@ static void remove_build_253_helper(void) {
     unlink(OLD_MARKER);
     unlink(OLD_PLIST);
 }
+// End: launchctl
 
-/* An app update replaces this program while it runs. */
+// MARK: - replaced
+// Exits when an update replaced this file.
 static bool replaced(void) {
     struct stat now;
     return stat(program, &now) != 0 || now.st_ino != started_as.st_ino || now.st_dev != started_as.st_dev;
@@ -270,7 +286,10 @@ static void watch_signal(int number) {
     dispatch_source_set_event_handler(s, ^{ quit(); });
     dispatch_resume(s);
 }
+// End: replaced
 
+// MARK: - main
+// Start: listens to the app's notifications (AirRadioChannel.swift).
 int main(void) {
     control = socket(AF_INET, SOCK_DGRAM, 0);
     int route = socket(PF_ROUTE, SOCK_RAW, 0);
@@ -313,3 +332,4 @@ int main(void) {
     apply_hold();
     dispatch_main();
 }
+// End: main

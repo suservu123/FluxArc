@@ -919,6 +919,30 @@ pub(super) fn relay_120() -> Scenario {
     s
 }
 
+/// A still picture that wakes into a game at 120 Hz while a nearby device takes the radio
+/// away for 92 ms about every second, for a minute, 2026-12-30. The air is calm again after.
+pub(super) fn wifi_shared_radio_120() -> Scenario {
+    let mut s = wifi_bursts_120();
+    s.name = "wifi_shared_radio_120";
+    s.seed = 0x7A_5205;
+    s.link = LinkCfg {
+        capacity: vec![(0, 160_000)],
+        wander_pct: 10,
+        wander_ms: 1_000,
+        base_delay_ms: 6,
+        buffer_ms: 45,
+        hiccups: (0..60)
+            .map(|n| (40_000 + n * 1_000 + n * 37 % 200, 92))
+            .collect(),
+        ..LinkCfg::default()
+    };
+    s.sessions[0].client.dead_at_ms = (0..15).map(|n| 41_100 + n * 4_000).collect();
+    s.sessions[0].client.start_kbps = 128_000;
+    s.sessions[0].client.ceiling_at = Some((0, 128_000));
+    s.achievable_kbps = 128_000;
+    s
+}
+
 /// Wi-Fi to a phone hotspot and back at 120 Hz, dark for a second at each change.
 pub(super) fn handoff_120() -> Scenario {
     let mut s = wifi_bursts_120();
@@ -2178,6 +2202,7 @@ pub(super) fn all() -> Vec<Scenario> {
         wifi_bursts_120(),
         relay_120(),
         handoff_120(),
+        wifi_shared_radio_120(),
         wifi_tv(),
         wan_wg_12(0x7A_5500, 180_000),
         lte_variable(),
@@ -2533,6 +2558,37 @@ mod tests {
             "walked past the budget: {:?}",
             after(45_000).map(|w| w.rate_kbps).min()
         );
+    }
+
+    /// A minute of radio pauses costs a bounded step, and the rate is back within 15 s of calm.
+    #[test]
+    fn a_shared_radio_costs_a_bounded_step_and_no_slow_crawl_back() {
+        let r = run(&wifi_shared_radio_120());
+        let lowest = r.windows[0].iter().map(|w| w.rate_kbps).min();
+        assert!(lowest >= Some(128_000 * 33 / 100), "down to {lowest:?}");
+        let calm = r.windows[0].iter().filter(|w| w.t_ms >= 115_000);
+        let after = calm.map(|w| w.rate_kbps).min();
+        assert!(after >= Some(115_000), "still at {after:?}");
+        let (freezes, longest) = (r.repair.freezes, r.repair.longest_freeze_ms);
+        assert!(
+            freezes <= 3 && longest <= 200,
+            "{freezes} freezes, the longest {longest} ms"
+        );
+    }
+
+    /// A link that falls to a quarter under a fast session is met at what it still carries,
+    /// not in three steps of 1.5 s with every frame lost between them.
+    #[test]
+    fn a_link_that_gives_way_is_met_where_it_landed() {
+        let r = run(&with_ramp(wifi_bursts_120()));
+        let (longest, waited) = (r.repair.longest_freeze_ms, r.repair.longest_freeze_waited);
+        assert!(
+            longest <= 1_500,
+            "froze {longest} ms, {waited} frames of it waiting"
+        );
+        let at = |ms: u64| r.windows[0].iter().find(|w| w.t_ms >= ms).unwrap();
+        assert!(at(119_000).rate_kbps > 200_000, "not fast when it fell");
+        assert!(at(122_500).rate_kbps <= 70_000, "far over the link");
     }
 
     /// A pipeline is neither walked to the floor nor left at the link's rate: it is held

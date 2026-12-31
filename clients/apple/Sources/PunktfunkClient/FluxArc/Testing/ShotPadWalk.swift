@@ -4,6 +4,9 @@ import GameController
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - ShotPadShell
+// Walks through the app as a controller would, to test the interface. Links: PadStops.swift,
+// ShotPadDemo.swift, PadPointer.swift, ShotFilm.swift.
 struct ShotPadShell: View {
     @StateObject private var store = ShotMock.hostStore()
     @StateObject private var model = SessionModel()
@@ -403,4 +406,5 @@ enum ShotPadWalk {
         say("shot \(name)")
     }
 }
+// End: ShotPadShell
 #endif

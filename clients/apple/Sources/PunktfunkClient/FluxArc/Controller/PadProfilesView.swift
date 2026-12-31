@@ -3,6 +3,8 @@ import SwiftUI
 import GameController
 import PunktfunkKit
 
+// MARK: - PadProfilesView
+// Editor of controller profiles. Links: PadProfiles.swift, ControllerTestView.swift, GamepadManager.swift.
 @MainActor
 struct PadProfilesView: View {
     @ObservedObject private var manager = GamepadManager.shared
@@ -133,4 +135,5 @@ struct PadProfilesView: View {
         }
     }
 }
+// End: PadProfilesView
 #endif

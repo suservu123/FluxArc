@@ -1,6 +1,8 @@
 #if os(macOS)
 import SwiftUI
 
+// MARK: - PadTestReveal
+// Shows rumble buttons only while testing and keeps their space.
 struct PadTestReveal<Controls: View>: View {
     let on: Bool
     var hint: String?
@@ -73,4 +75,5 @@ extension EnvironmentValues {
 extension View {
     func padTestDrop(_ index: Int) -> some View { modifier(PadTestDrop(index: index)) }
 }
+// End: PadTestReveal
 #endif

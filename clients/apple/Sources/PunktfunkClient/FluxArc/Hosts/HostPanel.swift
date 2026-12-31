@@ -2,6 +2,9 @@
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - HostPanel
+// Drop panel with information about one PC. Links: DropPanel.swift, MacAppearance.swift, HostStore.swift,
+// StoredHost.swift.
 @MainActor
 final class HostPanel {
     static let shared = HostPanel()
@@ -42,4 +45,5 @@ struct MacHostPage: View {
         .font(.geist(13, relativeTo: .body))
     }
 }
+// End: HostPanel
 #endif

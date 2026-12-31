@@ -5,6 +5,8 @@ import Sparkle
 #endif
 import AppKit
 
+// MARK: - SparkleUpdates
+// Updates of the GitHub download.
 @MainActor
 enum SparkleUpdates {
     #if canImport(Sparkle)
@@ -16,7 +18,11 @@ enum SparkleUpdates {
     static let check: (() -> Void)? = nil
     #endif
 }
+// End: SparkleUpdates
 
+// MARK: - FluxUpdates
+// Updates of a local build: checks, builds and installs with updater/flux_update.py. Links:
+// SessionModel.swift.
 @MainActor
 @Observable
 final class FluxUpdates {
@@ -198,7 +204,10 @@ final class FluxUpdates {
         }
     }
 }
+// End: FluxUpdates
 
+// MARK: - FluxUpdateSection
+// Updates section in Settings.
 struct FluxUpdateSection: View {
     @AppStorage(FluxUpdates.autoKey) private var auto = false
     @State private var model = FluxUpdates.shared
@@ -283,4 +292,5 @@ struct FluxUpdateSection: View {
         }
     }
 }
+// End: FluxUpdateSection
 #endif

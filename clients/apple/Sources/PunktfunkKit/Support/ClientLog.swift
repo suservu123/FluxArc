@@ -228,14 +228,22 @@ public struct ClientLog: Sendable {
         note("WARN", message.text)
     }
 
-    public func error(_ message: ClientLogMessage) {
+    public func error(
+        _ message: ClientLogMessage, file: String = #fileID, function: String = #function, line: Int = #line
+    ) {
         logger.error("\(message.text, privacy: .public)")
         note("ERROR", message.text)
+        FaultLog.shared.record(
+            area: category, message: message.text, file: file, function: function, line: line)
     }
 
-    public func fault(_ message: ClientLogMessage) {
+    public func fault(
+        _ message: ClientLogMessage, file: String = #fileID, function: String = #function, line: Int = #line
+    ) {
         logger.fault("\(message.text, privacy: .public)")
         note("ERROR", message.text)
+        FaultLog.shared.record(
+            area: category, message: message.text, file: file, function: function, line: line)
     }
 
     private func note(_ level: String, _ text: String) {

@@ -3,12 +3,16 @@ import AppKit
 import PunktfunkShared
 import SwiftUI
 
+// MARK: - UpscaleRow
+// Upscaler choice and low latency switch. Links: UpscaleQuality.swift, StreamPreviewSection.swift,
+// DefaultsKeys.swift, RenderScale.swift.
 struct UpscaleRow: View {
     @AppStorage(DefaultsKey.upscaleQuality) private var raw = UpscaleQuality.off.rawValue
     @AppStorage(DefaultsKey.streamWidth) private var width = 0
     @AppStorage(DefaultsKey.streamHeight) private var height = 0
     @AppStorage(DefaultsKey.streamHz) private var hz = 0
     @AppStorage(DefaultsKey.matchWindow) private var matchWindow = false
+    // Link: "clone.competitive" is also used in DisplaySleepGuard.swift, HostQuick.swift, SessionPolicy.swift.
     @AppStorage("clone.competitive") private var competitive = false
     let showCompetitive: () -> Void
 
@@ -116,4 +120,5 @@ struct LowLatencyRow: View {
         .settingBadge("bolt.fill", .orange)
     }
 }
+// End: UpscaleRow
 #endif

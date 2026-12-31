@@ -5,6 +5,10 @@
 #[cfg(feature = "quic")]
 use crate::*;
 
+/// Stops the automatic bitrate from climbing for a moment.
+///
+/// # Safety
+/// `c` is a valid connection handle or NULL.
 #[cfg(feature = "quic")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn punktfunk_connection_hold_bitrate_growth(

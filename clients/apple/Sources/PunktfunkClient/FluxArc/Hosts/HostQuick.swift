@@ -5,9 +5,13 @@ import PunktfunkKit
 import PunktfunkShared
 import SwiftUI
 
+// MARK: - StreamQuickMenu
+// Quick stream settings on a host card. Links: UpscaleQuality.swift, DefaultsKeys.swift,
+// SettingsOptions.swift.
 struct StreamQuickMenu: View {
     @AppStorage(DefaultsKey.codec) private var codec = SettingDefault.codec
     @AppStorage(DefaultsKey.upscaleQuality) private var upscale = UpscaleQuality.off.rawValue
+    // Link: "clone.competitive" is also used in DisplaySleepGuard.swift, SessionPolicy.swift, SettingsView.swift.
     @AppStorage("clone.competitive") private var competitive = false
     @AppStorage(Upscaler.key) private var upscaler = Upscaler.metalFX
     @State private var wifi = Wifi.off
@@ -66,7 +70,10 @@ struct StreamQuickMenu: View {
         }
     }
 }
+// End: StreamQuickMenu
 
+// MARK: - PadStatusBar
+// Status bar with controller and time. Links: DropBar.swift, GamepadManager.swift.
 struct PadStatusBar: View {
     @ObservedObject private var pads = GamepadManager.shared
     @State private var links: [String: String] = [:]
@@ -164,7 +171,11 @@ struct PadStatusBar: View {
         }
     }
 }
+// End: PadStatusBar
 
+// MARK: - PadQuickSettings
+// Quick settings opened by the controller. Links: PadStrengthRow.swift, DefaultsKeys.swift,
+// ControllerTester.swift, DualSenseTriggerEffect.swift.
 private struct PadQuickSettings: View {
     let pad: GamepadManager.DiscoveredController
     @AppStorage(DefaultsKey.padRumble) private var rumble = SettingDefault.padRumble
@@ -212,7 +223,10 @@ private struct PadQuickSettings: View {
         }
     }
 }
+// End: PadQuickSettings
 
+// MARK: - PadLink
+// Battery and connection of the pad.
 private enum PadLink {
     static func of(_ name: String) -> String? {
         let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
@@ -231,7 +245,10 @@ private enum PadLink {
         return transport.lowercased().contains("bluetooth") ? "Bluetooth" : transport
     }
 }
+// End: PadLink
 
+// MARK: - HostPowerPill
+// Wake, sleep and power off buttons of a host. Links: DesignSystem.swift, HostCards.swift.
 struct HostPowerPill: View {
     let actions: HostActions
 
@@ -263,4 +280,5 @@ struct HostPowerPill: View {
         .accessibilityLabel(title)
     }
 }
+// End: HostPowerPill
 #endif

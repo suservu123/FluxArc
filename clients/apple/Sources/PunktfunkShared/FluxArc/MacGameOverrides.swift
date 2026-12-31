@@ -1,5 +1,8 @@
 import Foundation
 
+// MARK: - MacGameOverrides
+// Per-game choices: save, load and apply. Links: UpscaleQuality.swift, EffectiveSettings.swift,
+// DeepLink.swift.
 public struct MacGameOverrides: Codable, Equatable, Sendable {
     public struct Resolution: Codable, Hashable, Sendable {
         public let width: Int
@@ -112,3 +115,4 @@ public struct MacGameOverrides: Codable, Equatable, Sendable {
         }
     }
 }
+// End: MacGameOverrides

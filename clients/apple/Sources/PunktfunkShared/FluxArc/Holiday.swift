@@ -1,6 +1,8 @@
 #if os(macOS)
 import Foundation
 
+// MARK: - Holiday
+// Which holiday is today, lunar dates included.
 public enum Holiday: String, CaseIterable, Sendable {
     case newYear = "New Year", tetEve = "Before Tết", tet = "Tết", valentine = "Valentine", womensDay = "Women's Day", whiteDay = "White Day"
     case stPatrick = "St. Patrick's Day", easter = "Easter", songkran = "Songkran", hungKings = "Hùng Kings", nationalDay = "Vietnam Day"
@@ -85,4 +87,5 @@ public enum Holiday: String, CaseIterable, Sendable {
         return DateComponents(month: sum / 31, day: sum % 31 + 1)
     }
 }
+// End: Holiday
 #endif

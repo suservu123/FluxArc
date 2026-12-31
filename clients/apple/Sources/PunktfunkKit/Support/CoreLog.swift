@@ -24,7 +24,7 @@ public enum CoreLog {
             let crate_ = target.split(separator: ":", maxSplits: 1).first.map(String.init) ?? target
             let log = ClientLog(category: "core.\(crate_)")
             switch level {
-            case 1: log.error("\(target, privacy: .public) \(message, privacy: .public)")
+            case 1: log.error("\(target, privacy: .public) \(message, privacy: .public)", file: target, function: "Rust core")
             case 2: log.warning("\(target, privacy: .public) \(message, privacy: .public)")
             case 3: log.info("\(target, privacy: .public) \(message, privacy: .public)")
             default: log.debug("\(target, privacy: .public) \(message, privacy: .public)")

@@ -2,6 +2,9 @@
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - TailnetPanel
+// Tailscale panel, Settings page and toolbar button. Links: DesignSystem.swift, TailnetModel.swift,
+// TailnetNode.swift.
 struct TailnetPanel: View {
     var model: TailnetModel = .shared
     var onPick: ((TailnetNode.Peer) -> Void)?
@@ -176,4 +179,5 @@ struct TailnetToolbarButton: View {
         }
     }
 }
+// End: TailnetPanel
 #endif

@@ -2,6 +2,8 @@
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - AirDropPermissionSheet
+// Explains the AirDrop permission before opening System Settings. Links: DesignSystem.swift.
 struct AirDropPermissionSheet: View {
     let allow: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -57,24 +59,31 @@ struct AirDropPermissionSheet: View {
         .accessibilityElement(children: .combine)
     }
 }
+// End: AirDropPermissionSheet
 
+// MARK: - AirDropPermissionAsk
+// Asks once at launch and renews the helper after an update. Links: AirRadio.swift.
 struct AirDropPermissionAsk: ViewModifier {
     let idle: Bool
     @AppStorage(AirRadio.askedKey) private var asked = false
     @AppStorage(AirRadio.settingKey) private var pauseAirDrop = false
+    @AppStorage("fluxarc.airDropAskOwed") private var owed = false
     @State private var asking = false
     @State private var answer: AirRadio.Permission?
     @State private var refused = false
+
+    private var due: Bool {
+        AirRadio.shouldAsk(pause: pauseAirDrop, asked: asked, owed: owed, permission: AirRadio.permission)
+    }
 
     func body(content: Content) -> some View {
         content
             .task(id: idle) {
                 guard idle, Bundle.main.bundleIdentifier == "io.unom.punktfunk.clone" else { return }
-                let renewed = pauseAirDrop ? await AirRadio.renewAfterUpdate() : nil
-                guard pauseAirDrop ? AirRadio.permission == .oldHelper || renewed == .needsApproval : !asked
-                else { return }
+                if pauseAirDrop, let renewed = await AirRadio.renewAfterUpdate(), renewed != .allowed { owed = true }
+                guard due else { return }
                 try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, due else { return }
                 answer = nil
                 asking = true
             }
@@ -87,6 +96,7 @@ struct AirDropPermissionAsk: ViewModifier {
                     pauseAirDrop = true
                     answer = AirRadio.allow()
                 }
+                .onAppear { owed = false }
                 .dsSheetGlass()
             }
             .alert("macOS didn't register the helper", isPresented: $refused) {
@@ -96,4 +106,5 @@ struct AirDropPermissionAsk: ViewModifier {
             }
     }
 }
+// End: AirDropPermissionAsk
 #endif

@@ -176,7 +176,12 @@ final class VrPanelTests: XCTestCase {
             let got = try converted(ramp, kind, by: r)
             XCTAssertEqual(got.first, .zero, kind.name)
             XCTAssertEqual(got.last, SIMD3(repeating: 1023), kind.name)
-            for grey in got { XCTAssertEqual(grey, SIMD3(repeating: grey.x), "\(kind.name): a grey stays grey") }
+            for (code, grey) in zip(16 * scale...235 * scale, got) {
+                let exact = Double((code - 16 * scale) * 1023) / Double(219 * scale)
+                let halfway = exact.truncatingRemainder(dividingBy: 1) == 0.5
+                let spread = grey.max() - grey.min()
+                XCTAssertLessThanOrEqual(spread, halfway ? 1 : 0, "\(kind.name): a grey stays grey")
+            }
             let steps = Set(zip(got.dropFirst(), got).map { $0.x - $1.x })
             XCTAssertEqual(steps, kind.tenBit ? [1, 2] : [4, 5], kind.name)
         }

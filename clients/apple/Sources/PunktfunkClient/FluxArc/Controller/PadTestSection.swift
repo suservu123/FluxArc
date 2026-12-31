@@ -1,6 +1,8 @@
 #if os(macOS)
 import SwiftUI
 
+// MARK: - PadTestSection
+// Section of the test page. Links: ControllerTestView.swift.
 struct PadTestSection: View {
     let empty: Bool
     @State private var showsModels = false
@@ -25,4 +27,5 @@ struct PadTestSection: View {
         }
     }
 }
+// End: PadTestSection
 #endif

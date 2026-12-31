@@ -4,6 +4,8 @@ import GameController
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - CouchMode
+// Couch mode switch for playing from the sofa. Links: PadPointer.swift, PadStops.swift.
 enum CouchMode {
     static let key = "fluxarc.couch"
 }
@@ -49,4 +51,5 @@ struct CouchSwitch: View {
         Self.entered = false
     }
 }
+// End: CouchMode
 #endif

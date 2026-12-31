@@ -1,5 +1,7 @@
 import Foundation
 
+// MARK: - Upscaler
+// Upscaler choice and sharpness. Links: DefaultsKeys.swift, EffectiveSettings.swift, RenderScale.swift.
 public enum Upscaler: String, CaseIterable, Sendable {
     case metalFX, anime4K, anime4KS
 
@@ -80,4 +82,5 @@ extension EffectiveSettings {
         return target
     }
 }
+// End: Upscaler
 #endif

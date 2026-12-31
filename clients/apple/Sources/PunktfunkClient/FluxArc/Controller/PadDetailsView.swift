@@ -3,6 +3,8 @@ import GameController
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - PadDetailsView
+// Details of the connected controller. Links: PadRawReader.swift.
 struct PadDetailsView: View {
     @ObservedObject var reader: PadRawReader
 
@@ -47,4 +49,5 @@ struct PadDetailsView: View {
         }
     }
 }
+// End: PadDetailsView
 #endif

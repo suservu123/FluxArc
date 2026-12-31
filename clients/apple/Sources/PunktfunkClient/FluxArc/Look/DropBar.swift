@@ -2,6 +2,8 @@
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - DropBar
+// Tab bar with a drop-shaped highlight.
 struct DropBar<Content: View>: View {
     @ViewBuilder let content: Content
     @State private var hovered: String?
@@ -149,4 +151,5 @@ private struct PointerWatch: ViewModifier {
         func updateNSView(_ view: NSView, context: Context) {}
     }
 }
+// End: DropBar
 #endif

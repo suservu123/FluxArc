@@ -1,30 +1,21 @@
-//! C wrapper for the Automatic bitrate [`Driver`] over a transport this crate does not own: a
-//! GameStream session whose host takes a rate over HTTP. No capacity probe runs, so the stream's
-//! shape and the caller's cap bound the climb. One thread at a time per handle.
-
 use crate::*;
 use punktfunk_core::abr::{stream_ceiling_kbps, Action, Driver, DriverConfig};
 use punktfunk_core::quic::{Codec, CHROMA_IDC_420};
 use std::time::Instant;
 
-/// A delay this far from the first one is a wrapped or restarted host clock, not a queue.
 const CLOCK_JUMP_NS: i64 = 10_000_000_000;
 
-/// The driver, with the delay every reading is taken against.
 pub struct RateDriver {
     driver: Driver,
     base_ns: Option<i64>,
 }
 
-/// Running totals since the stream opened. None of them ever falls.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PunktfunkRateTotals {
     pub packets_received: u64,
     pub bytes_received: u64,
-    /// Lost packets that parity rebuilt.
     pub packets_recovered: u64,
-    /// Lost packets that nothing rebuilt.
     pub packets_lost: u64,
     pub frames_dropped: u64,
 }
@@ -92,8 +83,6 @@ impl RateDriver {
     }
 }
 
-/// Create a driver running at `start_kbps` that never asks for more than `cap_kbps`. Free with
-/// [`punktfunk_rate_free`]. Never returns NULL.
 #[unsafe(no_mangle)]
 pub extern "C" fn punktfunk_rate_new(
     start_kbps: u32,
@@ -113,8 +102,6 @@ pub extern "C" fn punktfunk_rate_new(
     )))
 }
 
-/// Free a driver created by [`punktfunk_rate_new`]. NULL is a no-op.
-///
 /// # Safety
 /// `r` was returned by [`punktfunk_rate_new`] and is not used after this call.
 #[unsafe(no_mangle)]
@@ -127,9 +114,6 @@ pub unsafe extern "C" fn punktfunk_rate_free(r: *mut RateDriver) {
     });
 }
 
-/// One received frame: the host's stamp, and how long after it the first packet and the whole
-/// frame arrived, ns. The two clocks need not agree: only changes in the delay are read.
-///
 /// # Safety
 /// `r` is a valid handle or NULL.
 #[unsafe(no_mangle)]
@@ -147,8 +131,6 @@ pub unsafe extern "C" fn punktfunk_rate_frame(
     });
 }
 
-/// Decode time since the last call: the sum in µs over `count` frames.
-///
 /// # Safety
 /// `r` is a valid handle or NULL.
 #[unsafe(no_mangle)]
@@ -161,8 +143,6 @@ pub unsafe extern "C" fn punktfunk_rate_decode(r: *mut RateDriver, sum_us: u64, 
     });
 }
 
-/// The decoder fell behind and the client threw its queue away.
-///
 /// # Safety
 /// `r` is a valid handle or NULL.
 #[unsafe(no_mangle)]
@@ -175,8 +155,6 @@ pub unsafe extern "C" fn punktfunk_rate_backlog(r: *mut RateDriver) {
     });
 }
 
-/// No climb for the next two seconds.
-///
 /// # Safety
 /// `r` is a valid handle or NULL.
 #[unsafe(no_mangle)]
@@ -189,8 +167,6 @@ pub unsafe extern "C" fn punktfunk_rate_hold(r: *mut RateDriver) {
     });
 }
 
-/// The host's answer to an ask: the rate it now runs at, or 0 when the ask never landed.
-///
 /// # Safety
 /// `r` is a valid handle or NULL.
 #[unsafe(no_mangle)]
@@ -207,9 +183,6 @@ pub unsafe extern "C" fn punktfunk_rate_answer(r: *mut RateDriver, asked_kbps: u
     });
 }
 
-/// Judge what arrived since the last call. Returns the rate to ask the host for, kbps, or 0 to
-/// leave it. Call it several times a second.
-///
 /// # Safety
 /// `r` is a valid handle or NULL; `totals` is readable or NULL.
 #[unsafe(no_mangle)]
@@ -232,9 +205,6 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
-    /// `secs` of 1440p120 over a link of `link_kbps` that queues, then drops, what it cannot
-    /// carry, on a host whose clock is hours away and that grants every ask. The rate at the end
-    /// of each second.
     fn run(start: u32, cap: u32, link_kbps: impl Fn(u64) -> u32, secs: u64) -> Vec<u32> {
         let at = Instant::now();
         let mut r = RateDriver::new(start, cap, (2560, 1440, 120), true, at);

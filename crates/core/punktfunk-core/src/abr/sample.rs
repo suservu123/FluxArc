@@ -60,6 +60,10 @@ pub struct DelayTrend {
     pub last_us: i64,
 }
 
+/// Shortest silence that is the air's. Calm Wi-Fi stays under 40 ms; a radio shared with a
+/// nearby device goes away for 90.
+pub(crate) const SILENT_AIR_MS: u64 = 60;
+
 /// What one closed report window carries into the controller.
 ///
 /// `actual_kbps` is the wire rate (headers, seals and FEC parity included,
@@ -100,7 +104,7 @@ pub struct WindowSample {
     /// Packets this device dropped before the session read them: its kernel socket's and its
     /// demux queue's.
     pub sock_drops: u32,
-    /// Nothing at all arrived for a while in this window, with the client listening.
+    /// Nothing at all arrived for [`SILENT_AIR_MS`] in this window, with the client listening.
     pub silent: bool,
     /// The least delayed frame of the window. A queue that stands delays every frame.
     pub owd_min_us: Option<i64>,

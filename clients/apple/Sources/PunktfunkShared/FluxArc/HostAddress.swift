@@ -1,5 +1,7 @@
 import Darwin
 
+// MARK: - HostAddress
+// Parses and classifies a host address.
 public enum HostAddress: Equatable, Sendable {
     case v4([UInt8])
     case v6([UInt8])
@@ -43,3 +45,4 @@ public enum HostAddress: Equatable, Sendable {
         }
     }
 }
+// End: HostAddress

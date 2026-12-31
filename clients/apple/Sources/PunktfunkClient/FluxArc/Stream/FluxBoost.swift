@@ -2,6 +2,9 @@
 import Foundation
 import PunktfunkKit
 
+// MARK: - FluxBoost
+// Pauses background work of the app while streaming. Links: StageMetrics.swift, PeerTraffic.swift,
+// StabilityGuard.swift, HostDiscovery.swift.
 @MainActor
 final class FluxBoost {
     private static var count = 0
@@ -75,4 +78,5 @@ final class FluxBoost {
         summary = notes.joined(separator: " · ")
     }
 }
+// End: FluxBoost
 #endif

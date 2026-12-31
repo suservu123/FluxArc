@@ -46,6 +46,7 @@ pub use link::LinkSource;
 #[cfg(any(feature = "quic", test))]
 pub(crate) use link::LINK_FLOOR_KBPS;
 pub use probe::{ProbeReport, RampStep, RampStepEnd, RampSummary};
+pub(crate) use sample::SILENT_AIR_MS;
 pub use sample::{DelayTrend, WindowActivity, WindowSample, WINDOW};
 pub use shape::Shape;
 pub use verdict::{shows_head_loss, shows_loss_shape, Reason};

@@ -3,6 +3,9 @@ import Observation
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - TailnetModel
+// State of the Tailscale sign-in and peer list. Links: TailnetNode.swift, FluxBoost.swift,
+// SessionModel.swift.
 @MainActor @Observable
 final class TailnetModel {
     static let shared = TailnetModel()
@@ -93,4 +96,5 @@ final class TailnetModel {
         }
     }
 }
+// End: TailnetModel
 #endif

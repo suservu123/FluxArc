@@ -86,14 +86,23 @@ final class AirRadioTests: XCTestCase {
         var status: SMAppService.Status
         var afterRegister: SMAppService.Status?
         var refuses = false
+        var refusals = 0
         init(_ status: SMAppService.Status) { self.status = status }
         private(set) var registrations = 0
         func register() throws {
             registrations += 1
+            if refusals > 0 {
+                refusals -= 1
+                throw CocoaError(.featureUnsupported)
+            }
             if let afterRegister { status = afterRegister }
             if refuses { throw CocoaError(.featureUnsupported) }
         }
+        var duringUnregister: (() async -> Void)?
         func unregister() async throws {
+            let interleaved = duringUnregister
+            duringUnregister = nil
+            await interleaved?()
             if refuses { throw CocoaError(.featureUnsupported) }
             status = .notRegistered
         }
@@ -105,7 +114,8 @@ final class AirRadioTests: XCTestCase {
         let suite = "fluxarc.airradio.\(UUID().uuidString)"
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
         return AirRadioAccess(
-            service: service, oldHelper: { old }, helper: { helper.hash }, defaults: UserDefaults(suiteName: suite)!)
+            service: service, oldHelper: { old }, helper: { helper.hash }, defaults: UserDefaults(suiteName: suite)!,
+            retryDelays: [.milliseconds(1), .milliseconds(1)])
     }
 
     func testAnUpdatedHelperIsRegisteredAgainOnce() async {
@@ -128,6 +138,103 @@ final class AirRadioTests: XCTestCase {
         XCTAssertEqual(renewed, .needsApproval, "the player is asked again")
         renewed = await access.renewAfterUpdate()
         XCTAssertNil(renewed)
+    }
+
+    func testAnUpdateThatLostTheApprovalAsksOnce() async {
+        let service = Service(.requiresApproval), helper = Helper()
+        service.afterRegister = .requiresApproval
+        let access = access(service, helper: helper)
+        XCTAssertEqual(access.allow(), .needsApproval)
+        var renewed = await access.renewAfterUpdate()
+        XCTAssertNil(renewed, "waiting for the player is not an update")
+        helper.hash = "b"
+        renewed = await access.renewAfterUpdate()
+        XCTAssertEqual(renewed, .needsApproval)
+        renewed = await access.renewAfterUpdate()
+        XCTAssertNil(renewed)
+    }
+
+    func testARenewalMacOSRefusesRightAfterTheRemovalIsTriedAgain() async {
+        let service = Service(.notRegistered), helper = Helper()
+        service.afterRegister = .enabled
+        let access = access(service, helper: helper)
+        _ = access.allow()
+        helper.hash = "b"
+        service.refusals = 2
+        var renewed = await access.renewAfterUpdate()
+        XCTAssertEqual(renewed, .allowed)
+        XCTAssertEqual(service.registrations, 4)
+
+        helper.hash = "c"
+        service.refusals = 3
+        renewed = await access.renewAfterUpdate()
+        XCTAssertEqual(renewed, .failed, "the caller owes the player a question")
+        XCTAssertEqual(service.registrations, 7)
+        renewed = await access.renewAfterUpdate()
+        XCTAssertNil(renewed, "one update is renewed once")
+        XCTAssertEqual(access.allow(), .allowed)
+    }
+
+    func testAnUpdateThatLostTheHelperBringsItBack() async {
+        let service = Service(.notRegistered), helper = Helper()
+        service.afterRegister = .requiresApproval
+        let access = access(service, helper: helper)
+        _ = access.allow()
+        service.status = .notRegistered
+        helper.hash = "b"
+        let renewed = await access.renewAfterUpdate()
+        XCTAssertEqual(renewed, .needsApproval)
+    }
+
+    func testTurningItOffDuringARenewalWins() async {
+        let helper = Helper(), service = Service(.enabled)
+        service.afterRegister = .requiresApproval
+        let access = access(service, helper: helper)
+        service.duringUnregister = {
+            let off = await access.remove()
+            XCTAssertEqual(off, .off)
+        }
+        let renewed = await access.renewAfterUpdate()
+        XCTAssertNil(renewed)
+        XCTAssertEqual(access.permission, .off)
+        XCTAssertEqual(service.registrations, 0)
+    }
+
+    func testTurningItOffWhileTheHelperIsReadWins() async {
+        let service = Service(.enabled), reading = DispatchSemaphore(value: 0), go = DispatchSemaphore(value: 0)
+        service.afterRegister = .requiresApproval
+        let suite = "fluxarc.airradio.\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let access = AirRadioAccess(service: service, oldHelper: { false }, helper: {
+            reading.signal()
+            go.wait()
+            return "b"
+        }, defaults: UserDefaults(suiteName: suite)!)
+        let renewal = Task.detached { await access.renewAfterUpdate() }
+        await withCheckedContinuation { ready in
+            DispatchQueue.global().async { reading.wait(); ready.resume() }
+        }
+        _ = await access.remove()
+        go.signal()
+        let renewed = await renewal.value
+        XCTAssertNil(renewed)
+        XCTAssertEqual(access.permission, .off)
+        XCTAssertEqual(service.registrations, 0)
+    }
+
+    func testTheOwedQuestionWaitsForAnIdleScreen() {
+        func ask(_ pause: Bool, _ owed: Bool, _ permission: AirRadio.Permission) -> Bool {
+            AirRadio.shouldAsk(pause: pause, asked: true, owed: owed, permission: permission)
+        }
+        XCTAssertTrue(ask(true, true, .needsApproval))
+        XCTAssertFalse(ask(true, false, .needsApproval), "shown already")
+        XCTAssertFalse(ask(false, true, .needsApproval), "turned off meanwhile")
+        XCTAssertFalse(ask(true, true, .allowed), "approved meanwhile")
+        XCTAssertTrue(ask(true, false, .oldHelper))
+        XCTAssertTrue(ask(true, true, .failed), "macOS refused the renewal")
+        XCTAssertTrue(ask(true, false, .off), "the setting is on but macOS has no helper")
+        XCTAssertFalse(ask(true, false, .failed))
+        XCTAssertTrue(AirRadio.shouldAsk(pause: false, asked: false, owed: false, permission: .off))
     }
 
     func testAHelperFromBeforeTheFingerprintIsRegisteredAgain() async {

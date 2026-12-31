@@ -1,6 +1,9 @@
 #if os(macOS)
 import Foundation
 
+// MARK: - StreamPreview
+// Computes the sizes the preview shows. Links: UpscaleQuality.swift, EffectiveSettings.swift,
+// VideoFit.swift.
 public struct StreamPreview: Equatable, Sendable {
     public struct Size: Equatable, Sendable {
         public let width: Int, height: Int
@@ -96,4 +99,5 @@ public struct StreamPreview: Equatable, Sendable {
         }
     }
 }
+// End: StreamPreview
 #endif

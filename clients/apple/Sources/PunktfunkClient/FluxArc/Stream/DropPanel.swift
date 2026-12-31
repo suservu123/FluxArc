@@ -4,6 +4,8 @@ import PunktfunkKit
 import PunktfunkShared
 import SwiftUI
 
+// MARK: - Bubble
+// Floating drop panels with their own window and animation. Links: Side.swift.
 struct Bubble<S: Shape>: ViewModifier {
     let shape: S
 
@@ -157,7 +159,10 @@ final class DropPanel: NSObject, ObservableObject, NSWindowDelegate {
         onClose?()
     }
 }
+// End: Bubble
 
+// MARK: - DropSheet
+// Sheet style content inside a drop panel.
 struct DropSheet<Content: View>: View {
     @ObservedObject var panel: DropPanel
     let title: String
@@ -200,7 +205,10 @@ struct DropSheet<Content: View>: View {
         if #available(macOS 15, *) { sheet.materialActiveAppearance(.active) } else { sheet }
     }
 }
+// End: DropSheet
 
+// MARK: - SettingsPanel
+// Settings shown as a drop panel. Links: MacAppearance.swift, SettingsView.swift, L10n.swift.
 @MainActor
 final class SettingsPanel {
     static let shared = SettingsPanel()
@@ -225,4 +233,5 @@ private struct SettingsDrop: View {
         .preferredColorScheme(.dark)
     }
 }
+// End: SettingsPanel
 #endif

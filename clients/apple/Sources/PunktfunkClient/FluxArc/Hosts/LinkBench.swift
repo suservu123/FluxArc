@@ -5,6 +5,10 @@ import PunktfunkKit
 import SwiftUI
 
 #if os(macOS)
+
+// MARK: - LinkBench
+// Measures the link speed to a host. Links: LinkSample.swift, HostAddresses.swift, SpeedTestView.swift,
+// StoredHost.swift.
 @MainActor @Observable
 final class LinkBench {
     static let shared = LinkBench()
@@ -46,7 +50,11 @@ final class LinkBench {
         handshake[HostEndpoint(address: host.address, port: host.port)]
     }
 }
+// End: LinkBench
 
+// MARK: - HostRouteChip
+// Chip showing LAN or Tailscale and the speed. Links: TailnetModel.swift, HostRoute.swift,
+// StoredHost.swift.
 struct HostRouteChip: View {
     let host: StoredHost
     let isOnline: Bool
@@ -107,4 +115,5 @@ struct HostRouteChip: View {
         .fixedSize()
     }
 }
+// End: HostRouteChip
 #endif

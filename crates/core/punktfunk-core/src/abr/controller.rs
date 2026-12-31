@@ -56,6 +56,8 @@ const BAD_WINDOWS_TO_DECREASE: u32 = 2;
 /// Minimum gap between requests. Each accepted change rebuilds the encoder
 /// and opens with an IDR; back-to-back steps outrun the ack RTT.
 const CHANGE_COOLDOWN: Duration = Duration::from_millis(1500);
+/// Delivery under this share of the rate, beside a run of lost frames, is a link that gave way.
+const COLLAPSE_PCT: u32 = 70;
 /// A step is answered when its signal moves by this much of the frame budget
 /// at the new rate. A pipelined decoder sits above the period with no queue
 /// and a contended GPU holds its encode time up whatever the rate: neither
@@ -85,6 +87,8 @@ const LINK_CUT_PCT: u32 = 85;
 /// almost nothing measured an interruption, not a capacity, and ×0.7 never
 /// moved more than this in one step either.
 const LINK_CUT_FLOOR_PCT: u32 = 50;
+/// Lowest rate a spell of radio pauses may leave, in percent of the rate it found.
+const AIR_FLOOR_PCT: u32 = 33;
 /// Windows a link-attributed cut is given to drain what it queued. 6 × 750 ms
 /// is 4.5 s, past the deepest queue a wall of this kind sits behind (450 ms of
 /// buffer, drained at the margin one cut holds back); the delay coming back to
@@ -206,6 +210,11 @@ fn asks_named(w: &WindowSample, v: &Verdict) -> bool {
     v.reason == Reason::KeyframeAsks && w.loss_ppm < HEAVY_LOSS_PPM && !v.owd_bad
 }
 
+/// Frames the air took on its pauses: the rate sizes the damage and causes none of it.
+fn air_named(v: &Verdict) -> bool {
+    v.air && v.reason == Reason::LostFrame
+}
+
 /// What holds the session at a very low rate, by the signal that cut it
 /// there: the client decoder, the host encoder, or else the link.
 fn low_rate_holder(cause: Option<Reason>) -> &'static str {
@@ -262,6 +271,9 @@ pub(crate) struct BitrateController {
     /// blip exemption is spent once; a link losing a frame every window is
     /// not a recovery-plane event however clean each window looks.
     blip_hold: u32,
+    /// The rate the session held when a pause of the air first cut it: what the cuts of that
+    /// spell are measured from.
+    air_from_kbps: u32,
     /// Where the link stopped carrying what it was asked for. Latched a tenth
     /// under the second of two deliveries at the same rate, or at the rate one
     /// measured wall licenses ([`note_measured_wall`](Self::note_measured_wall));
@@ -361,6 +373,7 @@ impl BitrateController {
             link_verdict: false,
             drain: Drain::default(),
             blip_hold: 0,
+            air_from_kbps: 0,
             link_cap: LearnedCap::new(),
             link_mark_kbps: 0,
             link_mark_age: 0,
@@ -766,7 +779,8 @@ impl BitrateController {
         self.confirm_held_mark(w, &v);
         let cooled = self
             .last_change
-            .is_none_or(|t| w.now.duration_since(t) >= CHANGE_COOLDOWN);
+            .is_none_or(|t| w.now.duration_since(t) >= CHANGE_COOLDOWN)
+            || self.collapsed(w, &v);
         if !cooled {
             return None;
         }
@@ -1100,6 +1114,13 @@ impl BitrateController {
             .arm(norms.delay_mean_us().unwrap_or(norms.delay_norm_us));
     }
 
+    /// The link gave way under the rate: every frame dies until the rate fits, so the cut
+    /// waits for no cooldown and goes to what arrives instead of a share of what was asked.
+    fn collapsed(&self, w: &WindowSample, v: &Verdict) -> bool {
+        v.collapse
+            && self.delivered_target_kbps(w.actual_kbps) < pct(self.current_kbps, COLLAPSE_PCT)
+    }
+
     /// The rate a cut is measured from: the ask still in flight, when there is
     /// one.
     ///
@@ -1221,7 +1242,7 @@ impl BitrateController {
             // the link delivered, the client could not decode it. Host encode
             // says nothing until its notch is answered: the answer writes this.
             if v.reason != Reason::Encode {
-                self.rate_verdict = link || v.decode_bad;
+                self.rate_verdict = !air_named(v) && (link || v.decode_bad);
             }
             // The link shows itself as a queue filling on this session's own
             // delay floor, a window that carried less than it was asked for, or
@@ -1245,6 +1266,9 @@ impl BitrateController {
             // Stillness is neither climb credit nor a cleared streak.
             self.clean_windows += 1;
             self.bad_windows = 0;
+            if self.current_kbps >= self.air_from_kbps {
+                self.air_from_kbps = 0;
+            }
             self.decode.streak_windows = 0;
             // A window the link did not damage is what the cap's clock runs on.
             self.link_evidence = false;
@@ -1402,6 +1426,10 @@ impl BitrateController {
         if encode_named(w, v) {
             return self.retreat_encode(w);
         }
+        if air_named(v) {
+            return self.ease_for_air(w);
+        }
+        self.air_from_kbps = 0;
         self.decode.learn_knee(w, v, self.rate());
         let delivered = self.delivered_target_kbps(w.actual_kbps);
         // A backoff with no climb behind it is draining the previous one, not
@@ -1441,6 +1469,11 @@ impl BitrateController {
             }
             ((from as u64 * 7 / 10) as u32).max(self.floor_kbps)
         };
+        let next = if self.collapsed(w, v) {
+            next.min(delivered).max(self.floor_kbps)
+        } else {
+            next
+        };
         self.warn_low_rate(next, self.streak_cut);
         self.bad_windows = 0;
         self.decode.streak_windows = 0;
@@ -1451,6 +1484,25 @@ impl BitrateController {
     /// Host encode time over its frame budget costs one notch, not a cascade.
     /// The notch is a backoff like any other: the streak it answered ends, and
     /// it is no climb a knee could be sampled at.
+    /// A cut makes a pause's backlog smaller, never the pause shorter: the rate steps down to
+    /// [`AIR_FLOOR_PCT`] of what the spell found and no further, and nothing is learned about
+    /// the link or the decoder.
+    fn ease_for_air(&mut self, w: &WindowSample) -> Option<u32> {
+        self.bad_windows = 0;
+        self.decode.streak_windows = 0;
+        let from = self.cut_base_kbps();
+        self.air_from_kbps = self.air_from_kbps.max(from);
+        let next = pct(from, 70)
+            .max(pct(self.air_from_kbps, AIR_FLOOR_PCT))
+            .max(self.floor_kbps);
+        if next >= from {
+            return None;
+        }
+        self.last_cut = self.streak_cut;
+        self.warn_low_rate(next, self.streak_cut);
+        self.request(next, w.now)
+    }
+
     fn retreat_encode(&mut self, w: &WindowSample) -> Option<u32> {
         let next = self
             .encode

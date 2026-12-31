@@ -1,5 +1,7 @@
 import Foundation
 
+// MARK: - NetworkPolicy
+// Settings chosen by the kind of network. Links: EffectiveSettings.swift.
 public enum NetworkPolicy: String, CaseIterable, Sendable {
     case inherited = "Use bitrate setting"
     case remote = "Tailscale only"
@@ -25,3 +27,4 @@ public extension EffectiveSettings {
         upscaleQuality = .off
     }
 }
+// End: NetworkPolicy

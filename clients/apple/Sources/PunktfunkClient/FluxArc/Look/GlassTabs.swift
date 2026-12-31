@@ -1,6 +1,8 @@
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - DS
+// Glass tab bar. Links: DesignSystem.swift.
 extension DS {
     struct TabItem<ID: Hashable>: Identifiable {
         let id: ID
@@ -147,8 +149,12 @@ extension DS {
 extension View {
     func dsReveal(_ delay: Double = 0) -> some View { modifier(DS.Reveal(delay: delay)) }
 }
+// End: DS
 
 #if os(macOS)
+
+// MARK: - PopFromClick
+// Transition that grows a view from the click point.
 struct PopFromClick: NSViewRepresentable {
     func makeNSView(context: Context) -> Probe { Probe() }
     func updateNSView(_ view: Probe, context: Context) {}
@@ -230,7 +236,10 @@ struct PopFromClick: NSViewRepresentable {
         }
     }
 }
+// End: PopFromClick
 
+// MARK: - BrandTitle
+// App name in the title bar.
 struct BrandTitle: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if #available(macOS 15, *) {
@@ -249,4 +258,5 @@ struct BrandTitle: ViewModifier {
         }
     }
 }
+// End: BrandTitle
 #endif

@@ -2,6 +2,8 @@
 import SwiftUI
 import PunktfunkKit
 
+// MARK: - MacStreamTools
+// Buttons and shortcuts available during a stream. Links: SessionModel.swift, PunktfunkConnection.swift.
 struct MacStreamTools: View {
     @ObservedObject var model: SessionModel
     let connection: PunktfunkConnection
@@ -44,4 +46,5 @@ struct MacStreamTools: View {
         .animation(reduced ? nil : .easeOut(duration: 0.16), value: expanded)
     }
 }
+// End: MacStreamTools
 #endif

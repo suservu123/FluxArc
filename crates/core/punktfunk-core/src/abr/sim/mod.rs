@@ -109,12 +109,15 @@ struct Run {
 }
 
 /// Session 0's loss repair over a run: recovery frames the host sent in
-/// answer to an ask, frames the client lost, and the bytes repair spent past
+/// answer to an ask, frames the client lost, the freezes they caused, and the bytes repair spent past
 /// the budget (NACK resends, and each wave's excess over an ordinary frame).
 #[derive(Clone, Copy, Debug)]
 struct RepairTally {
     pub waves: u32,
     pub lost: u64,
+    pub freezes: u32,
+    pub longest_freeze_ms: u64,
+    pub longest_freeze_waited: u32,
     pub above_budget_bytes: u64,
 }
 
@@ -413,6 +416,9 @@ fn run(sc: &Scenario) -> Run {
     let repair = RepairTally {
         waves: sessions[0].host.waves,
         lost: sessions[0].client.frames_dropped(),
+        freezes: sessions[0].client.freezes,
+        longest_freeze_ms: sessions[0].client.longest_freeze_ms,
+        longest_freeze_waited: sessions[0].client.longest_freeze_waited,
         above_budget_bytes: sessions[0].host.wave_excess_bytes + sessions[0].client.resent_bytes,
     };
     let encode = sessions[0].host.encode.clone();

@@ -3,6 +3,9 @@ import PunktfunkKit
 import PunktfunkShared
 import SwiftUI
 
+// MARK: - NeuralRow
+// FluxArc Filter settings: model choice, removal and strength. Links: NeuralSettings.swift,
+// NeuralEngine.swift, NeuralStage.swift.
 struct NeuralRow: View {
     @AppStorage(NeuralSettings.modeKey) private var mode = NeuralMode.off
     @AppStorage(NeuralSettings.strengthKey) private var strength = NeuralSettings().strength
@@ -146,4 +149,5 @@ struct NeuralRow: View {
         Text(text).settingNote()
     }
 }
+// End: NeuralRow
 #endif

@@ -2,6 +2,8 @@
 import AppKit
 import Network
 
+// MARK: - InstantResumeWait
+// Waits for the network to return before reconnecting.
 @MainActor
 public final class InstantResumeWait {
     private let monitor = NWPathMonitor()
@@ -67,4 +69,5 @@ public final class InstantResumeWait {
         if let observer { center.removeObserver(observer) }
     }
 }
+// End: InstantResumeWait
 #endif

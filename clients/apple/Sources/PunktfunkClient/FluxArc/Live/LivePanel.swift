@@ -4,6 +4,8 @@ import AVFoundation
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - LiveToolbarButton
+// Toolbar button that opens the broadcast panel. Links: LiveControls.swift, DropPanel.swift.
 struct LiveToolbarButton: View {
     @ObservedObject private var live = LiveStatus.shared
     @ObservedObject private var drop = LivePanelWindow.shared.drop
@@ -27,7 +29,10 @@ struct LiveToolbarButton: View {
         .accessibilityLabel("Live")
     }
 }
+// End: LiveToolbarButton
 
+// MARK: - LivePanelWindow
+// The panel window and its preview surface. Links: LiveBroadcaster.swift, DropPanel.swift.
 @MainActor
 final class LivePanelWindow: NSObject, ObservableObject, NSWindowDelegate {
     static let shared = LivePanelWindow()
@@ -109,7 +114,10 @@ private struct PreviewSurface: NSViewRepresentable {
 private extension Notification.Name {
     static let livePreview = Notification.Name("fluxarc.livePreview")
 }
+// End: LivePanelWindow
 
+// MARK: - LivePanel
+// Broadcast panel. Links: LiveControls.swift, LiveBroadcaster.swift, LiveLevels.swift, DropPanel.swift.
 struct LivePanel: View {
     @ObservedObject private var live = LiveStatus.shared
     @ObservedObject private var window = LivePanelWindow.shared
@@ -136,6 +144,8 @@ struct LivePanel: View {
     @State private var platformsTab = false
     @State private var denied = false
 
+    // MARK: - Layout
+    // Main layout and volume. Links: LiveControls.swift, DropPanel.swift, LiveBroadcaster.swift.
     private var canvas: LiveBroadcaster.Canvas {
         _ = (customWidth, customHeight)
         return shape.canvas(quality.height)
@@ -167,7 +177,11 @@ struct LivePanel: View {
                 .monospacedDigit().frame(width: 40, alignment: .trailing)
         }
     }
+    // End: Layout
 
+    // MARK: - Controls
+    // Buttons, preview and game choice. Links: LiveBroadcaster.swift, LiveControls.swift,
+    // LiveLevels.swift, CameraCapture.swift.
     private var content: some View {
         VStack(spacing: 0) {
             preview
@@ -360,5 +374,7 @@ struct LivePanel: View {
             broadcaster.setCamera(on: allowed, device: device, layout: layout, mirrored: mirrored)
         }
     }
+    // End: Controls
 }
+// End: LivePanel
 #endif

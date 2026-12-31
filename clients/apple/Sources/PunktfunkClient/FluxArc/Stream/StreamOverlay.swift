@@ -2,12 +2,16 @@
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - StreamOverlay
+// Statistics overlay drawn over the stream. Links: StreamReadout.swift, StatsVerbosity.swift.
 struct StreamOverlay: View {
     let readout: StreamReadout
     let verbosity: StatsVerbosity
     let leaveHint: String
     var scale = 1.0
 
+    // MARK: - Layout
+    // Compact and full layouts.
     var body: some View {
         VStack(alignment: .leading, spacing: 6 * scale) {
             if verbosity == .compact { compact } else { full }
@@ -89,7 +93,10 @@ struct StreamOverlay: View {
         }
         .frame(width: 350 * scale)
     }
+    // End: Layout
 
+    // MARK: - Frame time
+    // Details, warnings and graph. Links: StreamReadout.swift.
     @ViewBuilder private var detail: some View {
         Divider()
         VStack(spacing: 5 * scale) {
@@ -209,7 +216,10 @@ struct StreamOverlay: View {
         .font(font(11))
         .accessibilityElement(children: .combine)
     }
+    // End: Frame time
 
+    // MARK: - Bars
+    // Bars, legend and labels. Links: StreamReadout.swift.
     private func stack(_ title: String, note: String = "", _ value: String, _ parts: [StreamReadout.Part]) -> some View {
         VStack(alignment: .leading, spacing: 4 * scale) {
             heading(title, note, value)
@@ -289,7 +299,10 @@ struct StreamOverlay: View {
         case .free: .white.opacity(0.2)
         }
     }
+    // End: Bars
 
+    // MARK: - Indicators
+    // Sync, rate, temperature and bitrate.
     private var syncDot: some View {
         Circle().fill(readout.sync == .active ? .green : .gray).frame(width: 6 * scale, height: 6 * scale)
     }
@@ -341,5 +354,7 @@ struct StreamOverlay: View {
     private func percent(_ share: Double) -> String { String(format: "%.0f%%", share * 100) }
     private func milliseconds(_ value: Double) -> String { value > 0 ? String(format: "%.0f ms", value) : "—" }
     private func megabits(_ value: Double) -> String { String(format: value < 10 ? "%.1f Mb/s" : "%.0f Mb/s", value) }
+    // End: Indicators
 }
+// End: StreamOverlay
 #endif

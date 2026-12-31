@@ -1,3 +1,5 @@
+// MARK: - HeldContacts
+// Tracks fingers and buttons held down so they can be released.
 struct HeldContacts<Key: Hashable> {
     private(set) var touches: [Key: UInt32] = [:]
     private(set) var buttons: [Key: UInt32] = [:]
@@ -20,3 +22,4 @@ struct HeldContacts<Key: Hashable> {
         return (touches.values.sorted(), buttons.values.sorted())
     }
 }
+// End: HeldContacts

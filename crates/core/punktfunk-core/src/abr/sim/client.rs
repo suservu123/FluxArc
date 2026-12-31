@@ -19,6 +19,8 @@ use std::time::{Duration, Instant};
 /// The webOS client's recovery throttle: one ask per 100 ms until a keyframe
 /// lands.
 const KEYFRAME_ASK_MS: u64 = 100;
+/// A gap between two frames a viewer could see that reads as a freeze, ms.
+const FREEZE_MS: u64 = 100;
 /// Android's no-output backstop: a starved decoder asks for a re-anchor this often.
 const STARVED_ASK_MS: u64 = 500;
 /// The 40-byte v1 header plus a shard, not the sealed datagram. The reassembler counts the
@@ -262,6 +264,15 @@ pub(super) struct Client {
     /// Unrecoverable frames since the last window closed. The host's adaptive
     /// FEC is told; on the real wire the keyframe ask tells it.
     lost_frames: u64,
+    /// Capture time of the last frame a viewer could see.
+    shown_us: Option<u64>,
+    /// Gaps of [`FREEZE_MS`] and more between such frames, and the longest gap.
+    pub freezes: u32,
+    pub longest_freeze_ms: u64,
+    /// Frames that arrived whole and waited for a keyframe, since the last one seen and
+    /// inside the longest gap. Many of them say the wait froze the picture, not the loss.
+    waiting: u32,
+    pub longest_freeze_waited: u32,
     /// Bytes NACK resends put on the wire past the budget.
     pub(super) resent_bytes: u64,
     /// When a frame last lost a shard: what keeps the acked chain engaged.
@@ -369,6 +380,11 @@ impl Client {
             lost_blocks: Vec::new(),
             stats: Stats::default(),
             lost_frames: 0,
+            shown_us: None,
+            freezes: 0,
+            longest_freeze_ms: 0,
+            waiting: 0,
+            longest_freeze_waited: 0,
             resent_bytes: 0,
             loss_seen_ms: None,
             jump: JumpToLive::new(),
@@ -479,7 +495,7 @@ impl Client {
     /// The first bytes of a frame are its first shard, which the reassembler
     /// times from capture whatever becomes of the rest, in the clock the pump reads it with.
     pub(super) fn deliver(&mut self, frame: u32, bytes: u64, now_ms: u64) -> Option<u32> {
-        if now_ms - std::mem::replace(&mut self.last_rx_ms, now_ms) >= 100 {
+        if now_ms - std::mem::replace(&mut self.last_rx_ms, now_ms) >= crate::abr::SILENT_AIR_MS {
             self.abr.on_silence();
         }
         let f = self.flight.iter_mut().find(|f| f.id == frame)?;
@@ -648,6 +664,11 @@ impl Client {
         if f.idr {
             self.awaiting_idr = false;
         }
+        if self.awaiting_idr {
+            self.waiting += 1;
+        } else {
+            self.note_shown(f.capture_us);
+        }
         // The queue metric is the link's alone: it runs from the send; the
         // driver reads the delay as the pump would, off by the clock's error.
         let owd_us = (now_ms * 1_000).saturating_sub(f.capture_us) as i64;
@@ -678,6 +699,17 @@ impl Client {
             }
         }
         self.note_latency(owd_ms, now_ms);
+    }
+
+    fn note_shown(&mut self, capture_us: u64) {
+        let waited = std::mem::take(&mut self.waiting);
+        if let Some(last) = self.shown_us.replace(capture_us) {
+            let gap_ms = capture_us.saturating_sub(last) / 1_000;
+            if gap_ms > self.longest_freeze_ms {
+                (self.longest_freeze_ms, self.longest_freeze_waited) = (gap_ms, waited);
+            }
+            self.freezes += u32::from(gap_ms >= FREEZE_MS);
+        }
     }
 
     fn starved(&self, now_ms: u64) -> bool {
@@ -1152,6 +1184,35 @@ mod tests {
         c.complete(2, short(1), 30, 16);
         assert_eq!(c.stats.frames_dropped, 2);
         assert!(!c.awaiting_idr, "engaged: skipped, nothing asked");
+    }
+
+    /// Twelve frames lost in a row are one freeze; twelve lost singly are none.
+    #[test]
+    fn a_run_of_lost_frames_is_a_freeze_and_scattered_ones_are_not() {
+        let shown = |lost: fn(u64) -> bool| {
+            let now = Instant::now();
+            let mut c = Client::new(ClientCfg::default(), 11, now, now);
+            for i in (0..120).filter(|&i| !lost(i)) {
+                c.note_shown(i * 8_333);
+            }
+            (c.freezes, c.longest_freeze_ms)
+        };
+        assert_eq!(shown(|i| (50..62).contains(&i)), (1, 108));
+        assert_eq!(shown(|i| i % 10 == 5), (0, 16));
+
+        // One frame lost, then ten that arrive whole and wait for the keyframe.
+        let now = Instant::now();
+        let mut c = Client::new(ClientCfg::default(), 11, now, now);
+        c.waiting = 3;
+        c.note_shown(0);
+        assert_eq!(c.waiting, 0, "the wait for the first picture is no freeze");
+        c.awaiting_idr = true;
+        for id in 1..=10 {
+            c.expect(&frame(id, 1_000, 10), 0);
+            c.complete(id, LossDraw::default(), 5, 0);
+        }
+        c.note_shown(200_000);
+        assert_eq!((c.longest_freeze_ms, c.longest_freeze_waited), (200, 10));
     }
 
     /// The window the ceiling injection lands in is discarded, exactly as the

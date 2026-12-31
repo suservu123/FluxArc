@@ -2,6 +2,8 @@
 import Foundation
 import Network
 
+// MARK: - RTMPPublisher
+// RTMP connection to the streaming service. Links: RTMPWire.swift.
 final class RTMPPublisher: @unchecked Sendable {
     struct Target: Equatable {
         let host: String
@@ -185,4 +187,5 @@ final class RTMPPublisher: @unchecked Sendable {
         }
     }
 }
+// End: RTMPPublisher
 #endif

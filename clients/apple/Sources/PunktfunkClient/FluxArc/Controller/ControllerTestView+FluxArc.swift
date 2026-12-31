@@ -4,7 +4,14 @@ import simd
 import SwiftUI
 
 #if !os(tvOS)
+
+// MARK: - ControllerTestView
+// FluxArc additions to the controller test page. Links: ShotPadDemo.swift, PadWeapons.swift,
+// PadHapticDemo.swift, PadCarousel.swift.
 extension ControllerTestView {
+    // MARK: - Layout
+    // Panel content and pad picker. Links: ShotPadDemo.swift, PadModel3D.swift, PadPartModel.swift,
+    // PadTestLayout.swift.
     @ViewBuilder var panelContent: some View {
         if let shotPads {
             ForEach(shotPads) { pad in
@@ -60,7 +67,10 @@ extension ControllerTestView {
         }
         .pickerStyle(.menu)
     }
+    // End: Layout
 
+    // MARK: - Input
+    // Reads the pad and reacts to changes.
     func pollInput() {
         guard let gp = current?.controller.extendedGamepad else {
             if liveSnap != nil { liveSnap = nil; liveSig = "" }
@@ -93,7 +103,11 @@ extension ControllerTestView {
         guard let m = s.motion else { return "" }
         return "|\(qd(m.gyro.x)),\(qd(m.gyro.y)),\(qd(m.gyro.z)),\(qd(m.accel.x)),\(qd(m.accel.y)),\(qd(m.accel.z))"
     }
+    // End: Input
 
+    // MARK: - Rumble
+    // Motor test controls. Links: PadCarousel.swift, PadTestReveal.swift, PadWeapons.swift,
+    // DesignSystem.swift.
     func motor(_ name: LocalizedStringResource, _ value: Binding<Double>) -> some View {
         #if os(tvOS)
         Toggle(name, isOn: Binding(get: { value.wrappedValue > 0 }, set: { value.wrappedValue = $0 ? 0.75 : 0 }))
@@ -185,7 +199,11 @@ extension ControllerTestView {
             pulled(gp.rightTrigger.value)
         }
     }
+    // End: Rumble
 
+    // MARK: - Demos
+    // Choosing and playing test patterns. Links: PadHapticDemo.swift, PadWeapons.swift,
+    // DefaultsKeys.swift.
     func choose(_ next: PadWeapon) {
         weapon = next
         fire = PadTriggerFire()
@@ -235,7 +253,10 @@ extension ControllerTestView {
             } while repeating && !Task.isCancelled
         }
     }
+    // End: Demos
 
+    // MARK: - Triggers
+    // Trigger motors and weapon effects. Links: PadWeapons.swift.
     @ViewBuilder var triggerMotors: some View {
         if tester.hasTriggerMotors {
             triggerMotor("Left trigger motor", $triggerBuzz.x)
@@ -285,5 +306,7 @@ extension ControllerTestView {
         tester.resetTriggers()
     }
     #endif
+    // End: Triggers
 }
+// End: ControllerTestView
 #endif

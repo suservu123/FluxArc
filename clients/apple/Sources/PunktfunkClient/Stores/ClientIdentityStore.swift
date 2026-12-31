@@ -21,7 +21,7 @@ final class ClientIdentityStore: @unchecked Sendable {
     static let postQuantum = ClientIdentityStore(
         account: "client-identity-mldsa87", mint: generateIdentityMLDSA87)
 
-    private static let log = Logger(subsystem: "io.unom.punktfunk", category: "pairing-store")
+    private static let log = ClientLog(category: "pairing-store")
     private var localBuild: Bool {
         #if os(macOS)
         Bundle.main.bundleIdentifier == "io.unom.punktfunk.clone"

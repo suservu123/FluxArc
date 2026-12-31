@@ -3,6 +3,8 @@ import AppKit
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - PadKeyboard
+// On-screen keyboard window driven by the controller. Links: PadPointer.swift, PadStops.swift.
 @MainActor
 final class PadKeyboard: ObservableObject {
     static let shared = PadKeyboard()
@@ -103,7 +105,10 @@ final class PadKeyboard: ObservableObject {
         field = nil
     }
 }
+// End: PadKeyboard
 
+// MARK: - PadKeyboardView
+// Its keys. Links: DesignSystem.swift.
 private struct PadKeyboardView: View {
     @ObservedObject var keyboard: PadKeyboard
 
@@ -151,4 +156,5 @@ private struct PadKeyboardView: View {
         }
     }
 }
+// End: PadKeyboardView
 #endif

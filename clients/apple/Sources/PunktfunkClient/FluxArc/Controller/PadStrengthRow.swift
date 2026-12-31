@@ -1,6 +1,8 @@
 #if !os(tvOS)
 import SwiftUI
 
+// MARK: - PadStrengthRow
+// Strength slider for rumble or triggers.
 struct PadStrengthRow: View {
     let title: String
     @Binding var value: Double
@@ -18,4 +20,5 @@ struct PadStrengthRow: View {
         }
     }
 }
+// End: PadStrengthRow
 #endif

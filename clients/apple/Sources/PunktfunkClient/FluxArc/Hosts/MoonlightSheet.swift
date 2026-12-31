@@ -2,6 +2,8 @@
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - MoonlightHosts
+// Saved Moonlight hosts.
 enum MoonlightHosts {
     static let key = "fluxarc.moonlight.hosts"
     static func list(_ saved: String) -> [String] { saved.split(separator: "\n").map(String.init) }
@@ -11,7 +13,10 @@ enum MoonlightHosts {
         UserDefaults.standard.set((hosts + [address]).joined(separator: "\n"), forKey: key)
     }
 }
+// End: MoonlightHosts
 
+// MARK: - MoonlightCard
+// Card of one Moonlight host. Links: DesignSystem.swift.
 struct MoonlightCard: View {
     let address: String
     let open: () -> Void
@@ -36,7 +41,10 @@ struct MoonlightCard: View {
         .padStop(radius: 18, id: "moonlight|" + address)
     }
 }
+// End: MoonlightCard
 
+// MARK: - MoonlightSheet
+// Pairing and game list of a Moonlight host. Links: MoonlightHost.swift.
 struct MoonlightSheet: View {
     let host: String
     let onStream: (MoonlightHost, MoonlightApp) -> Void
@@ -171,4 +179,5 @@ struct MoonlightSheet: View {
         }
     }
 }
+// End: MoonlightSheet
 #endif

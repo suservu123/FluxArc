@@ -2,6 +2,9 @@
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - MacGameSettingsView
+// Settings saved for one game. Links: PadProfiles.swift, MacGameOverrides.swift, UpscaleQuality.swift,
+// RefreshPicker.swift.
 struct MacGameSettingsView: View {
     private typealias Resolution = MacGameOverrides.Resolution
     let host: StoredHost
@@ -164,4 +167,5 @@ struct MacGameSettingsView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 }
+// End: MacGameSettingsView
 #endif

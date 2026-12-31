@@ -1,5 +1,7 @@
 import SwiftUI
 
+// MARK: - SettingIcon
+// Icons and badges of Settings rows.
 struct SettingIcon {
     let symbol: String
     let tint: Color
@@ -97,4 +99,5 @@ extension View {
             .padStop(radius: 8)
     }
 }
+// End: SettingIcon
 #endif

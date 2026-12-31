@@ -1,5 +1,7 @@
 import Foundation
 
+// MARK: - InputDelay
+// Estimates input latency for the overlay.
 public struct InputDelay: Sendable {
     public enum Device: Sendable { case controller, mouse, keyboard }
     public enum Source: String, Sendable, CaseIterable { case controller = "Controller", desk = "Mouse + keyboard" }
@@ -71,3 +73,4 @@ public struct InputDelay: Sendable {
                        macMs: median(source == .controller ? pad : desk))
     }
 }
+// End: InputDelay

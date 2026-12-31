@@ -1,5 +1,7 @@
 import Foundation
 
+// MARK: - NeuralMode
+// Filter mode and strength settings.
 public enum NeuralMode: String, CaseIterable, Sendable {
     case off, performance, balanced, quality, auto
 
@@ -50,3 +52,4 @@ public struct NeuralSettings: Equatable, Sendable {
         return settings
     }
 }
+// End: NeuralMode

@@ -3,6 +3,8 @@ import AppKit
 import PunktfunkShared
 import SwiftUI
 
+// MARK: - Holiday
+// Colours and symbols of each holiday. Links: Holiday.swift.
 extension Holiday {
     var base: Color {
         switch self {
@@ -75,7 +77,10 @@ extension Holiday {
         }
     }
 }
+// End: Holiday
 
+// MARK: - HolidayClock
+// Re-checks the date at midnight. Links: Holiday.swift.
 @MainActor @Observable final class HolidayClock {
     static let shared = HolidayClock()
     private(set) var today: Holiday?
@@ -98,11 +103,17 @@ extension Holiday {
         lastDay = Holiday.lastDayBeforeTet(from: now)
     }
 }
+// End: HolidayClock
 
+// MARK: - ShownTheme
+// The theme currently on screen. Links: MacAppearance.swift, Holiday.swift.
 @MainActor struct ShownTheme: DynamicProperty {
     static let none = "None"
+    // Link: "clone.theme" is also used in MacAppearance.swift.
     @AppStorage("clone.theme") private var picked = MacTheme.midnight
+    // Link: "fluxarc.holiday" is also used in MacAppearance.swift.
     @AppStorage("fluxarc.holiday") private var choice = Self.none
+    // Link: "fluxarc.holidayAuto" is also used in MacAppearance.swift.
     @AppStorage("fluxarc.holidayAuto") private var auto = true
 
     var plain: MacTheme { picked }
@@ -110,13 +121,18 @@ extension Holiday {
     var base: Color { holiday?.base ?? picked.base }
     var glow: (top: Color, bottom: Color)? { holiday?.glow ?? picked.glow }
 }
+// End: ShownTheme
 
+// MARK: - HolidayScene
+// Drawing of the holiday scenes, first set. Links: Holiday.swift.
 struct HolidayScene: View {
     let holiday: Holiday
     var frozen: Double?
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.controlActiveState) private var active
 
+    // MARK: - Canvas
+    // Animation loop and dispatch.
     var body: some View {
         GeometryReader { room in
             let fit = min(1.25, max(0.7, room.size.width / 1100))
@@ -244,7 +260,10 @@ struct HolidayScene: View {
             person(c, CGPoint(x: -360, y: -14), 46, .cyan, t, dress: true, child: true, left: true, hat: .green, arm: 1.7 + 0.5 * sin(t * 3 + 1))
         }
     }
+    // End: Canvas
 
+    // MARK: - Objects
+    // People, houses, gifts, snow, lanterns and other shapes.
     func couple(_ c: GraphicsContext, _ t: Double, rose tint: Color, heart: Color, white: Bool) {
         symbol(c, "heart.fill", CGPoint(x: -140, y: -205), 190, heart, white ? 0.13 : 0.20, -12, beat(t))
         symbol(c, "heart.fill", CGPoint(x: -300, y: -270), 60, heart, white ? 0.16 : 0.24, 10, beat(t + 0.35))
@@ -668,8 +687,12 @@ struct HolidayScene: View {
         }
         symbol(c, "star.fill", CGPoint(x: x, y: foot - height - height * 0.03), height * 0.12, .yellow, 0.95, 0)
     }
+    // End: Objects
 }
+// End: HolidayScene
 
+// MARK: - HolidayDrift
+// Falling particles. Links: Holiday.swift.
 struct HolidayDrift: NSViewRepresentable {
     let holiday: Holiday
 
@@ -770,4 +793,5 @@ struct HolidayDrift: NSViewRepresentable {
         }
     }
 }
+// End: HolidayDrift
 #endif

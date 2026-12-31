@@ -2,6 +2,8 @@
 import AppKit
 import SwiftUI
 
+// MARK: - PageScroll
+// Controller scrolling of a page; one owner per scroll area.
 struct PageScroll: ViewModifier {
     @MainActor final class Offsets {
         var y: [AnyHashable: CGFloat] = [:]
@@ -127,4 +129,5 @@ struct PageScroll: ViewModifier {
         }
     }
 }
+// End: PageScroll
 #endif

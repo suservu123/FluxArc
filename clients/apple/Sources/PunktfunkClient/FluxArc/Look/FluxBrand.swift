@@ -2,6 +2,8 @@
 import AppKit
 import SwiftUI
 
+// MARK: - FluxLaunchReveal
+// Animation shown when the app opens.
 @MainActor
 struct FluxLaunchReveal: View {
     private static var didShow = false
@@ -54,4 +56,5 @@ struct FluxLaunchReveal: View {
         }
     }
 }
+// End: FluxLaunchReveal
 #endif

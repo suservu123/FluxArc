@@ -62,6 +62,7 @@ mod tests {
         "wan_wg_12_legacy",
         "wifi_crowded",
         "wifi_crowded_120",
+        "wifi_bursts_120",
     ];
 
     /// The same table with every host on the `Smooth` delivery profile: on every

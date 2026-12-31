@@ -4,6 +4,9 @@ import PunktfunkKit
 import simd
 import SwiftUI
 
+// MARK: - ShotPadDemo
+// Sample data for that recording. Links: PadHapticDemo.swift, PadWeapons.swift, PadTestLayout.swift,
+// PadWaves.swift.
 @MainActor
 enum ShotPadDemo {
     static var controller: GCController?
@@ -79,4 +82,5 @@ enum ShotPadDemo {
         pad.rightThumbstick.setValueForXAxis(0, yAxis: 0)
     }
 }
+// End: ShotPadDemo
 #endif

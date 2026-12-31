@@ -27,6 +27,7 @@ struct PunktfunkClientApp: App {
         setenv("FLUXARC_SMOOTH_ABR", "1", 0)
         #endif
         CoreLog.install()
+        FaultLog.shared.start()
         ConsoleBridge.setLanguages()
         #if os(iOS) || os(visionOS)
         // Put Geist on the navigation titles before any bar is built.
@@ -101,6 +102,7 @@ struct PunktfunkClientApp: App {
         .commands {
             StreamCommands()
             MacNavigationCommands()
+            FaultLogCommands()
         }
         .windowResizability(.contentMinSize)
         #elseif !os(tvOS)

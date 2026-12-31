@@ -1,6 +1,8 @@
 #if os(macOS)
 import SwiftUI
 
+// MARK: - CoverFrame
+// Drag a picture onto a game to set its cover.
 private struct CoverFrame: PreferenceKey {
     static let defaultValue: Anchor<CGRect>? = nil
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
@@ -56,4 +58,5 @@ extension View {
         }
     }
 }
+// End: CoverFrame
 #endif

@@ -6,6 +6,7 @@
 //! [`IngressWindow`] is the periodic `wire ingress` line beside it: what arrived, what FEC
 //! repaired, what was lost, and the longest silence, including the ones below the warning floor.
 
+use crate::abr::SILENT_AIR_MS;
 use crate::stats::Stats;
 use std::time::{Duration, Instant};
 
@@ -95,11 +96,13 @@ impl RxGap {
         let unpolled = std::mem::take(&mut self.unpolled_max);
         let pps = self.cadence?;
         let mean_interval = Duration::from_secs(1) / pps.min(u32::MAX as u64) as u32;
-        let threshold = SILENCE_FLOOR.max(mean_interval * SILENCE_INTERVALS);
-        if silence < threshold {
+        let paced = mean_interval * SILENCE_INTERVALS;
+        if silence >= paced.max(Duration::from_millis(SILENT_AIR_MS)) {
+            self.silent |= unpolled * 2 < silence;
+        }
+        if silence < paced.max(SILENCE_FLOOR) {
             return None;
         }
-        self.silent |= unpolled * 2 < silence;
         if self
             .last_report
             .is_some_and(|t| now.saturating_duration_since(t) < REPORT_MIN_GAP)
@@ -203,6 +206,22 @@ mod tests {
         for i in 1..=8u64 {
             count += 1;
             assert!(g.observe(t0 + ms(i * 250), count).is_none());
+        }
+    }
+
+    #[test]
+    fn a_pause_of_the_air_counts_below_the_warning_floor() {
+        for (silence, silent) in [(40, false), (92, true)] {
+            let t0 = Instant::now();
+            let mut g = RxGap::new(t0);
+            let (t, mut count) = warmed(&mut g, t0);
+            g.take_silent();
+            for at in (8..silence).step_by(8) {
+                assert!(g.observe(t + ms(at), count).is_none());
+            }
+            count += 1;
+            assert!(g.observe(t + ms(silence), count).is_none());
+            assert_eq!(g.take_silent(), silent, "{silence} ms");
         }
     }
 

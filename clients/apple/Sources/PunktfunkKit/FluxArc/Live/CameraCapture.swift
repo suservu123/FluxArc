@@ -1,6 +1,8 @@
 #if os(macOS)
 import AVFoundation
 
+// MARK: - CameraCapture
+// Camera frames for the broadcast.
 public final class CameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "fluxarc.camera", qos: .userInitiated)
@@ -47,4 +49,5 @@ public final class CameraCapture: NSObject, AVCaptureVideoDataOutputSampleBuffer
         if let image = sample.imageBuffer { onFrame(image) }
     }
 }
+// End: CameraCapture
 #endif

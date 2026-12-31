@@ -5,6 +5,9 @@ import UniformTypeIdentifiers
 import PunktfunkKit
 import PunktfunkShared
 
+// MARK: - MacTheme
+// Themes, accent colours and the Appearance settings. Links: HolidayLook.swift, DesignSystem.swift,
+// Holiday.swift.
 enum MacTheme: String, CaseIterable {
     case midnight = "Midnight Blue", oled = "OLED Black", frost = "Frosted Glass"
     case graphite = "Graphite", aurora = "Aurora", ocean = "Deep Ocean", dusk = "Dusk"
@@ -48,6 +51,7 @@ enum MacAccent: String, CaseIterable {
 }
 
 struct MacTint: ViewModifier {
+    // Link: "clone.accent" is also used in DesignSystem.swift.
     @AppStorage("clone.accent") private var accent = MacAccent.iris
     func body(content: Content) -> some View { content.tint(accent.color) }
 }
@@ -66,9 +70,12 @@ private struct SwatchHover: ViewModifier {
 }
 
 struct AppearanceSection: View {
+    // Link: "clone.theme" is also used in HolidayLook.swift.
     @AppStorage("clone.theme") private var theme = MacTheme.midnight
     @AppStorage("clone.accent") private var accent = MacAccent.iris
+    // Link: "fluxarc.holiday" is also used in HolidayLook.swift.
     @AppStorage("fluxarc.holiday") private var holiday = ShownTheme.none
+    // Link: "fluxarc.holidayAuto" is also used in HolidayLook.swift.
     @AppStorage("fluxarc.holidayAuto") private var holidayAuto = true
     private var shown = ShownTheme()
 
@@ -124,7 +131,10 @@ struct AppearanceSection: View {
         }
     }
 }
+// End: MacTheme
 
+// MARK: - HostWallpapers
+// Background of the window and hosts. Links: PictureEnlarger.swift.
 @MainActor @Observable final class HostWallpapers {
     static let shared = HostWallpapers()
     private var cache: [UUID: NSImage] = [:]
@@ -205,4 +215,5 @@ struct HostSky: View {
         }
     }
 }
+// End: HostWallpapers
 #endif

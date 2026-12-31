@@ -4,6 +4,8 @@ import PunktfunkKit
 import Security
 import SwiftUI
 
+// MARK: - LiveStatus
+// Broadcast status. Links: LiveBroadcaster.swift, PunktfunkConnection.swift.
 @MainActor
 final class LiveStatus: ObservableObject {
     static let shared = LiveStatus()
@@ -68,7 +70,10 @@ final class LiveStatus: ObservableObject {
             hevc: defaults.bool(forKey: hevcKey), canvas: frame)
     }
 }
+// End: LiveStatus
 
+// MARK: - LiveQuality
+// Broadcast quality choices.
 enum LiveQuality: String, CaseIterable, Identifiable {
     case p720, p1080at30, p1080at45, p1080
     static let key = "fluxarc.liveQuality"
@@ -78,7 +83,10 @@ enum LiveQuality: String, CaseIterable, Identifiable {
     var kbps: Int { self == .p1080 ? 6000 : self == .p1080at45 ? 5500 : 4500 }
     var title: String { "\(height)p\(fps) · \(Double(kbps) / 1000) Mbit/s" }
 }
+// End: LiveQuality
 
+// MARK: - LiveFrame
+// Layout of camera and game in the picture. Links: LiveBroadcaster.swift.
 enum LiveFrame: String, CaseIterable, Identifiable {
     case wide, tall, square, feed, classic, ultrawide, custom
     static let key = "fluxarc.liveFrame"
@@ -116,7 +124,10 @@ enum LiveFrame: String, CaseIterable, Identifiable {
         return .init(width: w > 0 ? w : 1920, height: h > 0 ? h : 1080)
     }
 }
+// End: LiveFrame
 
+// MARK: - LivePlatform
+// Streaming services.
 enum LivePlatform: String, CaseIterable, Identifiable {
     case twitch, youtube, facebook, custom
     var id: Self { self }
@@ -142,7 +153,10 @@ enum LivePlatform: String, CaseIterable, Identifiable {
     var isOn: Bool { UserDefaults.standard.bool(forKey: enabledKey) }
     var server: String { UserDefaults.standard.string(forKey: serverKey) ?? defaultServer }
 }
+// End: LivePlatform
 
+// MARK: - LiveKey
+// Stream key, kept in SealedStore. Links: SealedStore.swift.
 enum LiveKey {
     private static func query(_ account: String) -> [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: "io.unom.punktfunk.clone.live",
@@ -170,7 +184,10 @@ enum LiveKey {
         }
     }
 }
+// End: LiveKey
 
+// MARK: - LivePlatformRow
+// Row of one service.
 private struct LivePlatformRow: View {
     let platform: LivePlatform
     @AppStorage private var on: Bool
@@ -199,7 +216,10 @@ private struct LivePlatformRow: View {
         }
     }
 }
+// End: LivePlatformRow
 
+// MARK: - LiveSettingsSection
+// Broadcast section in Settings.
 struct LiveSettingsSection: View {
     @AppStorage(LiveQuality.key) private var quality = LiveQuality.p1080
 
@@ -223,7 +243,10 @@ struct LiveSettingsSection: View {
         }
     }
 }
+// End: LiveSettingsSection
 
+// MARK: - LiveBadge
+// Badge shown while live. Links: LiveBroadcaster.swift, PunktfunkConnection.swift.
 struct LiveBadge: View {
     let connection: PunktfunkConnection?
     @ObservedObject private var live = LiveStatus.shared
@@ -250,4 +273,5 @@ struct LiveBadge: View {
         }
     }
 }
+// End: LiveBadge
 #endif

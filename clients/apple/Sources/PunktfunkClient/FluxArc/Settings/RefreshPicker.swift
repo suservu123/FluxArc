@@ -3,6 +3,8 @@ import AppKit
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - RefreshPicker
+// Frame rate choice. Links: SettingsOptions.swift, EffectiveSettings.swift, L10n.swift.
 struct RefreshPicker: View {
     let title: String
     @Binding var hz: Int?
@@ -44,4 +46,5 @@ struct RefreshPicker: View {
             set: { typing = true; hz = RefreshRate.custom($0, panelMax: panelMax) })
     }
 }
+// End: RefreshPicker
 #endif

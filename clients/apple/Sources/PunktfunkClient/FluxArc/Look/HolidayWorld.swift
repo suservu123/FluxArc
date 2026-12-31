@@ -2,11 +2,18 @@
 import PunktfunkShared
 import SwiftUI
 
+// MARK: - Nation
+// Flag of national holidays.
 enum Nation { case vietnam, japan, ireland, thailand, india, mexico, usa }
+// End: Nation
 
+// MARK: - HolidayScene
+// Drawing of the holiday scenes, second set. Links: HolidayLook.swift.
 extension HolidayScene {
     private func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
 
+    // MARK: - Shapes
+    // Drawing helpers and flags.
     private func dot(_ c: GraphicsContext, _ x: Double, _ y: Double, _ r: Double, _ color: Color) {
         c.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(color))
     }
@@ -86,7 +93,10 @@ extension HolidayScene {
             }
         }
     }
+    // End: Shapes
 
+    // MARK: - Lunar new year
+    // Calendar, blossoms, lion dance and Tet. Links: HolidayLook.swift.
     func almanac(_ c: GraphicsContext, _ at: CGPoint, _ t: Double, eve: Bool) {
         let clock = HolidayClock.shared, last = max(clock.lastDay, 29), days = eve ? Array(26...last) : Array(1...6)
         let live = clock.lunar.month == (eve ? 12 : 1) ? days.firstIndex(of: clock.lunar.day) : nil
@@ -242,7 +252,10 @@ extension HolidayScene {
         person(c, CGPoint(x: -322, y: -12), 80, rgb(0.86, 0.16, 0.20), t, dress: true, arm: 0.8 + 0.5 * give) { envelope($0, CGPoint(x: 5, y: 0), 11) }
         person(c, CGPoint(x: -262, y: -10 - 4 * give), 52, .orange, t, child: true, left: true, arm: 1.3 + 0.4 * give)
     }
+    // End: Lunar new year
 
+    // MARK: - Spring days
+    // Women's Day, St Patrick and Easter.
     private func tulip(_ c: GraphicsContext, _ at: CGPoint, _ h: Double, _ color: Color, _ sway: Double) {
         let x = at.x + sway, y = at.y - h, r = h * 0.13 + 3
         line(c, [(at.x, at.y), ((at.x + x) / 2 - 2, at.y - h * 0.5), (x, y)], rgb(0.26, 0.60, 0.34), 3)
@@ -358,7 +371,10 @@ extension HolidayScene {
             for (x, color) in [(-5.0, Color.cyan), (3, .yellow), (9, .pink)] { oval(hand, x, 5, 8, 11, color) }
         }
     }
+    // End: Spring days
 
+    // MARK: - Asian festivals
+    // Songkran and Hung Kings.
     private func elephant(_ still: GraphicsContext, _ at: CGPoint, _ h: Double, _ t: Double) {
         var c = still
         c.translateBy(x: at.x, y: at.y)
@@ -439,7 +455,10 @@ extension HolidayScene {
             }
         }
     }
+    // End: Asian festivals
 
+    // MARK: - Family days
+    // Mother's Day, Children's Day, lamps and Diwali.
     func mothersDay(_ c: GraphicsContext, _ t: Double) {
         symbol(c, "heart.fill", CGPoint(x: -165, y: -215), 200, .pink, 0.20, 0, beat(t))
         words(c, "Mom", -165, -222, 48 * beat(t), rgb(1, 0.90, 0.92).opacity(0.9), .heavy)
@@ -537,7 +556,10 @@ extension HolidayScene {
         for n in 0..<9 { lamp(c, CGPoint(x: -28 - Double(n) * 31, y: -10 - Double(n % 2) * 9), 20, t + Double(n) * 1.7) }
         for x in [-490.0, -540, -590, -640] { lamp(c, CGPoint(x: x, y: -10), 20, t + x) }
     }
+    // End: Family days
 
+    // MARK: - Autumn
+    // Day of the Dead and Thanksgiving.
     private func skull(_ still: GraphicsContext, _ at: CGPoint, _ r: Double, _ t: Double, _ tint: Color) {
         var c = still
         c.translateBy(x: at.x, y: at.y)
@@ -632,5 +654,7 @@ extension HolidayScene {
             }
         }
     }
+    // End: Autumn
 }
+// End: HolidayScene
 #endif

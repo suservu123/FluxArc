@@ -4,10 +4,17 @@ import PunktfunkKit
 import SwiftUI
 import PunktfunkShared
 
+// MARK: - StreamPolicySection
+// Stream policy and AirDrop pause settings. Links: AirRadio.swift, AirRadioChannel.swift,
+// StreamPolicy.swift, AirDropPermissionSheet.swift.
 struct StreamPolicySection: View {
+    // Link: "fluxarc.boost" is also used in SessionModel.swift.
     @AppStorage("fluxarc.boost") private var boost = true
+    // Link: "clone.competitive" is also used in DisplaySleepGuard.swift, HostQuick.swift, SessionPolicy.swift.
     @AppStorage("clone.competitive") private var competitive = false
+    // Link: "clone.networkPolicy" is also used in SessionPolicy.swift.
     @AppStorage("clone.networkPolicy") private var network = NetworkPolicy.inherited
+    // Link: "clone.instantResume" is also used in SessionModel.swift.
     @AppStorage("clone.instantResume") private var resume = true
     @AppStorage(AirRadio.settingKey) private var pauseAirDrop = false
     @State private var permission = AirRadio.permission
@@ -104,7 +111,10 @@ struct StreamPolicySection: View {
         .padding(.vertical, 5)
     }
 }
+// End: StreamPolicySection
 
+// MARK: - AirDropStatusLine
+// Coloured status line with its button. Links: AirDropStatus.swift.
 struct AirDropStatusLine: View {
     let status: AirDropStatus
     let act: () -> Void
@@ -151,4 +161,5 @@ struct AirDropStatusLine: View {
         }
     }
 }
+// End: AirDropStatusLine
 #endif

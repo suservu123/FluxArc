@@ -578,7 +578,7 @@ final class SenseControllersTests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.25)
         let new = bus.connect(.left, refuses: 1)
         XCTAssertEqual(holder.closes, 1)
-        try wait(5) { new.opens == 2 }
+        try wait { new.opens == 2 }
         new.report(trigger: 0, at: t)
         XCTAssertNotNil(at(t, of: controllers).left)
     }

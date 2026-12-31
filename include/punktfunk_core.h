@@ -1965,7 +1965,6 @@ typedef struct PunktfunkPsvr2Headset PunktfunkPsvr2Headset;
 typedef struct PunktfunkSession PunktfunkSession;
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
-// The driver, with the delay every reading is taken against.
 typedef struct RateDriver RateDriver;
 #endif
 
@@ -3030,13 +3029,10 @@ typedef struct {
 } PunktfunkPsvr2Report;
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
-// Running totals since the stream opened. None of them ever falls.
 typedef struct {
     uint64_t packets_received;
     uint64_t bytes_received;
-    // Lost packets that parity rebuilt.
     uint64_t packets_recovered;
-    // Lost packets that nothing rebuilt.
     uint64_t packets_lost;
     uint64_t frames_dropped;
 } PunktfunkRateTotals;
@@ -4892,6 +4888,10 @@ PunktfunkStatus punktfunk_connection_next_clipboard(PunktfunkConnection *c,
 #endif
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
+// Stops the automatic bitrate from climbing for a moment.
+//
+// # Safety
+// `c` is a valid connection handle or NULL.
 PunktfunkStatus punktfunk_connection_hold_bitrate_growth(const PunktfunkConnection *c);
 #endif
 
@@ -5885,8 +5885,6 @@ PunktfunkStatus punktfunk_psvr2_controllers_at(const PunktfunkPsvr2Controllers *
 #endif
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
-// Create a driver running at `start_kbps` that never asks for more than `cap_kbps`. Free with
-// [`punktfunk_rate_free`]. Never returns NULL.
 RateDriver *punktfunk_rate_new(uint32_t start_kbps,
                                uint32_t cap_kbps,
                                uint32_t width,
@@ -5896,17 +5894,12 @@ RateDriver *punktfunk_rate_new(uint32_t start_kbps,
 #endif
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
-// Free a driver created by [`punktfunk_rate_new`]. NULL is a no-op.
-//
 // # Safety
 // `r` was returned by [`punktfunk_rate_new`] and is not used after this call.
 void punktfunk_rate_free(RateDriver *r);
 #endif
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
-// One received frame: the host's stamp, and how long after it the first packet and the whole
-// frame arrived, ns. The two clocks need not agree: only changes in the delay are read.
-//
 // # Safety
 // `r` is a valid handle or NULL.
 void punktfunk_rate_frame(RateDriver *r,
@@ -5916,41 +5909,30 @@ void punktfunk_rate_frame(RateDriver *r,
 #endif
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
-// Decode time since the last call: the sum in µs over `count` frames.
-//
 // # Safety
 // `r` is a valid handle or NULL.
 void punktfunk_rate_decode(RateDriver *r, uint64_t sum_us, uint32_t count);
 #endif
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
-// The decoder fell behind and the client threw its queue away.
-//
 // # Safety
 // `r` is a valid handle or NULL.
 void punktfunk_rate_backlog(RateDriver *r);
 #endif
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
-// No climb for the next two seconds.
-//
 // # Safety
 // `r` is a valid handle or NULL.
 void punktfunk_rate_hold(RateDriver *r);
 #endif
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
-// The host's answer to an ask: the rate it now runs at, or 0 when the ask never landed.
-//
 // # Safety
 // `r` is a valid handle or NULL.
 void punktfunk_rate_answer(RateDriver *r, uint32_t asked_kbps, uint32_t kbps);
 #endif
 
 #if defined(PUNKTFUNK_FEATURE_QUIC)
-// Judge what arrived since the last call. Returns the rate to ask the host for, kbps, or 0 to
-// leave it. Call it several times a second.
-//
 // # Safety
 // `r` is a valid handle or NULL; `totals` is readable or NULL.
 uint32_t punktfunk_rate_tick(RateDriver *r, const PunktfunkRateTotals *totals);

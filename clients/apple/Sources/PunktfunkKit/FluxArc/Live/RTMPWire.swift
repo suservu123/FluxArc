@@ -1,6 +1,8 @@
 #if os(macOS)
 import Foundation
 
+// MARK: - AMF
+// RTMP value encoding.
 enum AMF {
     case number(Double), bool(Bool), string(String), object([(String, AMF)]), null
 
@@ -79,7 +81,10 @@ extension Data {
         }
     }
 }
+// End: AMF
 
+// MARK: - RTMPMessage
+// RTMP messages and chunking.
 struct RTMPMessage: Equatable {
     var type: UInt8
     var stream: UInt32 = 0
@@ -108,7 +113,10 @@ struct RTMPMessage: Equatable {
         return out
     }
 }
+// End: RTMPMessage
 
+// MARK: - RTMPReader
+// Parses what the server sends.
 struct RTMPReader {
     private struct Stream {
         var type: UInt8 = 0, stream: UInt32 = 0, timestamp: UInt32 = 0, length = 0
@@ -178,4 +186,5 @@ struct RTMPReader {
         return .some(message)
     }
 }
+// End: RTMPReader
 #endif

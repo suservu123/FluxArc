@@ -8,9 +8,10 @@ lan_lone_dead_frame	0	99999	0	290	1	0	0	1000	811c9dc5
 wifi_good	0	1	0	8	4	0	0	1000	9decf792
 wifi_crowded	0	3	8	208	12	0	0	1000	52735b21
 wifi_crowded_120	0	3	6	386	6	0	0	1000	91e801d4
-wifi_bursts_120	0	1	32	450	6	0	0	1000	3a45b52b
+wifi_bursts_120	0	1	27	472	8	0	0	1000	e1a62af3
 relay_120	0	4	0	0	7	0	0	1000	3d936176
-handoff_120	0	1	15	1017	10	0	0	1000	be6b5e6b
+handoff_120	0	1	15	785	13	0	0	1000	b6b3ac49
+wifi_shared_radio_120	0	160	10	45	6	0	0	1000	2037fc39
 wifi_tv	0	3	0	0	4	0	0	1000	186b82ed
 wan_wg_12	0	3	0	0	31	0	0	1000	6edcf0ca
 lte_variable	56	3	23	2476	247	0	0	1000	041e765f
@@ -29,7 +30,7 @@ wifi_tv_probe_damage	0	3	0	0	4	0	0	1000	f50234f8
 wifi_loss_heavy	70	99999	120	90	1	0	0	1000	54fc0527
 wifi_loss_severe	74	99999	120	730	1	0	0	1000	17daf3d6
 decoder_knee	0	3	15	0	3	0	0	1000	b9f7214c
-starved_client	80	1	46	14573	399	0	0	1000	523cb97a
+starved_client	88	1	13	7120	399	0	0	1000	423a402f
 idle_then_motion	0	3	0	6	5	0	0	1000	ea6b71af
 host_never_acks	0	99999	0	0	0	0	0	1000	37e3e450
 unknown_refresh	0	99999	35	0	1	0	0	1000	0a161839
@@ -82,7 +83,7 @@ pyrowave_auto_floor	0	1	0	85580	19	20681	0	1000	811c9dc5
 starved_decoder	0	3	0	0	10	0	0	1000	ea6b71af
 lan_1g_cut_short	0	7	0	10	7	0	0	1000	3c1b2645
 decoder_rebuilds	0	3	0	0	5	0	0	1000	ea6b71af
-pyrowave_wire_over_target	0	2	16	826	38	0	0	1000	1380fa0c
+pyrowave_wire_over_target	0	2	16	553	21	0	0	1000	e91e7640
 cap_stall_window	0	3	6	0	5	0	0	1000	4be9b103
 wifi_fps_dip	0	3	0	26	7	0	0	1000	ea6b71af
 wifi_menu_fill	0	3	0	6	7	0	0	1000	ea6b71af

@@ -2,6 +2,8 @@
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - LiveLevels
+// Audio level meters. Links: LiveBroadcaster.swift.
 struct LiveLevels: View {
     let showsMic: Bool
     private static let count = 100
@@ -53,4 +55,5 @@ struct LiveLevels: View {
         }
     }
 }
+// End: LiveLevels
 #endif

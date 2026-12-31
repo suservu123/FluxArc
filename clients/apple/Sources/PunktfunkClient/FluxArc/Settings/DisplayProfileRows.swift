@@ -3,6 +3,9 @@ import AppKit
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - DisplayProfileRows
+// Saved display profiles. Links: MacGameOverrides.swift, RefreshPicker.swift, UpscaleQuality.swift,
+// SettingsOptions.swift.
 struct DisplayProfileRows: View {
     @State private var open = false
     @State private var screen = NSScreen.current
@@ -70,4 +73,5 @@ struct DisplayProfileRows: View {
         draft = .load(display: loaded)
     }
 }
+// End: DisplayProfileRows
 #endif

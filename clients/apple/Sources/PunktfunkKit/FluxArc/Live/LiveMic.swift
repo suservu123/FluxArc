@@ -1,6 +1,8 @@
 #if os(macOS)
 import AVFoundation
 
+// MARK: - LiveMic
+// Microphone capture for the broadcast.
 final class LiveMic {
     private let engine = AVAudioEngine()
 
@@ -47,4 +49,5 @@ final class LiveMic {
         engine.stop()
     }
 }
+// End: LiveMic
 #endif

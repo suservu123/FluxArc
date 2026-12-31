@@ -4,12 +4,16 @@ import PunktfunkKit
 import PunktfunkShared
 import SwiftUI
 
+// MARK: - StreamPreview
+// Preview of what the chosen settings will look like. Links: StreamPreview.swift, NeuralSettings.swift,
+// NeuralStage.swift, StreamPreset.swift.
 @MainActor
 extension StreamPreview {
     static func here(_ preset: StreamPreset?) -> StreamPreview {
         let screen = NSScreen.current
         var settings = EffectiveSettings.resolve(host: nil, display: screen?.displayUUID)
         if let preset { settings = settings.applying(preset.overrides) }
+        // Link: "clone.competitive" is also used in DisplaySleepGuard.swift, HostQuick.swift, SessionPolicy.swift.
         if UserDefaults.standard.bool(forKey: "clone.competitive") { settings.prioritizeInput() }
         return StreamPreview(
             settings, native: screen.map(NativeDisplay.mode(on:)) ?? (width: 1920, height: 1080, hz: 60),
@@ -103,4 +107,5 @@ struct StreamPreviewSection: View {
         .accessibilityElement(children: .combine)
     }
 }
+// End: StreamPreview
 #endif

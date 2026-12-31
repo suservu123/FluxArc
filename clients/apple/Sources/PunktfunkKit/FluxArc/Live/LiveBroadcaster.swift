@@ -5,9 +5,16 @@ import CoreMedia
 import Foundation
 import VideoToolbox
 
+// MARK: - LiveSource
+// Broadcast to YouTube, Twitch and others.
 final class LiveSource: @unchecked Sendable { var id: ObjectIdentifier? }
+// End: LiveSource
 
+// MARK: - LiveBroadcaster
+// The broadcaster. Links: RTMPPublisher.swift, CameraCapture.swift, LiveMic.swift, RTMPWire.swift.
 public final class LiveBroadcaster: @unchecked Sendable {
+    // MARK: - Settings
+    // Destination, layout and state types. Links: RTMPPublisher.swift, CameraCapture.swift, LiveMic.swift.
     public struct Destination: Sendable {
         public var name: String
         public var server: String
@@ -167,7 +174,10 @@ public final class LiveBroadcaster: @unchecked Sendable {
     public private(set) var droppedFrames = 0
 
     private static func now() -> Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
+    // End: Settings
 
+    // MARK: - Control
+    // Start, preview, output and camera setup. Links: RTMPPublisher.swift, PunktfunkConnection.swift.
     public func isBroadcasting(_ connection: PunktfunkConnection) -> Bool {
         lock.withLock { source == ObjectIdentifier(connection) }
     }
@@ -300,7 +310,10 @@ public final class LiveBroadcaster: @unchecked Sendable {
         let handler = onDestination
         DispatchQueue.main.async { handler?(name, problem) }
     }
+    // End: Control
 
+    // MARK: - Audio
+    // Microphone levels and mixing. Links: PunktfunkConnection.swift.
     public func setMic(on: Bool, clean: Bool, volume: Float, game: Float) {
         queue.async { [self] in
             #if os(macOS)
@@ -363,7 +376,10 @@ public final class LiveBroadcaster: @unchecked Sendable {
         let handler = onState
         DispatchQueue.main.async { handler?(state) }
     }
+    // End: Audio
 
+    // MARK: - Video
+    // Takes stream and camera frames and composes the picture. Links: CameraCapture.swift, LiveMic.swift.
     func video(_ image: CVPixelBuffer, from source: ObjectIdentifier) {
         nonisolated(unsafe) let image = image
         lock.withLock {
@@ -547,7 +563,10 @@ public final class LiveBroadcaster: @unchecked Sendable {
             .concatenating(CGAffineTransform(scaleX: rect.width / from.width, y: rect.height / from.height))
             .concatenating(CGAffineTransform(translationX: rect.minX, y: rect.minY)))
     }
+    // End: Video
 
+    // MARK: - Sending
+    // Encodes and publishes over RTMP. Links: RTMPPublisher.swift, RTMPWire.swift.
     private func goLive() {
         guard let settings else { return }
         started = Self.now()
@@ -693,8 +712,12 @@ public final class LiveBroadcaster: @unchecked Sendable {
             }
         }
     }
+    // End: Sending
 }
+// End: LiveBroadcaster
 
+// MARK: - AACEncoder
+// Encodes audio to AAC.
 final class AACEncoder {
     private var converter: AudioConverterRef?
     private var rate = 0
@@ -767,4 +790,5 @@ final class AACEncoder {
         return packets
     }
 }
+// End: AACEncoder
 #endif

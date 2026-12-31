@@ -76,6 +76,11 @@ const STARVED_DELIVERY_DIV: u32 = 4;
 /// Windows (12 s) after a silence in which a lost frame is still put down to the air. A radio
 /// shared with a nearby device stops for under [`WindowSample::silent`]'s floor in between.
 const UNSTEADY_AIR_WINDOWS: u32 = 16;
+/// Damaged windows of one spell of pauses that cost no rate. A pause near a window's edge
+/// damages both; past them the backlog each pause leaves is worth making smaller.
+const AIR_FREE_WINDOWS: u32 = 2;
+/// Lost frames in one window that say the link gave way, and not that the air took a few.
+const COLLAPSE_LOST: u64 = 8;
 /// Rolling window (~30 s at 750 ms) whose minimum mean is the latency
 /// baseline. Long enough to remember the uncongested floor.
 const BASELINE_WINDOWS: usize = 40;
@@ -113,6 +118,12 @@ pub(crate) struct Verdict {
     pub bad: bool,
     pub quiet: bool,
     pub starved: bool,
+    /// The air keeps going away around this window and no queue stands: the damage is the
+    /// pauses', whatever the rate.
+    pub air: bool,
+    /// Many frames died on a path whose delay is known, and none came back at the resting
+    /// delay: the link gave way. A path that never measured a delay cannot say so.
+    pub collapse: bool,
     /// One-way delay over its rolling baseline. The link's own signal, and so
     /// what tells a queue that is filling from a fault the rate cannot fix.
     pub owd_bad: bool,
@@ -188,6 +199,10 @@ pub(crate) struct Baselines {
     blip_run: u32,
     /// Windows since the air last stopped.
     since_silent: u32,
+    /// Damaged windows of the spell of pauses under way.
+    air_hurts: u32,
+    /// Windows of that spell with a pause in them. One pause is an accident, not a spell.
+    air_pauses: u32,
     /// The delay of the rise [`tiny_frames`] is waiting out. `None` = the delay is down.
     tiny_rise_us: Option<i64>,
 }
@@ -201,6 +216,8 @@ impl Baselines {
             dead: VecDeque::new(),
             blip_run: 0,
             since_silent: u32::MAX,
+            air_hurts: 0,
+            air_pauses: 0,
             tiny_rise_us: None,
         }
     }
@@ -323,6 +340,8 @@ impl Baselines {
         } else {
             self.since_silent.saturating_add(1)
         };
+        self.air_pauses += u32::from(w.silent);
+        let spell = self.air_pauses >= 2;
         let no_queue = !w.flushed
             && self.owd.iter().min().is_some_and(|base| {
                 w.owd_min_us
@@ -374,6 +393,7 @@ impl Baselines {
         let hurt = dropped > 0 || loss_ppm >= HEAVY_LOSS_PPM || link_sig;
         // The keyframe asks beside a lost frame are that frame's.
         let paused = pause
+            && !(spell && self.air_hurts >= AIR_FREE_WINDOWS)
             && hurt
             && !decode_bad
             && !encode_bad
@@ -409,6 +429,12 @@ impl Baselines {
             bad,
             quiet,
             starved,
+            air: pause && spell,
+            collapse: w.dropped >= COLLAPSE_LOST
+                && !self.owd.is_empty()
+                && !no_queue
+                && !w.flushed
+                && !quiet,
             owd_bad,
             decode_bad,
             decode_severe,
@@ -427,6 +453,12 @@ impl Baselines {
             };
             reason(&seen, owd_bad, &v)
         };
+        if self.since_silent > UNSTEADY_AIR_WINDOWS {
+            self.air_hurts = 0;
+            self.air_pauses = 0;
+        } else if pause && hurt {
+            self.air_hurts += 1;
+        }
         self.blip_run = if blip { self.blip_run + 1 } else { 0 };
         if dropped > 0 {
             self.dead.push_back((w.now, dropped));
@@ -568,10 +600,47 @@ mod tests {
         );
     }
 
-    /// A nearby device's radio took this Mac's Wi-Fi away every second or so, 2026-12-29: the
-    /// windows between two long silences lost a frame too, and each took 30 % off the rate.
+    /// Eight lost frames cut to the delivered rate only when the queue stands or nothing
+    /// finished; else the cut is the ordinary share.
     #[test]
-    fn lost_frames_between_silences_hold_the_rate_unless_a_queue_stands() {
+    fn a_collapse_needs_a_queue_or_a_delay_that_stopped_coming() {
+        let rest = Some(5_000);
+        for (name, before, during, collapses) in [
+            ("queue", rest, Some(62_000), true),
+            ("nothing finished", rest, None, true),
+            ("resting delay", rest, rest, false),
+            ("delay never measured", None, None, false),
+        ] {
+            let mut c = BitrateController::new(60_000, None);
+            c.set_frame_budget(60);
+            let t0 = Instant::now();
+            let mut window = |i: u32, dropped: u64, owd: Option<i64>, share: u32| {
+                let asked = c.on_window(&WindowSample {
+                    dropped,
+                    owd_mean_us: owd,
+                    owd_min_us: owd,
+                    actual_kbps: c.current_kbps * share / 100,
+                    ..WindowSample::at(ticks(t0, i))
+                });
+                if let Some(kbps) = asked {
+                    c.on_ack(kbps, None);
+                }
+                asked
+            };
+            for i in 0..8 {
+                window(i, 0, before, 100);
+            }
+            let cut = window(8, 8, during, 40).or_else(|| window(9, 8, during, 40));
+            let to_delivered = cut.is_some_and(|kbps| kbps <= 24_000);
+            assert_eq!(to_delivered, collapses, "{name}: {cut:?}");
+        }
+    }
+
+    /// A nearby device's radio took this Mac's Wi-Fi away every second or so, 2026-12-29: the
+    /// windows between two long silences lost a frame too, and each took 30 % off the rate. The
+    /// spell now costs a bounded step, and the rate it found comes back with the calm.
+    #[test]
+    fn a_spell_of_silences_has_a_floor_and_ends_with_the_rate_back() {
         // dropped, loss_ppm, mean delay, keyframe asks, silent
         let spell = [
             (10, 1_204, 43_178, 0, true),
@@ -584,7 +653,7 @@ mod tests {
             (2, 436, 24_797, 0, false),
             (1, 0, 24_148, 0, false),
         ];
-        for (floor_us, holds) in [(6_000, true), (60_000, false)] {
+        for (floor_us, bounded) in [(6_000, true), (60_000, false)] {
             let mut c = BitrateController::new(60_000, None);
             c.set_frame_budget(60);
             let t0 = Instant::now();
@@ -610,10 +679,23 @@ mod tests {
                 }
             }
             assert_eq!(
-                lowest >= before,
-                holds,
+                lowest >= before * 33 / 100,
+                bounded,
                 "floor {floor_us}: {before} to {lowest}"
             );
+            if bounded {
+                assert!(lowest < before, "a long spell makes the backlog smaller");
+                for i in 42..82 {
+                    if let Some(kbps) = run_clean(&mut c, t0, i, 1) {
+                        c.on_ack(kbps, None);
+                    }
+                }
+                assert!(
+                    c.current_kbps >= before,
+                    "{lowest} to {} of {before}",
+                    c.current_kbps
+                );
+            }
         }
     }
 

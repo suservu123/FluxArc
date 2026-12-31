@@ -1,6 +1,8 @@
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - DS
+// Design tokens: colours, radii, backgrounds and cards. Links: HolidayLook.swift, MacAppearance.swift.
 enum DS {
     private static let violet = Color(red: 0.40, green: 0.34, blue: 0.95)
     private static let indigo = Color(red: 0.25, green: 0.36, blue: 0.98)
@@ -32,6 +34,7 @@ enum DS {
         let scenery: Bool
         private var theme = ShownTheme()
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        // Link: "clone.accent" is also used in MacAppearance.swift.
         @AppStorage("clone.accent") private var accent = MacAccent.iris
 
         init(scenery: Bool = true) { self.scenery = scenery }
@@ -160,3 +163,4 @@ extension View {
         if #available(iOS 26, macOS 26, *) { buttonStyle(.glass) } else { buttonStyle(.bordered) }
     }
 }
+// End: DS

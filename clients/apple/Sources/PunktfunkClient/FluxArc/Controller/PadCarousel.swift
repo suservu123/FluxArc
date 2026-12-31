@@ -2,6 +2,8 @@
 import PunktfunkKit
 import SwiftUI
 
+// MARK: - PadCarousel
+// Carousel of trigger and rumble demos. Links: PadHapticDemo.swift, PadWeapons.swift.
 struct PadCarousel<Item: Hashable>: View {
     let title: String
     let items: [Item]
@@ -100,4 +102,5 @@ extension HapticDemo {
         }
     }
 }
+// End: PadCarousel
 #endif

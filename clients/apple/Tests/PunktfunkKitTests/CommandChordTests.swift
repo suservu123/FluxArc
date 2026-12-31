@@ -116,6 +116,8 @@ final class CommandChordTests: XCTestCase {
     /// answers again, they go off again; release, they are back for good.
     func testAHungMainThreadGivesTheSystemShortcutsBack() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["CI"] != nil, "toggles this Mac's shortcuts")
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        try XCTSkipIf(session?["CGSSessionScreenIsLocked"] as? Bool == true, "a locked screen keeps its shortcuts")
         SystemHotKeys.hold()
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
         XCTAssertTrue(SystemHotKeys.isOff)

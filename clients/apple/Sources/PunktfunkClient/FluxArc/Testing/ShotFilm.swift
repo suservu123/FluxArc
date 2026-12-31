@@ -2,6 +2,8 @@
 import AppKit
 import ScreenCaptureKit
 
+// MARK: - ShotFilm
+// Records frames of the app for the intro video.
 @available(macOS 15, *)
 @MainActor
 final class ShotFilm: NSObject, SCRecordingOutputDelegate, SCStreamDelegate {
@@ -49,4 +51,5 @@ final class ShotFilm: NSObject, SCRecordingOutputDelegate, SCStreamDelegate {
         CGImageDestinationFinalize(file)
     }
 }
+// End: ShotFilm
 #endif
