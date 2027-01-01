@@ -75,7 +75,6 @@ public final class FaultLog: @unchecked Sendable {
 
     var crashURL: URL { url.deletingLastPathComponent().appendingPathComponent("FluxArc-crash.txt") }
 
-    // Moves what CrashTrap left behind into the report.
     private func takeCrash() {
         guard let text = try? String(contentsOf: crashURL, encoding: .utf8) else { return }
         let app = Bundle.main.executableURL?.lastPathComponent ?? "Punktfunk"

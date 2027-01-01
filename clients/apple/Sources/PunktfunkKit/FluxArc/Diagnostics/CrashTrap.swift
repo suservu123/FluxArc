@@ -8,7 +8,6 @@ nonisolated(unsafe) private var crashPath: UnsafeMutablePointer<CChar>?
 nonisolated(unsafe) private var crashFrames: UnsafeMutablePointer<UnsafeMutableRawPointer?>?
 
 private func crashHandler(_ signal: Int32) {
-    // macOS never resets SIGTRAP or SIGILL by itself; without this they loop here for good.
     Darwin.signal(signal, SIG_DFL)
     guard let crashPath, let crashFrames else { return }
     let file = open(crashPath, O_WRONLY | O_CREAT | O_TRUNC, 0o600)

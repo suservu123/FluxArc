@@ -90,15 +90,17 @@ FluxArc/
 ### Interface: `Sources/PunktfunkClient/FluxArc/`
 ```
 FluxArc/
-├── Look/          colours, glass, themes: DesignSystem, MacAppearance, GlassTabs, DropBar, Holiday*
-├── Hosts/         host cards: HostPanel, HostQuick, LinkBench, TailnetSection, MoonlightSheet, CouchMode
+├── Look/          colours, glass, themes: DesignSystem, MacAppearance, GlassTabs, DropBar, Holiday*, PageScroll, FluxBrand (opening animation), SettingIcon
+├── Hosts/         host cards: HostPanel, HostQuick, LinkBench, TailnetSection, TailnetModel (sign-in and peers), MoonlightSheet, CouchMode
 ├── Library/       MacGameSettingsView, CoverDrop
 ├── Stream/        while playing: StreamOverlay, DropPanel, MacStreamTools, FluxBoost
-├── Settings/      RefreshPicker, UpscaleRow, NeuralRow, StreamPolicySection, FluxUpdates
-├── Controller/    test page and on-screen keyboard: ControllerTestView+FluxArc, PadKeyboard
+├── Settings/      RefreshPicker, UpscaleRow, NeuralRow, StreamPolicySection, FluxUpdates,
+│                  LanguageSection (picker, live switch), DisplayProfileRows, StreamPreviewSection, AirDropPermissionSheet
+├── Controller/    test page and on-screen keyboard: ControllerTestView+FluxArc, PadKeyboard,
+│                  PadTestSection, PadCarousel, PadTestReveal, PadDetailsView, PadProfilesView, PadStrengthRow
 ├── Diagnostics/   Help → Show Error Report: FaultLogCommands
 ├── Live/          broadcast panel: LivePanel, LiveControls, LiveLevels
-└── Testing/       walks through the app by itself to test the interface: ShotPadWalk
+└── Testing/       walks through the app by itself to test the interface: ShotPadWalk, ShotFilm, ShotPadDemo
 ```
 
 ### Shared: `Sources/PunktfunkShared/FluxArc/`

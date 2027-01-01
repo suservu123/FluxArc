@@ -30,7 +30,6 @@ struct LanguageSection: View {
 
     @State private var choice = LanguageSection.saved
 
-    // Only the app's own domain: the global list would read as a choice nobody made.
     private static var saved: String {
         let own = Bundle.main.bundleIdentifier.flatMap {
             UserDefaults.standard.persistentDomain(forName: $0)
@@ -38,7 +37,6 @@ struct LanguageSection: View {
         return (own?[key] as? [String])?.first ?? ""
     }
 
-    // Each language is named in itself, so it can be found from any other one.
     private static func name(_ code: String) -> String {
         let locale = Locale(identifier: code)
         return locale.localizedString(forIdentifier: code)?.capitalized(with: locale) ?? code
@@ -56,7 +54,6 @@ struct LanguageSection: View {
                 } else {
                     UserDefaults.standard.set([code], forKey: Self.key)
                 }
-                // After the language itself, so the rebuilt views read the new one.
                 UserDefaults.standard.set(code, forKey: FollowsLanguage.key)
             }
         }
