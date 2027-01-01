@@ -127,6 +127,7 @@ struct PunktfunkClientApp: App {
             // A separate scene: tint and font do not cross scene boundaries, so both are applied
             // again here. Without them the window falls back to the asset accent and system type.
             SettingsView()
+                .followsLanguage()
                 .dsWindowBackdrop()
                 .modifier(MacTint())
                 .preferredColorScheme(.dark)

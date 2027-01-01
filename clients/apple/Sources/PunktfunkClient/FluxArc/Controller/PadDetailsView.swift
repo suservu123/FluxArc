@@ -1,6 +1,7 @@
 #if os(macOS)
 import GameController
 import PunktfunkKit
+import PunktfunkShared
 import SwiftUI
 
 // MARK: - PadDetailsView
@@ -15,8 +16,8 @@ struct PadDetailsView: View {
             }
             if reader.isEdge {
                 card("DualSense Edge") {
-                    stop("L2 trigger stop", reader.state.leftStop)
-                    stop("R2 trigger stop", reader.state.rightStop)
+                    stop(String(localized: L10n.appleFluxL2Stop), reader.state.leftStop)
+                    stop(String(localized: L10n.appleFluxR2Stop), reader.state.rightStop)
                 }
             }
         }
@@ -43,7 +44,7 @@ struct PadDetailsView: View {
         HStack(spacing: 4) {
             Text(name).foregroundStyle(.secondary)
             Spacer()
-            ForEach(Array(["Full", "Medium", "Short"].enumerated()), id: \.offset) { i, label in
+            ForEach(Array([L10n.appleFluxFull, L10n.appleFluxMedium, L10n.appleFluxShort].map { String(localized: $0) }.enumerated()), id: \.offset) { i, label in
                 lamp(label, i == position)
             }
         }

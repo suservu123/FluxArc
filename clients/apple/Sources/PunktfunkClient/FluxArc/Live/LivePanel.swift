@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import AppKit
 import AVFoundation
 import PunktfunkKit
@@ -25,8 +26,8 @@ struct LiveToolbarButton: View {
         .modifier(Bubble(shape: Circle()))
         .scaleEffect(drop.isOpen ? 1.12 : 1)
         .animation(.spring(response: 0.55, dampingFraction: 0.55), value: drop.isOpen)
-        .help("Go Live: preview, camera and stream settings")
-        .accessibilityLabel("Live")
+        .help(L10n.appleFluxGoLiveHelp)
+        .accessibilityLabel(L10n.appleFluxLive)
     }
 }
 // End: LiveToolbarButton
@@ -152,7 +153,7 @@ struct LivePanel: View {
     }
 
     var body: some View {
-        DropSheet(panel: window.drop, title: "Go Live", symbol: "dot.radiowaves.left.and.right") {
+        DropSheet(panel: window.drop, title: String(localized: L10n.appleFluxGoLive), symbol: "dot.radiowaves.left.and.right") {
             content
         }
         .onAppear { apply(); LiveStatus.applyAudio() }
@@ -185,9 +186,9 @@ struct LivePanel: View {
     private var content: some View {
         VStack(spacing: 0) {
             preview
-            Picker("Tab", selection: $platformsTab) {
-                Text("Stream").tag(false)
-                Text("Platforms").tag(true)
+            Picker(L10n.appleFluxTab, selection: $platformsTab) {
+                Text(L10n.appleFluxStream).tag(false)
+                Text(L10n.appleFluxPlatforms).tag(true)
             }
             .pickerStyle(.segmented).labelsHidden()
             .padding([.horizontal, .top])
@@ -196,62 +197,62 @@ struct LivePanel: View {
                     LiveSettingsSection().disabled(live.isOn)
                 } else {
                 Section {
-                    Toggle("Microphone", isOn: $micOn)
+                    Toggle(L10n.appleFluxMicrophone, isOn: $micOn)
                     if micOn {
-                        Toggle("Remove noise and echo", isOn: $micClean)
+                        Toggle(L10n.appleFluxNoise, isOn: $micClean)
                         if micClean {
-                            Button("Mic Mode (Voice Isolation)…") {
+                            Button(L10n.appleFluxMicMode) {
                                 AVCaptureDevice.showSystemUserInterface(.microphoneModes)
                             }
                         }
-                        volume("Mic volume", $micVolume)
+                        volume(String(localized: L10n.appleFluxMicVolume), $micVolume)
                     }
-                    volume("Game volume", $gameVolume)
+                    volume(String(localized: L10n.appleFluxGameVolume), $gameVolume)
                     LiveLevels(showsMic: micOn)
-                    Picker("Frame", selection: $shape) {
+                    Picker(L10n.appleFluxFrame, selection: $shape) {
                         ForEach(LiveFrame.allCases) { Text($0.title).tag($0) }
                     }
                     if shape == .custom {
-                        TextField("Width", value: $customWidth, format: .number.grouping(.never))
-                        TextField("Height", value: $customHeight, format: .number.grouping(.never))
+                        TextField(L10n.appleFluxWidth, value: $customWidth, format: .number.grouping(.never))
+                        TextField(L10n.appleFluxHeight, value: $customHeight, format: .number.grouping(.never))
                     }
-                    LabeledContent("Size", value: "\(canvas.width) × \(canvas.height)")
+                    LabeledContent(String(localized: L10n.appleFluxSize), value: "\(canvas.width) × \(canvas.height)")
                     Picker("Codec", selection: $hevc) {
                         Text("H.264").tag(false)
                         Text("H.265 (YouTube)").tag(true)
                     }
                 }
                 .disabled(live.isOn)
-                Section("Camera") {
-                    Toggle("Show camera", isOn: $cameraOn)
+                Section(L10n.appleFluxCamera) {
+                    Toggle(L10n.appleFluxShowCamera, isOn: $cameraOn)
                     if cameraOn {
-                        Picker("Device", selection: $cameraID) {
-                            Text("Default").tag("")
+                        Picker(L10n.appleFluxDevice, selection: $cameraID) {
+                            Text(L10n.appleFluxDefaultValue).tag("")
                             ForEach(CameraCapture.devices(), id: \.uniqueID) {
                                 Text($0.localizedName).tag($0.uniqueID)
                             }
                         }
-                        Toggle("Mirror camera", isOn: $mirrored)
+                        Toggle(L10n.appleFluxMirrorCamera, isOn: $mirrored)
                     }
                     if denied {
-                        Text("Camera access is off. Allow FluxArc in System Settings → Privacy & Security → Camera.")
+                        Text(L10n.appleFluxCameraOff)
                             .font(.caption).foregroundStyle(.red)
                     }
                 }
                 Section {
-                    Button(window.outputOpen ? "Close output window" : "Open output window") {
+                    Button(window.outputOpen ? L10n.appleFluxCloseOutput : L10n.appleFluxOpenOutput) {
                         window.toggleOutput(canvas, fps: quality.fps)
                     }
                 } header: {
-                    Text("Capture for other apps")
+                    Text(L10n.appleFluxCaptureApps)
                 } footer: {
                     Text("A clean window with this layout. In OBS or TikTok LIVE Studio, add a window "
                         + "capture of \u{201C}FluxArc Output\u{201D}, and capture FluxArc's sound.")
                 }
-                Section("Layout") {
-                    Text("Drag a box on the preview to move it, its corner to resize it.")
+                Section(L10n.appleFluxLayout) {
+                    Text(L10n.appleFluxDragBox)
                         .font(.caption).foregroundStyle(.secondary)
-                    Button("Reset layout") {
+                    Button(L10n.appleFluxResetLayout) {
                         gameWidth = 0
                         (cameraX, cameraY, cameraWidth) = (0.72, 0.7, 0.25)
                     }
@@ -266,7 +267,7 @@ struct LivePanel: View {
             Button {
                 live.toggleActive()
             } label: {
-                Text(live.isOn ? "End Live" : "Go Live").frame(maxWidth: .infinity)
+                Text(live.isOn ? L10n.appleFluxEndLive : L10n.appleFluxGoLive).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
             .disabled(!live.isOn && !hasSource)
@@ -279,7 +280,7 @@ struct LivePanel: View {
             Color.black
             PreviewSurface()
             if !hasSource, !cameraOn {
-                Text("No source active").foregroundStyle(.secondary)
+                Text(L10n.appleFluxNoSource).foregroundStyle(.secondary)
             }
         }
         .aspectRatio(CGFloat(canvas.width) / CGFloat(canvas.height), contentMode: .fit)
@@ -287,11 +288,11 @@ struct LivePanel: View {
             GeometryReader { area in
                 let aspects = LiveBroadcaster.shared.aspects
                 ZStack(alignment: .topLeading) {
-                    box("Game", aspect: aspects.game, in: area.size, placement: game(aspects.game)) {
+                    box(String(localized: L10n.appleFluxGame), aspect: aspects.game, in: area.size, placement: game(aspects.game)) {
                         (gameX, gameY, gameWidth) = ($0.x, $0.y, $0.width)
                     }
                     if cameraOn {
-                        box("Camera", aspect: aspects.camera, in: area.size,
+                        box(String(localized: L10n.appleFluxCamera), aspect: aspects.camera, in: area.size,
                             placement: .init(x: cameraX, y: cameraY, width: cameraWidth)
                         ) {
                             (cameraX, cameraY, cameraWidth) = ($0.x, $0.y, $0.width)

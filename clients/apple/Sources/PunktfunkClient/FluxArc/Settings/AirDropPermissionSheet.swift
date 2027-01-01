@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import PunktfunkKit
 import SwiftUI
 
@@ -17,20 +18,20 @@ struct AirDropPermissionSheet: View {
                     .frame(width: 52, height: 52)
                     .background(DS.accentGradient, in: RoundedRectangle(cornerRadius: DS.radiusControl))
                     .accessibilityHidden(true)
-                Text("Allow FluxArc to pause AirDrop?").font(.geist(20, .semibold, relativeTo: .title2))
+                Text(L10n.appleFluxAirdropAllowTitle).font(.geist(20, .semibold, relativeTo: .title2))
             }
-            point("wifi", "Why", "A nearby iPhone or iPad can take over your Mac's Wi-Fi for a moment. Your stream then freezes and loses quality.")
-            point("pause.circle", "What it does", "During a stream over Wi-Fi, AirDrop, Handoff and iPhone syncing stop working. They come back when the stream ends or FluxArc quits.")
-            point("key", "Why a password", "macOS lets only an administrator change this. System Settings opens at Login Items & Extensions: scroll to the list of background apps, turn on FluxArc, then enter your Mac password or use Touch ID if macOS asks.")
-            point("hand.raised", "Your privacy", "Only macOS sees your password. FluxArc never sees, stores or sends it, and doesn't collect information about you.")
-            Text("You can choose Not Now and turn this on later in Settings. Turning it off there also removes the permission.")
+            point("wifi", String(localized: L10n.appleFluxWhy), String(localized: L10n.appleFluxWhyBody))
+            point("pause.circle", String(localized: L10n.appleFluxWhat), String(localized: L10n.appleFluxWhatBody))
+            point("key", String(localized: L10n.appleFluxWhyPassword), String(localized: L10n.appleFluxWhyPasswordBody))
+            point("hand.raised", String(localized: L10n.appleFluxPrivacy), String(localized: L10n.appleFluxPrivacyBody))
+            Text(String(localized: L10n.appleFluxNotNowNote))
                 .font(.geist(12, relativeTo: .footnote)).foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button("Not Now") { dismiss() }
+                Button(L10n.appleFluxNotNow) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .buttonStyle(.bordered)
-                Button("Open System Settings") {
+                Button(L10n.appleFluxOpenSettings) {
                     dismiss()
                     allow()
                 }
@@ -43,7 +44,7 @@ struct AirDropPermissionSheet: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func point(_ symbol: String, _ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
+    private func point(_ symbol: String, _ title: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium))
@@ -99,10 +100,10 @@ struct AirDropPermissionAsk: ViewModifier {
                 .onAppear { owed = false }
                 .dsSheetGlass()
             }
-            .alert("macOS didn't register the helper", isPresented: $refused) {
+            .alert(L10n.appleFluxHelperUnregistered, isPresented: $refused) {
                 Button("OK") {}
             } message: {
-                Text("AirDrop stays on. You can try again in Settings → General.")
+                Text(L10n.appleFluxAirdropStaysRetry)
             }
     }
 }

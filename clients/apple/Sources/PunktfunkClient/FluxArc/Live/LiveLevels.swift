@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import PunktfunkKit
 import SwiftUI
 
@@ -12,8 +13,8 @@ struct LiveLevels: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if showsMic { graph("Mic", mic, .cyan) }
-            graph("Game", game, .purple)
+            if showsMic { graph(String(localized: L10n.appleFluxMic), mic, .cyan) }
+            graph(String(localized: L10n.appleFluxGame), game, .purple)
         }
         .onAppear {
             LiveBroadcaster.shared.watchLevels { said, played in
@@ -34,7 +35,7 @@ struct LiveLevels: View {
             HStack {
                 Text(verbatim: name)
                 Spacer()
-                Text(verbatim: clipped ? "Too loud" : now > 0.001 ? "\(Int(20 * log10(now))) dB" : "–")
+                Text(verbatim: clipped ? String(localized: L10n.appleFluxTooLoud) : now > 0.001 ? "\(Int(20 * log10(now))) dB" : "–")
                     .foregroundStyle(clipped ? Color.red : .secondary)
                     .monospacedDigit()
             }

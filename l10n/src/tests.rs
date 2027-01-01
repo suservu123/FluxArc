@@ -155,7 +155,7 @@ fn get_searches_only_compiled_parts() {
 
 #[test]
 fn language_override_stays_on_its_thread() {
-    assert_eq!(crate::set_languages(&["ja-JP"]), "en");
+    assert_eq!(crate::set_languages(&["th-TH"]), "en");
     crate::with_language("de-AT", || assert_eq!(crate::language(), "de"));
     // `locales.json` reads every other Portuguese as the one that ships.
     crate::with_language("pt-PT", || assert_eq!(crate::language(), "pt-BR"));

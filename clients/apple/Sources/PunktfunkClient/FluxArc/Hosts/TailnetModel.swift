@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import Observation
 import PunktfunkKit
 import SwiftUI
@@ -31,9 +32,9 @@ final class TailnetModel {
         switch badge {
         case .signedIn:
             let who = [status?.selfName, status?.selfIPs.first].compactMap { $0 }.joined(separator: " · ")
-            return "Signed in" + (who.isEmpty ? "" : " as \(who)")
-        case .working: return "Connecting…"
-        case .signedOut: return "Finish signing in on the page that opened in your browser"
+            return String(localized: L10n.appleFluxSignedIn) + (who.isEmpty ? "" : " as \(who)")
+        case .working: return String(localized: L10n.appleFluxConnecting)
+        case .signedOut: return String(localized: L10n.appleFluxFinishSignin)
         }
     }
 

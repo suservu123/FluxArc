@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import AppKit
 import PunktfunkKit
 import SwiftUI
@@ -18,7 +19,7 @@ struct RefreshPicker: View {
 
     var body: some View {
         Picker(title, selection: selection) {
-            if inherits { Text("Inherit").tag(Int?.none) }
+            if inherits { Text(L10n.appleFluxInherit).tag(Int?.none) }
             ForEach(listed, id: \.self) { Text(SettingsOptions.refreshLabel($0)).tag(Optional($0)) }
             Text(L10n.playerResolutionCustom).tag(Optional(Self.customTag))
         }

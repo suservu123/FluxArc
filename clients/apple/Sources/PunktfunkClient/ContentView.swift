@@ -819,6 +819,7 @@ struct ContentView: View {
             wake: { flow.wakeOnly($0, onOnline: $1) },
             isDialing: { [model, waker] in model.phase == .connecting || waker.waking != nil })
         // On appear too: `returnToLibrary` writes the shelf while the stream is still up.
+        .followsLanguage()
         .onAppear(perform: showShelfInSidebar)
         .onChange(of: libraryTarget) { _, _ in showShelfInSidebar() }
         .modifier(HomePresence(store: store, discovery: discovery))

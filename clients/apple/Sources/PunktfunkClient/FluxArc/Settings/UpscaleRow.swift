@@ -23,15 +23,15 @@ struct UpscaleRow: View {
     private func fits(_ choice: Upscaler) -> Bool { choice.fitsHere(width: width, height: height, hz: hz) }
     private func note(_ choice: Upscaler) -> String {
         switch choice {
-        case .metalFX: "Apple's upscaler, the lightest on the GPU. SDR and HDR."
-        case .anime4K: "The best model: cleanest edges, uses the most GPU. SDR, 10-bit and HDR."
-        case .anime4KS: "The lighter model, for high refresh rates. SDR, 10-bit and HDR."
+        case .metalFX: String(localized: L10n.appleFluxUpApple)
+        case .anime4K: String(localized: L10n.appleFluxUpBest)
+        case .anime4KS: String(localized: L10n.appleFluxUpLight)
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Picker("Upscaling", selection: $raw) {
+            Picker(L10n.appleFluxUpscaling, selection: $raw) {
                 ForEach(UpscaleQuality.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
             }
             .padRow()
@@ -56,11 +56,11 @@ struct UpscaleRow: View {
                     Text("Sharpness · \(Int((sharpness * 100).rounded()))%")
                 }
                 .padding(.top, 8)
-                Text("Applied after upscaling. 0% turns it off.")
+                Text(L10n.appleFluxUpAfter)
                     .settingNote()
             }
             if quality == .off {
-                Text("Use the full stream resolution.").settingNote()
+                Text(L10n.appleFluxFullResolution).settingNote()
             } else if matchWindow {
                 Text("Host stream = window size ÷ \(quality.factor.formatted(.number.precision(.fractionLength(1))))")
                     .settingNote()

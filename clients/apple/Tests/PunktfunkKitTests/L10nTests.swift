@@ -37,3 +37,22 @@ final class L10nTests: XCTestCase {
         XCTAssertEqual(width(Text(String(localized: resource))), width(Text(verbatim: "on \(name)")))
     }
 }
+
+// MARK: - Live language switch
+// A language picked in Settings must be read by the very next lookup, without a relaunch.
+// The test runner forces English through the argument domain, so that domain is swapped here.
+// Links: LanguageSection.swift, l10n/src/apple.rs.
+final class LiveLanguageTests: XCTestCase {
+    func testNextLookupFollowsThePicker() {
+        let defaults = UserDefaults.standard
+        let domain = UserDefaults.argumentDomain
+        let before = defaults.volatileDomain(forName: domain)
+        defer { defaults.setVolatileDomain(before, forName: domain) }
+
+        for (code, cancel) in [("vi", "Hủy"), ("ja", "キャンセル"), ("en", "Cancel")] {
+            defaults.setVolatileDomain(["AppleLanguages": [code]], forName: domain)
+            XCTAssertEqual(String(localized: L10n.commonCancel), cancel)
+        }
+    }
+}
+// End: Live language switch

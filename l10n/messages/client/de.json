@@ -179,7 +179,7 @@
 	"player_host_grouping_status": "Status",
 	"hostcard_status_online": "Online",
 	"hostcard_status_offline": "Offline",
-	"hostcard_status_offline_wakes": "Offline · wacht beim Verbinden auf",
+	"hostcard_status_offline_wakes": "Offline · wacht auf",
 	"hostcard_status_playing": "Läuft: {game}",
 	"hostcard_status_connecting": "Wird verbunden…",
 	"hostcard_status_streaming": "Stream läuft",

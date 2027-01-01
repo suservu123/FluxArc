@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import SwiftUI
 import PunktfunkKit
 
@@ -16,16 +17,16 @@ struct MacStreamTools: View {
                 HStack(spacing: 15) {
                     Button { model.cycleStats() } label: {
                         Label(model.statsVerbosity.label, systemImage: "chart.xyaxis.line")
-                    }.help("Cycle statistics")
+                    }.help(L10n.appleFluxCycleStats)
                     if model.micAvailable {
                         Button { model.toggleMicMute() } label: {
                             Image(systemName: model.micMuted ? "mic.slash.fill" : "mic.fill")
-                        }.help(model.micMuted ? "Unmute" : "Mute")
+                        }.help(model.micMuted ? L10n.appleFluxUnmute : L10n.appleFluxMute)
                     }
                     if connection.hostSupportsClipboard && connection.canUseClipboard {
                         Button { model.toggleClipboardSync() } label: {
                             Image(systemName: model.clipboardEnabled ? "clipboard.fill" : "clipboard")
-                        }.help(model.clipboardEnabled ? "Stop sharing clipboard" : "Share clipboard")
+                        }.help(model.clipboardEnabled ? L10n.appleFluxStopClipboard : L10n.appleFluxShareClipboard)
                     }
                     Divider().frame(height: 17)
                     Button { model.leave() } label: {

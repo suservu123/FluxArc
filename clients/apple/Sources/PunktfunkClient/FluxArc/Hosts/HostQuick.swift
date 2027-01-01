@@ -16,8 +16,17 @@ struct StreamQuickMenu: View {
     @AppStorage(Upscaler.key) private var upscaler = Upscaler.metalFX
     @State private var wifi = Wifi.off
 
-    private enum Wifi: String {
-        case strong = "Wi-Fi: strong", fair = "Wi-Fi: fair", weak = "Wi-Fi: weak", off = "Wi-Fi: not connected"
+    private enum Wifi {
+        case strong, fair, weak, off
+
+        var title: String {
+            switch self {
+            case .strong: String(localized: L10n.appleFluxWifiStrong)
+            case .fair: String(localized: L10n.appleFluxWifiFair)
+            case .weak: String(localized: L10n.appleFluxWifiWeak)
+            case .off: String(localized: L10n.appleFluxWifiNone)
+            }
+        }
 
         static var now: Wifi {
             let interface = CWWiFiClient.shared().interface()
@@ -29,16 +38,16 @@ struct StreamQuickMenu: View {
 
     var body: some View {
         Menu {
-            Section(wifi.rawValue) {
-                Picker("Video codec", selection: $codec) {
+            Section(wifi.title) {
+                Picker(L10n.appleFluxVideoCodec, selection: $codec) {
                     ForEach(SettingsOptions.codecs(current: codec), id: \.tag) { Text($0.label).tag($0.tag) }
                 }
-                Picker("Upscaling", selection: Binding(
+                Picker(L10n.appleFluxUpscaling, selection: Binding(
                     get: { (UpscaleQuality(rawValue: upscale) ?? .off).rawValue }, set: { upscale = $0 })) {
                     ForEach(UpscaleQuality.allCases, id: \.rawValue) { Text(Self.name($0)).tag($0.rawValue) }
                 }
                 .disabled(competitive)
-                Picker("Upscaler", selection: Binding(
+                Picker(L10n.appleFluxUpscaler, selection: Binding(
                     get: { upscaler.fitsHere() ? upscaler : .metalFX },
                     set: { if $0.fitsHere() { upscaler = $0 } })) {
                     ForEach(Upscaler.allCases, id: \.self) {
@@ -51,7 +60,7 @@ struct StreamQuickMenu: View {
             Label("Stream", systemImage: "dial.medium")
                 .foregroundStyle(wifi == .weak ? AnyShapeStyle(.orange) : AnyShapeStyle(.primary))
         }
-        .help(wifi.rawValue)
+        .help(wifi.title)
         .task {
             while !Task.isCancelled {
                 wifi = .now
@@ -62,11 +71,11 @@ struct StreamQuickMenu: View {
 
     private static func name(_ level: UpscaleQuality) -> String {
         switch level {
-        case .off: "Off"
-        case .ultraQuality: "Ultra Quality"
-        case .quality: "Quality"
-        case .balanced: "Balanced"
-        case .performance: "Performance"
+        case .off: String(localized: L10n.commonOff)
+        case .ultraQuality: String(localized: L10n.appleFluxUltraQuality)
+        case .quality: String(localized: L10n.appleFluxQuality)
+        case .balanced: String(localized: L10n.appleFluxBalanced)
+        case .performance: String(localized: L10n.appleFluxPerformance)
         }
     }
 }
@@ -186,14 +195,14 @@ private struct PadQuickSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(pad.name).font(.headline)
-            Toggle("Rumble", isOn: $rumble).toggleStyle(.switch)
-            PadStrengthRow(title: "Rumble strength", value: $rumbleStrength, range: 0.25...1.5)
+            Toggle(L10n.appleFluxRumbleShort, isOn: $rumble).toggleStyle(.switch)
+            PadStrengthRow(title: String(localized: L10n.appleFluxRumble), value: $rumbleStrength, range: 0.25...1.5)
                 .disabled(!rumble)
-            Button("Test rumble", action: testRumble).disabled(!rumble || !pad.hasHaptics)
+            Button(L10n.appleFluxTestRumble, action: testRumble).disabled(!rumble || !pad.hasHaptics)
             if pad.hasAdaptiveTriggers {
                 Divider()
-                PadStrengthRow(title: "Trigger strength", value: $triggerStrength, range: 0...1.5)
-                Text(triggerStrength == 0 ? "Adaptive triggers off" : "Pull R2 to feel it")
+                PadStrengthRow(title: String(localized: L10n.appleFluxTrigger), value: $triggerStrength, range: 0...1.5)
+                Text(triggerStrength == 0 ? L10n.appleFluxTriggersOff : L10n.appleFluxPullR2)
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -254,11 +263,11 @@ struct HostPowerPill: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if let wake = actions.wake { button("Wake", "bolt.fill", DS.online, wake) }
-            ForEach([("power.sleep", "Sleep", "powersleep"), ("power.reboot", "Restart", "restart"),
-                     ("power.shutdown", "Shut Down", "power")], id: \.0) { id, title, symbol in
+            if let wake = actions.wake { button(String(localized: L10n.appleFluxWake), "bolt.fill", DS.online, wake) }
+            ForEach([("power.sleep", L10n.appleFluxSleep, "powersleep"), ("power.reboot", L10n.appleFluxRestart, "restart"),
+                     ("power.shutdown", L10n.appleFluxShutDown, "power")], id: \.0) { id, title, symbol in
                 let action = actions.power.first { $0.id == id && $0.available }
-                button(title, symbol, id == "power.sleep" ? Color(red: 0.55, green: 0.6, blue: 1) : Color(red: 1, green: 0.42, blue: 0.38),
+                button(String(localized: title), symbol, id == "power.sleep" ? Color(red: 0.55, green: 0.6, blue: 1) : Color(red: 1, green: 0.42, blue: 0.38),
                        action.map { offered in { actions.runPower(offered) } })
             }
         }

@@ -62,7 +62,7 @@ pub fn generate(cat: &Catalog, parts: &[String]) -> Result<Vec<(String, String)>
         accessor(&mut swift, row, &name)?;
     }
     swift.push_str(
-        "    private static let bundle = LocalizedStringResource.BundleDescription.atURL(Bundle.module.bundleURL)\n}\n",
+        "    private static let bundle = LocalizedStringResource.BundleDescription.atURL(Bundle.module.bundleURL)\n\n    // Read on every lookup, so a language picked in Settings shows at once.\n    private static var locale: Locale {\n        Locale(identifier: UserDefaults.standard.stringArray(forKey: \"AppleLanguages\")?.first ?? \"en\")\n    }\n}\n",
     );
     let catalog = Json::Obj(vec![
         ("sourceLanguage".into(), Json::Str(cat.source.clone())),
@@ -367,7 +367,7 @@ fn accessor(out: &mut String, row: &Row, name: &str) -> Result<(), String> {
         text = params.iter().map(|p| format!("\\({p})")).collect();
     }
     let resource = format!(
-        "LocalizedStringResource(\"{}\", defaultValue: \"{text}\", bundle: L10n.bundle)",
+        "LocalizedStringResource(\"{}\", defaultValue: \"{text}\", locale: L10n.locale, bundle: L10n.bundle)",
         row.key
     );
     let _ = writeln!(out, "    /// {}", doc.trim_end());

@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import SwiftUI
 
 // MARK: - PadTestSection
@@ -9,21 +10,21 @@ struct PadTestSection: View {
 
     var body: some View {
         if empty {
-            Section("Connect a controller") {
+            Section(String(localized: L10n.appleFluxConnectPadShort)) {
                 Label("USB: plug the controller into this Mac.", systemImage: "cable.connector")
-                Label("Bluetooth: hold the controller's pairing button until its light flashes, then pick it in System Settings.",
+                Label(String(localized: L10n.appleFluxBtHint),
                       systemImage: "dot.radiowaves.left.and.right")
                     .fixedSize(horizontal: false, vertical: true)
-                Text("The button, stick, trigger and rumble test opens here by itself once FluxArc sees the controller.")
+                Text(String(localized: L10n.appleFluxTestOpens))
                     .settingNote()
                 DisclosureGroup(isExpanded: $showsModels) {
                     ControllerTestView(embedded: true)
                 } label: {
-                    Text("Look at the 3D controllers").foldLabel($showsModels)
+                    Text(String(localized: L10n.appleFluxLook3d)).foldLabel($showsModels)
                 }
             }
         } else {
-            Section("Test") { ControllerTestView(embedded: true) }
+            Section(String(localized: L10n.appleFluxTest)) { ControllerTestView(embedded: true) }
         }
     }
 }

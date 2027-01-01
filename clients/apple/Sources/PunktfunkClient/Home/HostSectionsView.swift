@@ -52,6 +52,13 @@ struct HostSectionsView: View {
         _section = State(initialValue: section)
     }
 
+    // MARK: tabTitle
+    // The speed test tab is too narrow for its full name. Links: HostSection (title).
+    private func tabTitle(_ section: HostSection) -> LocalizedStringResource {
+        section == .speedTest ? L10n.appleFluxSpeedTab : "\(section.title)"
+    }
+    // End tabTitle
+
     var body: some View {
         Group {
             #if os(tvOS)
@@ -59,7 +66,7 @@ struct HostSectionsView: View {
             #elseif os(macOS)
             VStack(spacing: 0) {
                 DS.GlassTabs(
-                    items: sections.map { .init(id: $0, title: $0 == .speedTest ? "Speed" : "\($0.title)", symbol: $0.symbol) },
+                    items: sections.map { .init(id: $0, title: tabTitle($0), symbol: $0.symbol) },
                     selection: $section, compact: true)
                 sectionPane.scrollContentBackground(.hidden)
             }

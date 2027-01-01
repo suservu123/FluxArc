@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import AVFoundation
 import PunktfunkKit
 import Security
@@ -20,7 +21,7 @@ final class LiveStatus: ObservableObject {
             }
         }
         LiveBroadcaster.shared.onDestination = { name, problem in
-            MainActor.assumeIsolated { LiveStatus.shared.platforms[name] = problem ?? "Live" }
+            MainActor.assumeIsolated { LiveStatus.shared.platforms[name] = problem ?? String(localized: L10n.appleFluxLive) }
         }
     }
 
@@ -111,7 +112,7 @@ enum LiveFrame: String, CaseIterable, Identifiable {
         case .feed: "4:5"
         case .classic: "4:3"
         case .ultrawide: "21:9"
-        case .custom: "Custom…"
+        case .custom: String(localized: L10n.appleFluxCustom)
         }
     }
     static var current: LiveFrame {
@@ -204,15 +205,15 @@ private struct LivePlatformRow: View {
     var body: some View {
         Toggle(platform.title, isOn: $on)
         if on {
-            TextField("Server", text: $server, prompt: Text("rtmp://…"))
-            SecureField("Stream key", text: $key)
+            TextField(L10n.appleFluxServer, text: $server, prompt: Text("rtmp://…"))
+            SecureField(L10n.appleFluxStreamKey, text: $key)
                 .onChange(of: key) { old, new in
                     if new != LiveKey.load(platform.keyAccount) { LiveKey.save(new, platform.keyAccount) }
                 }
                 .onAppear { key = LiveKey.load(platform.keyAccount) }
         }
         if live.isOn, let status = live.platforms[platform.title] {
-            Text(status).font(.caption).foregroundStyle(status == "Live" ? Color.green : Color.red)
+            Text(status).font(.caption).foregroundStyle(status == String(localized: L10n.appleFluxLive) ? Color.green : Color.red)
         }
     }
 }
@@ -227,13 +228,13 @@ struct LiveSettingsSection: View {
         Section {
             ForEach(LivePlatform.allCases) { LivePlatformRow($0) }
         } header: {
-            Text("Platforms")
+            Text(L10n.appleFluxPlatforms)
         } footer: {
             Text("Every platform that is on gets the same picture at once; your upload has to carry "
                 + "each of them. For Kick and others, paste the server address from their dashboard.")
         }
         Section {
-            Picker("Quality", selection: $quality) {
+            Picker(L10n.appleFluxQuality, selection: $quality) {
                 ForEach(LiveQuality.allCases) { Text($0.title).tag($0) }
             }
             .padRow()
@@ -267,7 +268,7 @@ struct LiveBadge: View {
     private var label: String? {
         switch live.state {
         case .off: nil
-        case .connecting: "Connecting…"
+        case .connecting: String(localized: L10n.appleFluxConnecting)
         case .live: "LIVE"
         case .failed(let why): why
         }

@@ -23,11 +23,11 @@ struct StreamPolicySection: View {
     @State private var radio = AirRadioChannel.live.state
     var body: some View {
         Section {
-            row("Next session pauses the search for other computers and holds automatic bitrate when the network is unstable. See Detailed stats for network and thermal status.") {
+            row(String(localized: L10n.appleFluxBoostNote)) {
                 Toggle("FluxArc Boost", isOn: $boost)
             }.settingBadge("bolt.shield.fill", .purple)
             VStack(alignment: .leading, spacing: 6) {
-                Toggle("Pause AirDrop While Streaming", isOn: pauseChoice).frame(minHeight: 22).disabled(removing)
+                Toggle(L10n.appleFluxAirdropPause, isOn: pauseChoice).frame(minHeight: 22).disabled(removing)
                 if let status = AirDropStatus(wanted: pauseAirDrop, permission: removing ? .off : permission, radio: radio) {
                     AirDropStatusLine(status: status) {
                         if !pauseAirDrop { remove() }
@@ -35,7 +35,7 @@ struct StreamPolicySection: View {
                         else { explaining = true }
                     }
                 } else {
-                    Text("Nearby Apple devices can interrupt your Wi-Fi. This pauses AirDrop, Handoff and iPhone syncing during a stream.")
+                    Text(L10n.appleFluxAirdropNote)
                         .settingNote()
                 }
             }
@@ -58,23 +58,23 @@ struct StreamPolicySection: View {
                 }
             }
             row(competitive
-                ? "Next session uses automatic bitrate, low latency, newest-frame pacing, VRR, no V-Sync, 8-bit SDR and no upscaling. Your saved settings stay unchanged."
+                ? String(localized: L10n.appleFluxCompetitiveNote)
                 : "") {
-                Toggle("Competitive Mode", isOn: $competitive)
+                Toggle(L10n.appleFluxCompetitiveMode, isOn: $competitive)
             }.settingBadge("scope", .orange)
-            row("Smart Network uses automatic bitrate on selected connections.") {
-                Picker("Smart Network", selection: $network) {
+            row(String(localized: L10n.appleFluxSmartNote)) {
+                Picker(L10n.appleFluxSmartNetwork, selection: $network) {
                     ForEach(NetworkPolicy.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 .disabled(competitive)
             }.settingBadge("network", .blue)
-            row("Instant Resume retries after a temporary disconnect.") {
-                Toggle("Instant Resume", isOn: $resume)
+            row(String(localized: L10n.appleFluxResumeNote)) {
+                Toggle(L10n.appleFluxInstantResume, isOn: $resume)
             }.settingBadge("arrow.triangle.2.circlepath", .mint)
         } header: {
-            Text("Session defaults")
+            Text(L10n.appleFluxSessionDefaults)
         } footer: {
-            Text("Pause AirDrop changes right away, even during a stream. The rest applies to your next stream.")
+            Text(L10n.appleFluxAirdropNow)
                 .settingNote()
         }
     }
@@ -137,9 +137,9 @@ struct AirDropStatusLine: View {
 
     @ViewBuilder private var button: some View {
         switch status.action {
-        case .allow: Button("Allow…", action: act).padStop(radius: 8)
-        case .retry: Button("Try Again…", action: act).padStop(radius: 8)
-        case .openSettings: Button("Open System Settings", action: act).padStop(radius: 8)
+        case .allow: Button(L10n.appleFluxAllow, action: act).padStop(radius: 8)
+        case .retry: Button(L10n.appleFluxTryAgain, action: act).padStop(radius: 8)
+        case .openSettings: Button(L10n.appleFluxOpenSettings, action: act).padStop(radius: 8)
         case nil: EmptyView()
         }
     }

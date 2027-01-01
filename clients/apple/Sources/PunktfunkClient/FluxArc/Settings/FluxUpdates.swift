@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import SwiftUI
 #if canImport(Sparkle)
 import Sparkle
@@ -144,7 +145,7 @@ final class FluxUpdates {
         guard !busy else { return }
         if action == "update" && isCurrent && Date().timeIntervalSince1970 - (status?.stamp ?? 0) < 60 { return }
         if action != "check" && SessionModel.anyStreaming {
-            notice = "Finish the current stream first."
+            notice = String(localized: L10n.appleFluxFinishStream)
             return
         }
         if action == "rollback" {
@@ -153,7 +154,7 @@ final class FluxUpdates {
         }
         let id = UUID().uuidString
         defaults.set(id, forKey: "fluxarc.lastJob")
-        notice = "Starting updater…"
+        notice = String(localized: L10n.appleFluxStartingUpdater)
         status = nil
         received = nil
         poll(id)
@@ -187,7 +188,7 @@ final class FluxUpdates {
                     notice = nil
                     if ["done","error","current","available"].contains(s.step) { finish(s); return }
                     if s.step == "ready" {
-                        if SessionModel.anyStreaming { notice = "Ready. Waiting for your stream to end." }
+                        if SessionModel.anyStreaming { notice = String(localized: L10n.appleFluxUpdateReady) }
                         else if !waiting {
                             waiting = true
                             NSApp.terminate(nil)
@@ -215,10 +216,10 @@ struct FluxUpdateSection: View {
     @State private var showsHistory = false
     var body: some View {
         if let check = SparkleUpdates.check {
-            Section("FluxArc updates") {
+            Section(String(localized: L10n.appleFluxFluxUpdates)) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Button("Check for Updates…", action: check)
-                    Text("Checks FluxArc releases on GitHub.").settingNote()
+                    Button(String(localized: L10n.appleFluxCheckUpdatesDots), action: check)
+                    Text(String(localized: L10n.appleFluxChecksReleases)).settingNote()
                 }
             }
         } else {
@@ -227,8 +228,8 @@ struct FluxUpdateSection: View {
     }
 
     @ViewBuilder private var localUpdates: some View {
-        Section("Upstream updates (Punktfunk)") {
-            Text("This copy was built on this Mac. It follows Punktfunk, the project FluxArc is based on, and doesn't check FluxArc releases on GitHub.")
+        Section(String(localized: L10n.appleFluxUpstreamUpdates)) {
+            Text(String(localized: L10n.appleFluxBuiltHere))
                 .settingNote()
             VStack(alignment: .leading, spacing: 9) {
                 HStack {
@@ -243,28 +244,28 @@ struct FluxUpdateSection: View {
                     Label("No new Punktfunk changes", systemImage: "checkmark.circle.fill")
                         .font(.callout).foregroundStyle(.green)
                 } else {
-                    Text(model.notice ?? model.status?.message ?? "Check for new Punktfunk changes.")
+                    Text(model.notice ?? model.status?.message ?? String(localized: L10n.appleFluxCheckNew))
                         .font(.callout).foregroundStyle(model.status?.step == "error" && !model.busy ? Color.orange : .secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack {
-                    Button("Check for Updates") { model.request("check") }
-                    Button("Update Now") { confirm = "update" }
+                    Button(String(localized: L10n.appleFluxCheckUpdates)) { model.request("check") }
+                    Button(String(localized: L10n.appleFluxUpdateNow)) { confirm = "update" }
                         .buttonStyle(.borderedProminent)
                         .tint(model.isCurrent ? Color.gray : Color.accentColor)
                         .disabled(model.isCurrent)
-                        .help(model.isCurrent ? "No new upstream changes" : "Build and install the latest version")
+                        .help(model.isCurrent ? String(localized: L10n.appleFluxNoUpstream) : String(localized: L10n.appleFluxBuildLatest))
                     Spacer()
-                    Button("Rollback") { confirm = "rollback" }.disabled(model.status?.rollback == false)
+                    Button(String(localized: L10n.appleFluxRollback)) { confirm = "rollback" }.disabled(model.status?.rollback == false)
                 }.disabled(model.busy)
             }.padding(.vertical, 5)
             .onAppear { model.checkOnOpen() }
-            Toggle("Auto Update", isOn: $auto).disabled(model.busy)
+            Toggle(String(localized: L10n.appleFluxAutoUpdate), isOn: $auto).disabled(model.busy)
                 .onChange(of: auto) { _, _ in model.scheduleAuto() }
-            Text("While FluxArc is open, build changes from GitHub main once a day when idle. Installation restarts FluxArc. Your local source stays intact.")
+            Text(String(localized: L10n.appleFluxAutoUpdateNote))
                 .settingNote()
             DisclosureGroup(isExpanded: $showsHistory) {
-                if model.history.isEmpty { Text("No installs or failures yet.").foregroundStyle(.secondary) }
+                if model.history.isEmpty { Text(String(localized: L10n.appleFluxNoHistory)).foregroundStyle(.secondary) }
                 ForEach(model.history, id: \.id) { item in
                     VStack(alignment: .leading) {
                         Text(item.message)
@@ -274,13 +275,13 @@ struct FluxUpdateSection: View {
                 }
                 if FluxUpdates.revision(model.installed) != nil,
                    let url = URL(string: "https://github.com/punktfunk/punktfunk/compare/" + model.installed + "...main") {
-                    Link("View upstream changes on GitHub", destination: url)
+                    Link(String(localized: L10n.appleFluxViewUpstream), destination: url)
                 }
             } label: {
-                Text("Update history").foldLabel($showsHistory)
+                Text(String(localized: L10n.appleFluxUpdateHistory)).foldLabel($showsHistory)
             }
         }
-        .alert(confirm == "rollback" ? "Restore the previous build?" : "Build and install from GitHub?",
+        .alert(confirm == "rollback" ? String(localized: L10n.appleFluxRestoreAsk) : "Build and install from GitHub?",
                isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
                presenting: confirm) { action in
             Button("Cancel", role: .cancel) {}

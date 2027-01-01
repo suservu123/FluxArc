@@ -89,14 +89,14 @@ struct AppearanceSection: View {
     }
 
     var body: some View {
-        Section("Appearance") {
-            Picker("Theme", selection: $theme) {
+        Section(L10n.appleFluxAppearance) {
+            Picker(L10n.appleFluxTheme, selection: $theme) {
                 ForEach(MacTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.settingBadge("moon.stars.fill", .indigo)
             Toggle(isOn: $holidayAuto) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Apply holiday themes automatically")
-                    Text("The window dresses up on a holiday, then your theme returns.")
+                    Text(L10n.appleFluxHolidayAuto)
+                    Text(L10n.appleFluxHolidayAutoNote)
                         .font(.geist(11.5, relativeTo: .footnote)).foregroundStyle(.secondary)
                 }
             }.settingBadge("calendar", .red)
@@ -106,12 +106,12 @@ struct AppearanceSection: View {
                 ForEach(Holiday.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Holiday theme")
-                    Text("Keep one on every day, or None to use the theme above.")
+                    Text(L10n.appleFluxHolidayTheme)
+                    Text(L10n.appleFluxHolidayKeep)
                         .font(.geist(11.5, relativeTo: .footnote)).foregroundStyle(.secondary)
                 }
             }.settingBadge("gift.fill", .pink)
-            LabeledContent("Accent") {
+            LabeledContent(String(localized: L10n.appleFluxAccent)) {
                 HStack(spacing: 8) {
                     ForEach(MacAccent.allCases, id: \.self) { item in
                         Button { accent = item } label: {

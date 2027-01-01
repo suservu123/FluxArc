@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import PunktfunkKit
 import SwiftUI
 
@@ -41,8 +42,8 @@ struct MacGameSettingsView: View {
 
     private func strengthPicker(_ title: String, _ value: Binding<Double?>, _ steps: [Double]) -> some View {
         Picker(title, selection: value) {
-            Text("Inherit").tag(Double?.none)
-            ForEach(steps, id: \.self) { Text($0 == 0 ? "Off" : "\(Int($0 * 100))%").tag(Optional($0)) }
+            Text(L10n.appleFluxInherit).tag(Double?.none)
+            ForEach(steps, id: \.self) { Text($0 == 0 ? L10n.commonOff : "\(Int($0 * 100))%").tag(Optional($0)) }
         }
     }
 
@@ -50,89 +51,89 @@ struct MacGameSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(game.title).font(.title2.bold()).lineLimit(2)
-            Text(live ? "This game is streaming. The first group applies when you resume."
+            Text(live ? L10n.appleFluxGameStreaming
                 : "Applies on this Mac to all presets for \(host.displayName) on the next launch.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Form {
                 Section {
-                    Picker("Upscaler", selection: Binding(
+                    Picker(L10n.appleFluxUpscaler, selection: Binding(
                         get: { draft.upscaler },
                         set: { if $0.flatMap(Upscaler.init).map(fits) ?? true { draft.upscaler = $0 } })) {
-                        Text("Inherit").tag(String?.none)
+                        Text(L10n.appleFluxInherit).tag(String?.none)
                         ForEach(Upscaler.allCases, id: \.rawValue) {
                             Text($0.label(fits: fits($0))).tag(Optional($0.rawValue)).selectionDisabled(!fits($0))
                         }
                     }
-                    strengthPicker("Sharpness", $draft.sharpness, [0, 0.25, 0.5, 0.75, 1])
-                    Picker("Variable refresh on this display", selection: $draft.allowVRR) {
-                        Text("Inherit").tag(Bool?.none)
-                        Text("On").tag(Optional(true))
-                        Text("Off").tag(Optional(false))
+                    strengthPicker(String(localized: L10n.appleFluxSharpness), $draft.sharpness, [0, 0.25, 0.5, 0.75, 1])
+                    Picker(L10n.appleFluxVrr, selection: $draft.allowVRR) {
+                        Text(L10n.appleFluxInherit).tag(Bool?.none)
+                        Text(L10n.commonOn).tag(Optional(true))
+                        Text(L10n.commonOff).tag(Optional(false))
                     }
-                    strengthPicker("Rumble strength", $draft.rumbleStrength, [0.5, 0.75, 1, 1.25, 1.5])
-                    strengthPicker("Trigger strength", $draft.triggerStrength, [0, 0.5, 1, 1.5])
+                    strengthPicker(String(localized: L10n.appleFluxRumble), $draft.rumbleStrength, [0.5, 0.75, 1, 1.25, 1.5])
+                    strengthPicker(String(localized: L10n.appleFluxTrigger), $draft.triggerStrength, [0, 0.5, 1, 1.5])
                     let profiles = PadProfiles(data: padData).profiles
                     if !profiles.isEmpty {
-                        Picker("Input profile", selection: $profile) {
-                            Text("Use controller settings").tag(UUID?.none)
+                        Picker(L10n.appleFluxInputProfile, selection: $profile) {
+                            Text(L10n.appleFluxUseController).tag(UUID?.none)
                             ForEach(profiles) { item in Text(item.name).tag(Optional(item.id)) }
                         }
                     }
                 }
                 Section {
-                    Picker("Resolution", selection: $draft.resolution) {
-                        Text("Inherit").tag(Resolution?.none)
+                    Picker(L10n.appleFluxResolution, selection: $draft.resolution) {
+                        Text(L10n.appleFluxInherit).tag(Resolution?.none)
                         ForEach(sizes, id: \.self) { size in
                             Text(SettingsOptions.modeLabel(
                                 size.width == 0 ? .native : .size, w: size.width, h: size.height))
                                 .tag(Optional(size))
                         }
                     }
-                    Picker("Upscaling quality", selection: $draft.upscale) {
-                        Text("Inherit").tag(String?.none)
+                    Picker(L10n.appleFluxUpscaleQuality, selection: $draft.upscale) {
+                        Text(L10n.appleFluxInherit).tag(String?.none)
                         ForEach(UpscaleQuality.allCases, id: \.rawValue) {
                             Text($0.label).tag(Optional($0.rawValue))
                         }
                     }
-                    RefreshPicker(title: "Stream refresh rate", hz: $draft.refreshHz, inherits: true)
-                    Picker("Codec", selection: $draft.codec) {
-                        Text("Inherit").tag(String?.none)
+                    RefreshPicker(title: String(localized: L10n.appleFluxRefreshRate), hz: $draft.refreshHz, inherits: true)
+                    Picker(L10n.appleFluxCodec, selection: $draft.codec) {
+                        Text(L10n.appleFluxInherit).tag(String?.none)
                         ForEach(SettingsOptions.codecs(current: draft.codec ?? "auto"), id: \.tag) {
                             Text($0.label).tag(Optional($0.tag))
                         }
                     }
-                    Picker("Full chroma (4:4:4)", selection: $draft.enable444) {
-                        Text("Inherit").tag(Bool?.none)
-                        Text("On").tag(Optional(true))
-                        Text("Off").tag(Optional(false))
+                    Picker(L10n.appleFluxChroma444, selection: $draft.enable444) {
+                        Text(L10n.appleFluxInherit).tag(Bool?.none)
+                        Text(L10n.commonOn).tag(Optional(true))
+                        Text(L10n.commonOff).tag(Optional(false))
                     }
-                    Picker("Audio", selection: $draft.audioChannels) {
-                        Text("Inherit").tag(Int?.none)
+                    Picker(L10n.appleFluxAudio, selection: $draft.audioChannels) {
+                        Text(L10n.appleFluxInherit).tag(Int?.none)
                         ForEach(SettingsOptions.audioChannels, id: \.tag) {
                             Text($0.label).tag(Optional($0.tag))
                         }
                     }
-                    Picker("Bitrate", selection: $draft.bitrateKbps) {
-                        Text("Inherit").tag(Int?.none)
+                    Picker(L10n.appleFluxBitrate, selection: $draft.bitrateKbps) {
+                        Text(L10n.appleFluxInherit).tag(Int?.none)
                         ForEach(SettingsOptions.bitrateOptions(current: draft.bitrateKbps ?? 0), id: \.tag) {
                             Text($0.label).tag(Optional($0.tag))
                         }
                     }
                     Picker("HDR", selection: $draft.hdrEnabled) {
-                        Text("Inherit").tag(Bool?.none)
-                        Text("On").tag(Optional(true))
-                        Text("Off").tag(Optional(false))
+                        Text(L10n.appleFluxInherit).tag(Bool?.none)
+                        Text(L10n.commonOn).tag(Optional(true))
+                        Text(L10n.commonOff).tag(Optional(false))
                     }
-                    Picker("Virtual controller", selection: $draft.gamepadType) {
-                        Text("Inherit").tag(Int?.none)
+                    Picker(L10n.appleFluxVirtualPad, selection: $draft.gamepadType) {
+                        Text(L10n.appleFluxInherit).tag(Int?.none)
                         ForEach(SettingsOptions.padTypes(current: draft.gamepadType ?? 0), id: \.tag) {
                             Text($0.label).tag(Optional($0.tag))
                         }
                     }
-                    Picker("Competitive mode", selection: $draft.competitive) {
-                        Text("Inherit").tag(Bool?.none)
-                        Text("On").tag(Optional(true))
-                        Text("Off").tag(Optional(false))
+                    Picker(L10n.appleFluxCompetitive, selection: $draft.competitive) {
+                        Text(L10n.appleFluxInherit).tag(Bool?.none)
+                        Text(L10n.commonOn).tag(Optional(true))
+                        Text(L10n.commonOff).tag(Optional(false))
                     }
                 } header: {
                     if live {
@@ -143,15 +144,15 @@ struct MacGameSettingsView: View {
                 .disabled(live)
             }
             if draft.resolution != nil {
-                Text("This size is the output. Without its own upscaling choice the stream is this size too.")
+                Text(L10n.appleFluxOutputSize)
                     .font(.caption).foregroundStyle(.secondary)
             }
             HStack {
-                Button("Reset All") { draft = MacGameOverrides(); profile = nil }
+                Button(L10n.appleFluxResetAll) { draft = MacGameOverrides(); profile = nil }
                     .disabled(live || (draft == MacGameOverrides() && profile == nil))
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") {
+                Button(L10n.commonCancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L10n.commonSave) {
                     var pads = PadProfiles(data: padData)
                     if pads.games[padKey] != profile {
                         pads.games[padKey] = profile

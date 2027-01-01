@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import AppKit
 import PunktfunkKit
 import SwiftUI
@@ -27,8 +28,8 @@ struct DisplayProfileRows: View {
             DisclosureGroup(isExpanded: $open) {
                 Text(screen.panelSummary).font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 5)
-                Picker("Resolution", selection: $draft.resolution) {
-                    Text("Inherit").tag(MacGameOverrides.Resolution?.none)
+                Picker(L10n.appleFluxResolution, selection: $draft.resolution) {
+                    Text(L10n.appleFluxInherit).tag(MacGameOverrides.Resolution?.none)
                     ForEach(sizes, id: \.self) { size in
                         Text(SettingsOptions.modeLabel(
                             size.width == 0 ? .native : .size, w: size.width, h: size.height))
@@ -36,24 +37,24 @@ struct DisplayProfileRows: View {
                     }
                 }
                 .padRow()
-                RefreshPicker(title: "Refresh rate", hz: $draft.refreshHz, inherits: true).padRow()
-                Picker("Upscaling (MetalFX)", selection: $draft.upscale) {
-                    Text("Inherit").tag(String?.none)
+                RefreshPicker(title: String(localized: L10n.appleFluxDisplayRefresh), hz: $draft.refreshHz, inherits: true).padRow()
+                Picker(L10n.appleFluxMetalfxUpscaling, selection: $draft.upscale) {
+                    Text(L10n.appleFluxInherit).tag(String?.none)
                     ForEach(UpscaleQuality.allCases, id: \.rawValue) {
                         Text($0.label).tag(Optional($0.rawValue))
                     }
                 }
                 .padRow()
                 Picker("HDR", selection: $draft.hdrEnabled) {
-                    Text("Inherit").tag(Bool?.none)
-                    Text("On").tag(Optional(true))
-                    Text("Off").tag(Optional(false))
+                    Text(L10n.appleFluxInherit).tag(Bool?.none)
+                    Text(L10n.commonOn).tag(Optional(true))
+                    Text(L10n.commonOff).tag(Optional(false))
                 }
                 .padRow()
-                Text("Applies to the next stream that opens on this screen. A preset or a game's own settings win.")
+                Text(L10n.appleFluxScreenRules)
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 5)
-                Button("Reset to Default") { draft = MacGameOverrides() }
+                Button(L10n.appleFluxResetDefault) { draft = MacGameOverrides() }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .disabled(draft == MacGameOverrides())
             } label: {

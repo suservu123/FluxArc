@@ -29,12 +29,12 @@ struct SavedNote: View {
     let text: String
     var open: (() -> Void)?
 
-    static let competitive = "Saved · Paused while Competitive Mode is on. Changes here apply after you turn it off."
+    static let competitive = String(localized: L10n.appleFluxPreviewPaused)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(text, systemImage: "pause.circle").settingNote()
-            if let open { Button("Show Competitive Mode", action: open).padStop(radius: 8) }
+            if let open { Button(L10n.appleFluxShowCompetitive, action: open).padStop(radius: 8) }
         }
     }
 }
@@ -53,9 +53,9 @@ struct StreamPreviewSection: View {
                     VStack(spacing: 8) { steps(p, arrow: "arrow.down") }
                 }
                 HStack(spacing: 8) {
-                    fact("Target", "\(p.hz) Hz")
-                    fact("HDR", p.hdr ? "On" : "Off")
-                    fact("FluxArc Filter", filterText)
+                    fact(String(localized: L10n.appleFluxTarget), "\(p.hz) Hz")
+                    fact("HDR", p.hdr ? String(localized: L10n.commonOn) : String(localized: L10n.commonOff))
+                    fact(String(localized: L10n.appleFluxPreviewFilter), filterText)
                 }
                 if let note = p.note {
                     Label(note, systemImage: "info.circle").settingNote()
@@ -65,7 +65,7 @@ struct StreamPreviewSection: View {
             }
             .padding(.vertical, 6)
         } header: {
-            Text("Stream preview")
+            Text(L10n.appleFluxPreviewTitle)
         }
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in changes += 1 }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in changes += 1 }
@@ -73,16 +73,16 @@ struct StreamPreviewSection: View {
     }
 
     private var filterText: String {
-        guard filter != .off else { return "Off" }
-        return NeuralStage.isInstalled ? filter.label : "No model"
+        guard filter != .off else { return String(localized: L10n.commonOff) }
+        return NeuralStage.isInstalled ? filter.label : String(localized: L10n.appleFluxNoModel)
     }
 
     @ViewBuilder private func steps(_ p: StreamPreview, arrow: String) -> some View {
-        step("PC stream", p.stream?.text ?? "Follows the window")
+        step(String(localized: L10n.appleFluxPcStream), p.stream?.text ?? String(localized: L10n.appleFluxFollowsWindow))
         Image(systemName: arrow).foregroundStyle(.tint).accessibilityHidden(true)
-        step("Upscaler", p.upscaling)
+        step(String(localized: L10n.appleFluxUpscaler), p.upscaling)
         Image(systemName: arrow).foregroundStyle(.tint).accessibilityHidden(true)
-        step("Shown on this Mac", p.picture?.text ?? "Window size")
+        step(String(localized: L10n.appleFluxShownMac), p.picture?.text ?? String(localized: L10n.appleFluxWindowSize))
     }
 
     private func step(_ title: String, _ value: String) -> some View {

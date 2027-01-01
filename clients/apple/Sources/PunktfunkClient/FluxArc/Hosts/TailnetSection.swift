@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import PunktfunkKit
 import SwiftUI
 
@@ -12,21 +13,21 @@ struct TailnetPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Works only inside this app. It does not change your Mac's network or VPN.")
+            Text(L10n.appleFluxTailnetNote)
                 .settingNote()
             if !model.enabled {
                 Button("Connect to your tailnet", systemImage: "network") { model.connect() }
             } else if let status = model.status {
                 content(status)
             } else {
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Starting…") }
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text(L10n.appleFluxStarting) }
             }
             if let failure = model.failure { Text(failure).settingNote().foregroundStyle(.red) }
             HStack {
                 webMenu
                 Spacer()
                 if model.status?.isRunning == true {
-                    Button("Disconnect", role: .destructive) { model.disconnect() }
+                    Button(L10n.commonDisconnect, role: .destructive) { model.disconnect() }
                 }
             }
         }
@@ -41,17 +42,17 @@ struct TailnetPanel: View {
         .menuStyle(.button)
     }
 
-    private static let webPages: [(title: LocalizedStringKey, path: String)] = [
-        ("Devices", "machines"),
-        ("Access controls", "acls"),
+    private static let webPages: [(title: String, path: String)] = [
+        (String(localized: L10n.appleFluxDevices), "machines"),
+        (String(localized: L10n.appleFluxAccessControls), "acls"),
         ("DNS", "dns"),
-        ("Auth keys", "settings/keys"),
+        (String(localized: L10n.appleFluxAuthKeys), "settings/keys"),
     ]
 
     @ViewBuilder private func content(_ s: TailnetNode.Status) -> some View {
         if let url = s.authURL, !s.isRunning {
             Button("Sign in to Tailscale", systemImage: "person.crop.circle.badge.checkmark") { openURL(url) }
-            Text("Waiting for you to finish signing in in the browser.")
+            Text(L10n.appleFluxWaitingBrowser)
                 .font(.caption).foregroundStyle(.secondary)
         } else if s.isRunning {
             if let me = s.selfName {
@@ -59,9 +60,9 @@ struct TailnetPanel: View {
                     .foregroundStyle(.green).font(.caption)
             }
             if s.peers.isEmpty {
-                Text("No other devices on this tailnet yet.").foregroundStyle(.secondary)
+                Text(L10n.appleFluxNoPeers).foregroundStyle(.secondary)
             }
-            Text("Signed in means FluxArc has joined your tailnet. Each PC below can still be off.")
+            Text(L10n.appleFluxTailnetJoined)
                 .settingNote()
             ForEach(s.peers) { peer in row(peer) }
         } else {
@@ -73,9 +74,9 @@ struct TailnetPanel: View {
         let label = HStack {
             Circle().fill(peer.online ? Color.green : Color.gray).frame(width: 8, height: 8).accessibilityHidden(true)
             Text(peer.name)
-            if !peer.online { Text("Offline").font(.caption).foregroundStyle(.secondary) }
+            if !peer.online { Text(L10n.appleFluxOffline).font(.caption).foregroundStyle(.secondary) }
             if peer.online, peer.path != .idle {
-                Text(peer.path == .direct ? "Direct" : "Relay")
+                Text(peer.path == .direct ? L10n.appleFluxDirect : L10n.appleFluxRelay)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(peer.path == .direct ? Color.green : Color.orange)
                     .padding(.horizontal, 6).padding(.vertical, 1)
@@ -114,11 +115,11 @@ struct TailnetSection: View {
 struct TailnetSettingsPage: View {
     var model: TailnetModel = .shared
 
-    private var badge: (symbol: String, color: Color, text: LocalizedStringKey) {
+    private var badge: (symbol: String, color: Color, text: String) {
         switch model.badge {
-        case .signedIn: ("checkmark.circle.fill", .green, "Signed in")
-        case .working: ("ellipsis.circle.fill", .orange, "Connecting…")
-        case .signedOut: ("xmark.circle.fill", .secondary, "Not signed in")
+        case .signedIn: ("checkmark.circle.fill", .green, String(localized: L10n.appleFluxSignedIn))
+        case .working: ("ellipsis.circle.fill", .orange, String(localized: L10n.appleFluxConnecting))
+        case .signedOut: ("xmark.circle.fill", .secondary, String(localized: L10n.appleFluxNotSignedIn))
         }
     }
 
@@ -152,11 +153,11 @@ struct TailnetToolbarButton: View {
     var model: TailnetModel = .shared
     @State private var shown = false
 
-    private var badge: (symbol: String, color: Color, help: LocalizedStringKey) {
+    private var badge: (symbol: String, color: Color, help: String) {
         switch model.badge {
-        case .signedIn: ("checkmark.circle.fill", .green, "Tailscale: signed in")
-        case .working: ("ellipsis.circle.fill", .orange, "Tailscale: connecting")
-        case .signedOut: ("xmark.circle.fill", .secondary, "Tailscale: not signed in")
+        case .signedIn: ("checkmark.circle.fill", .green, String(localized: L10n.appleFluxTsSignedIn))
+        case .working: ("ellipsis.circle.fill", .orange, String(localized: L10n.appleFluxTsConnecting))
+        case .signedOut: ("xmark.circle.fill", .secondary, String(localized: L10n.appleFluxTsNotSignedIn))
         }
     }
 

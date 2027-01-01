@@ -3,6 +3,7 @@
 // in SettingsView+Sections.swift; helpers such as `described` are in SettingsView+Support.swift.
 
 #if os(macOS)
+import PunktfunkShared
 import AppKit
 #endif
 import PunktfunkKit
@@ -297,6 +298,7 @@ struct SettingsView: View {
         case .general:
             Form {
                 AppearanceSection()
+                LanguageSection()
                 StreamPolicySection()
                 sessionSection
                 overlaySection

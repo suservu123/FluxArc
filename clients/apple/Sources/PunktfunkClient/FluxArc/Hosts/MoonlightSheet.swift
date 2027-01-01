@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import PunktfunkKit
 import SwiftUI
 
@@ -64,7 +65,7 @@ struct MoonlightSheet: View {
             Text(verbatim: host).font(.title2.bold())
             if let selected {
                 if let pin {
-                    Text(verbatim: "Type this PIN on the host (Sunshine web UI → PIN):")
+                    Text(verbatim: String(localized: L10n.appleFluxPinHint))
                     Text(verbatim: pin).font(.system(size: 34, weight: .bold, design: .monospaced))
                 } else if !paired {
                     Button { pair(selected) } label: { Text(verbatim: "Pair with \(selected)") }
@@ -85,11 +86,11 @@ struct MoonlightSheet: View {
                     }
                     .frame(maxHeight: 220)
                     .disabled(busy)
-                    Text(verbatim: "Moonlight streams 8-bit SDR. HDR and 4:4:4 settings don't apply.")
+                    Text(verbatim: String(localized: L10n.appleFluxMoonlightSdr))
                         .font(.geist(11.5, relativeTo: .footnote)).foregroundStyle(.secondary)
                     HStack {
-                        Button { endRunning(selected) } label: { Text(verbatim: "End running app") }
-                        Button(role: .destructive) { forget(selected) } label: { Text(verbatim: "Forget host") }
+                        Button { endRunning(selected) } label: { Text(verbatim: String(localized: L10n.appleFluxEndRunning)) }
+                        Button(role: .destructive) { forget(selected) } label: { Text(verbatim: String(localized: L10n.appleFluxForgetHost)) }
                     }
                     .disabled(busy)
                 }
@@ -98,7 +99,7 @@ struct MoonlightSheet: View {
             if let problem { Text(verbatim: problem).foregroundStyle(.red).textSelection(.enabled) }
             HStack {
                 Spacer()
-                Button { dismiss() } label: { Text(verbatim: "Close") }.keyboardShortcut(.cancelAction)
+                Button { dismiss() } label: { Text(verbatim: String(localized: L10n.commonClose)) }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)
@@ -111,9 +112,9 @@ struct MoonlightSheet: View {
             isPresented: Binding(get: { ending != nil }, set: { if !$0 { ending = nil } }), presenting: ending
         ) { app in
             Button(role: .destructive) { end(app) } label: { Text(verbatim: "End \(app.name)") }
-            Button(role: .cancel) {} label: { Text(verbatim: "Cancel") }
+            Button(role: .cancel) {} label: { Text(verbatim: String(localized: L10n.commonCancel)) }
         } message: { _ in
-            Text(verbatim: "The app closes on the host. Progress you haven't saved is lost.")
+            Text(verbatim: String(localized: L10n.appleFluxEndAppNote))
         }
     }
 
@@ -153,7 +154,7 @@ struct MoonlightSheet: View {
                 problem = "No app is running on \(host)."
                 return
             }
-            ending = apps.first { $0.id == id } ?? MoonlightApp(id: id, name: "the running app")
+            ending = apps.first { $0.id == id } ?? MoonlightApp(id: id, name: String(localized: L10n.appleFluxRunningApp))
         }
     }
 

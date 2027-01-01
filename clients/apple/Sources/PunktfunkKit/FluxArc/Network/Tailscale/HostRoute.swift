@@ -25,7 +25,7 @@ public enum HostRoute: Sendable {
     }
 
     public static func connectTitle(online: Bool, wakes: Bool) -> String {
-        online ? "Connect" : wakes ? "Wake and Connect" : "Try to Connect"
+        String(localized: online ? L10n.commonConnect : wakes ? L10n.appleFluxWakeAndConnect : L10n.appleFluxTryConnect)
     }
 
     public static func lanFirst(

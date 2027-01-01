@@ -1,3 +1,4 @@
+import PunktfunkShared
 import GameController
 import PunktfunkKit
 import simd
@@ -58,7 +59,7 @@ extension ControllerTestView {
     }
 
     func padPicker(_ active: GamepadManager.DiscoveredController) -> some View {
-        Picker("Controller", selection: Binding(
+        Picker(L10n.appleFluxController, selection: Binding(
             get: { active.id }, set: { pickedID = $0 })
         ) {
             ForEach(Array(testablePads.enumerated()), id: \.element.id) { i, pad in
@@ -140,15 +141,15 @@ extension ControllerTestView {
             if ready && triggers { PadTestReveal(on: testing) { weaponBar } }
             model()
             if ready {
-                PadTestReveal(on: testing, hint: "Press and hold ○ (B) for 2 seconds to test") {
+                PadTestReveal(on: testing, hint: String(localized: L10n.appleFluxHoldBTest)) {
                     if canRumble { rumbleBar } else {
-                        Text(verbatim: "This controller has no rumble")
+                        Text(verbatim: String(localized: L10n.appleFluxNoRumble))
                             .font(.geist(13, relativeTo: .callout)).foregroundStyle(.secondary)
                     }
                 }
             }
             if ready && embedded {
-                Text(verbatim: "Hold ○ (B) for 2 seconds to stop")
+                Text(verbatim: String(localized: L10n.appleFluxHoldBStop))
                     .font(.geist(12, relativeTo: .footnote)).foregroundStyle(DS.accent)
                     .opacity(testing ? 1 : 0)
                     .animation(.smooth(duration: 0.3), value: testing)
@@ -161,7 +162,7 @@ extension ControllerTestView {
 
     var weaponBar: some View {
         PadCarousel(
-            title: "Trigger", items: PadWeapon.allCases, selection: weapon,
+            title: String(localized: L10n.appleFluxTriggerLabel), items: PadWeapon.allCases, selection: weapon,
             name: \.rawValue, icon: \.icon, select: choose)
     }
 
@@ -181,14 +182,14 @@ extension ControllerTestView {
                         .padGlass(linked)
                 }
                 .buttonStyle(.plain)
-                .help(linked ? "Linked: pulling R2 plays the rumble" : "Link the rumble to the trigger")
-                .accessibilityLabel("Link trigger and rumble")
+                .help(linked ? L10n.appleFluxRumbleLinked : L10n.appleFluxLinkRumble)
+                .accessibilityLabel(L10n.appleFluxLinkTriggerRumble)
                 .accessibilityAddTraits(linked ? .isSelected : [])
                 .padTestDrop(0)
             }
             PadCarousel(
-                title: "Rumble", items: linked ? [own] : Self.rumbles, selection: linked ? own : rumbleDemo,
-                name: { $0?.rawValue ?? "Off" }, icon: { $0?.icon ?? "nosign" },
+                title: String(localized: L10n.appleFluxRumbleShort), items: linked ? [own] : Self.rumbles, selection: linked ? own : rumbleDemo,
+                name: { $0?.rawValue ?? String(localized: L10n.commonOff) }, icon: { $0?.icon ?? "nosign" },
                 select: { rumbleDemo = $0; playSelection() })
                 .disabled(linked)
                 .grayscale(linked ? 1 : 0)
@@ -259,9 +260,9 @@ extension ControllerTestView {
     // Trigger motors and weapon effects. Links: PadWeapons.swift.
     @ViewBuilder var triggerMotors: some View {
         if tester.hasTriggerMotors {
-            triggerMotor("Left trigger motor", $triggerBuzz.x)
-            triggerMotor("Right trigger motor", $triggerBuzz.y)
-            Text("During the test, pulling a trigger runs its own motor.")
+            triggerMotor(String(localized: L10n.appleFluxLeftMotor), $triggerBuzz.x)
+            triggerMotor(String(localized: L10n.appleFluxRightMotor), $triggerBuzz.y)
+            Text(L10n.appleFluxMotorNote)
                 .font(.geist(12, relativeTo: .caption)).foregroundStyle(.secondary)
                 .onReceive(Timer.publish(every: 1.0 / 30.0, on: .main, in: .common).autoconnect()) { _ in
                     buzzPulledTriggers()

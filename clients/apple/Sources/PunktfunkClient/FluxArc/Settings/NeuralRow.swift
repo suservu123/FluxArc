@@ -24,18 +24,18 @@ struct NeuralRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("FluxArc Filter (Experiment)", isOn: Binding(
+            Toggle(L10n.appleFluxFilterTitle, isOn: Binding(
                 get: { mode != .off }, set: { mode = $0 ? .auto : .off }))
                 .padRow()
             if mode != .off {
-                Picker("Mode", selection: $mode) {
+                Picker(L10n.appleFluxMode, selection: $mode) {
                     ForEach([NeuralMode.auto, .performance, .balanced, .quality], id: \.self) { Text($0.label).tag($0) }
                 }
                 .padRow()
             }
-            note(installed ? summary : "This has no effect until you add the AI model yourself. FluxArc does not include it.")
+            note(installed ? summary : String(localized: L10n.appleFluxModelNeeded))
             if !installed, mode == .off, problem == nil {
-                DisclosureGroup(isExpanded: $showsModel) { chooser } label: { Text("Add the AI model").foldLabel($showsModel) }
+                DisclosureGroup(isExpanded: $showsModel) { chooser } label: { Text(L10n.appleFluxAddModel).foldLabel($showsModel) }
             } else if !installed {
                 chooser
             }
@@ -47,15 +47,15 @@ struct NeuralRow: View {
             }
             if let problem { Text(problem).settingNote().foregroundStyle(.orange) }
             if mode != .off {
-                share("Filter Strength", $strength, upTo: 2)
-                note("120% is a good balance. Higher can turn skin red or orange.")
-                share("Character Detail", $character)
-                share("Temporal Stability", $stability)
-                note("Higher stability flickers less and reacts more slowly.")
-                Toggle("Adaptive Performance", isOn: $adaptive).padding(.top, 8)
-                note("Lowers the AI first when the GPU is busy, so frames stay on time.")
-                Toggle("Debug FPS Overlay", isOn: $debug).padding(.top, 8)
-                note("Adds the AI size and GPU times to the stream overlay. The added delay always shows.")
+                share(String(localized: L10n.appleFluxFilterStrength), $strength, upTo: 2)
+                note(String(localized: L10n.appleFluxStrengthNote))
+                share(String(localized: L10n.appleFluxCharacterDetail), $character)
+                share(String(localized: L10n.appleFluxTemporal), $stability)
+                note(String(localized: L10n.appleFluxTemporalNote))
+                Toggle(L10n.appleFluxAdaptive, isOn: $adaptive).padding(.top, 8)
+                note(String(localized: L10n.appleFluxAdaptiveNote))
+                Toggle(L10n.appleFluxDebugFps, isOn: $debug).padding(.top, 8)
+                note(String(localized: L10n.appleFluxDebugFpsNote))
             }
         }
         .padding(.vertical, 5)
@@ -75,8 +75,8 @@ struct NeuralRow: View {
                 size = NeuralModels.size
                 switch found {
                 case .failure(let error): problem = error.localizedDescription
-                case .success(0): problem = "No model found there. Choose a .dlssmodel file made by the guide, or the folder that holds it."
-                case .success: problem = installed ? nil : "This build of FluxArc has no AI engine inside."
+                case .success(0): problem = String(localized: L10n.appleFluxNoModelThere)
+                case .success: problem = installed ? nil : String(localized: L10n.appleFluxNoEngine)
                 }
             }
         }
@@ -85,9 +85,9 @@ struct NeuralRow: View {
     private var chooser: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Button(copying ? "Copying…" : "Choose Model…") { choosing = true }
+                Button(copying ? L10n.appleFluxCopying : L10n.appleFluxChooseModel) { choosing = true }
                     .disabled(copying)
-                Link("How to Get the Model…", destination: Self.modelGuide)
+                Link(L10n.appleFluxHowGetModel, destination: Self.modelGuide)
             }
             note("The model belongs to NVIDIA, so there is no download here. You have to find your own copy of "
                 + "nvngx_dlssnr.dll, which comes with games that support DLSS 5.")
@@ -101,12 +101,12 @@ struct NeuralRow: View {
 
     private var removal: some View {
         VStack(alignment: .leading, spacing: 6) {
-            note("The model stays on this Mac while the filter is off.")
-            Button("Remove Model…", role: .destructive) { removing = true }
+            note(String(localized: L10n.appleFluxModelStays))
+            Button(L10n.appleFluxRemoveModelDots, role: .destructive) { removing = true }
                 .disabled(copying)
-                .confirmationDialog("Remove the FluxArc Filter model from this Mac?", isPresented: $removing) {
-                    Button("Remove Model", role: .destructive, action: remove)
-                    Button("Cancel", role: .cancel) {}
+                .confirmationDialog(L10n.appleFluxRemoveModelAsk, isPresented: $removing) {
+                    Button(L10n.appleFluxRemoveModel, role: .destructive, action: remove)
+                    Button(L10n.commonCancel, role: .cancel) {}
                 } message: {
                     Text("This turns the filter off and frees \(size.formatted(.byteCount(style: .file))). "
                         + "To use it again, choose the model again.")
@@ -132,11 +132,11 @@ struct NeuralRow: View {
 
     private var summary: String {
         switch mode {
-        case .off: "Redraws skin, hair and cloth detail with AI on this Mac."
-        case .performance: "Small model at 432p, the lightest on the GPU."
-        case .balanced: "Large model at 432p."
-        case .quality: "Large model at 540p. The most detail, updated less often."
-        case .auto: "By stream size: Quality up to 1080p, Balanced up to 2K, Performance above 2K up to 4K."
+        case .off: String(localized: L10n.appleFluxModeRedraw)
+        case .performance: String(localized: L10n.appleFluxModeSmall)
+        case .balanced: String(localized: L10n.appleFluxModeLarge432)
+        case .quality: String(localized: L10n.appleFluxModeLarge540)
+        case .auto: String(localized: L10n.appleFluxModeAuto)
         }
     }
 

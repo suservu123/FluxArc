@@ -1,4 +1,5 @@
 #if os(macOS)
+import PunktfunkShared
 import SwiftUI
 import GameController
 import PunktfunkKit
@@ -26,29 +27,29 @@ struct PadProfilesView: View {
 
     var body: some View {
         let saved = library
-        Section("Controller profiles") {
+        Section(L10n.appleFluxPadProfiles) {
             if let gameID {
-                selection("All controllers", saved: saved, current: saved.games[gameID],
-                          fallback: "Use controller settings") { id in
+                selection(String(localized: L10n.appleFluxAllControllers), saved: saved, current: saved.games[gameID],
+                          fallback: String(localized: L10n.appleFluxUseController)) { id in
                     update { $0.games[gameID] = id }
                 }
             } else {
                 let pads = manager.controllers.filter(\.isExtended)
                 if pads.isEmpty {
-                    Text("Connect a controller to assign a profile.").foregroundStyle(.secondary)
+                    Text(L10n.appleFluxConnectPad).foregroundStyle(.secondary)
                 }
                 ForEach(pads) { pad in
                     let duplicates = pads.filter { $0.name == pad.name }
                     let index = (duplicates.firstIndex(of: pad) ?? 0) + 1
                     let label = duplicates.count > 1 ? "\(pad.name) (\(index))" : pad.name
                     selection(label, saved: saved, current: saved.controllers[pad.id],
-                              fallback: "Default") { id in
+                              fallback: String(localized: L10n.appleFluxDefaultValue)) { id in
                         update { $0.controllers[pad.id] = id }
                     }
                 }
                 HStack {
                     if let first = saved.profiles.first {
-                        Picker("Edit profile", selection: Binding(
+                        Picker(L10n.appleFluxEditProfile, selection: Binding(
                             get: { editing ?? first.id }, set: { editing = $0 }
                         )) {
                             ForEach(saved.profiles) { Text($0.name).tag($0.id) }
@@ -71,7 +72,7 @@ struct PadProfilesView: View {
                     }))
                 }
             }
-            Text("Changes apply on reconnect or the next stream. Default uses the global stick deadzone.")
+            Text(L10n.appleFluxProfileNote)
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -95,12 +96,12 @@ struct PadProfilesView: View {
 
     @ViewBuilder
     private func editor(_ profile: Binding<PadProfile>) -> some View {
-        TextField("Name", text: profile.name)
-        tuning("Stick deadzone", profile.deadzone, 0...0.5)
-        tuning("Sensitivity", profile.sensitivity, 0.25...2)
+        TextField(String(localized: L10n.appleFluxPadName), text: profile.name)
+        tuning(String(localized: L10n.appleFluxStickDeadzone), profile.deadzone, 0...0.5)
+        tuning(String(localized: L10n.appleFluxSensitivity), profile.sensitivity, 0.25...2)
         let labels = legend(for: profile.wrappedValue.id)
         DisclosureGroup(isExpanded: $swapping) {
-            Text("Choosing an output swaps it with its current assignment. Shortcuts keep their physical buttons.")
+            Text(L10n.appleFluxSwapNote)
                 .font(.caption).foregroundStyle(.secondary)
             ForEach(PadProfile.buttons, id: \.bit) { source in
                 Picker(labels[source.label] ?? source.label, selection: Binding(
@@ -110,17 +111,17 @@ struct PadProfilesView: View {
                     ForEach(PadProfile.buttons, id: \.bit) { Text(labels[$0.label] ?? $0.label).tag($0.bit) }
                 }
             }
-            Button("Reset buttons") { profile.wrappedValue.resetButtons() }
+            Button(L10n.appleFluxResetButtons) { profile.wrappedValue.resetButtons() }
         } label: {
             #if os(macOS)
-            Text("Swap buttons").foldLabel($swapping)
+            Text(L10n.appleFluxSwapButtons).foldLabel($swapping)
             #else
-            Text("Swap buttons")
+            Text(L10n.appleFluxSwapButtons)
             #endif
         }
-        Button("Delete profile", role: .destructive) { confirmingDelete = true }
-            .confirmationDialog("Delete this profile and clear its assignments?", isPresented: $confirmingDelete) {
-                Button("Delete", role: .destructive) {
+        Button(L10n.appleFluxDeleteProfile, role: .destructive) { confirmingDelete = true }
+            .confirmationDialog(L10n.appleFluxDeleteProfileAsk, isPresented: $confirmingDelete) {
+                Button(L10n.commonDelete, role: .destructive) {
                     update { $0.remove(profile.wrappedValue.id) }
                     editing = nil
                 }
